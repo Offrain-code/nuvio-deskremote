@@ -386,9 +386,11 @@ export type ClientMessage =
   | { type: 'nuvio_livetv_do'; args: string[] }
   | { type: 'nuvio_tonight_do'; action: string; number?: number };
 
+export type TunnelStatus = 'off' | 'downloading' | 'starting' | 'active' | 'error';
+
 export type ServerMessage =
-  | { type: 'welcome'; server: string; version: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; pairedToken?: string }
-  | { type: 'tunnel'; url: string }
+  | { type: 'welcome'; server: string; version: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; pairedToken?: string }
+  | { type: 'tunnel'; url: string; status?: TunnelStatus; error?: string | null }
   | { type: 'pong'; clientTs?: number }
   | { type: 'clipboard_data'; text: string }
   | { type: 'error'; code: string; message: string; reply_to?: string }

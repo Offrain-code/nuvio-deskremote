@@ -2,8 +2,7 @@ const invoke = window.__TAURI__?.core?.invoke;
 const listen = window.__TAURI__?.event?.listen;
 
 const LANG_STORAGE_KEY = 'nuvio_companion_lang';
-const DISMISSED_UPDATE_KEY = 'nuvio_dismissed_update';
-const UPDATE_DISMISS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
 const I18N = {
   en: {
@@ -83,8 +82,15 @@ const I18N = {
     exeNotFound: 'Not found',
     exeBrowseHint: 'Click Browse… to locate Nuvio.exe',
     tunnelOnSub: 'On • Cloudflare tunnel active (PIN stays LAN_ONLY)',
+    tunnelDownloadingSub: 'On • Downloading Cloudflare tunnel module…',
+    tunnelStartingSub: 'On • Connecting Cloudflare tunnel…',
+    tunnelErrorSub: 'Error • Could not start Cloudflare tunnel',
     tunnelOffSub: 'Off by default • Restricted to local Wi-Fi network',
+    tunnelDownloading: 'Downloading cloudflared.exe (first use)…',
     tunnelGenerating: 'Generating Cloudflare tunnel URL…',
+    tunnelErrorDownload: 'Failed to download cloudflared. Check internet and retry.',
+    tunnelErrorProcess: 'Failed to start cloudflared tunnel. Click Retry.',
+    tunnelRetryBtn: 'Retry',
     locale: 'en-US',
   },
   'pt-BR': {
@@ -164,8 +170,15 @@ const I18N = {
     exeNotFound: 'Não encontrado',
     exeBrowseHint: 'Clique em Procurar… para apontar o Nuvio.exe',
     tunnelOnSub: 'Ligado • Túnel Cloudflare ativo (PIN continua LAN_ONLY)',
+    tunnelDownloadingSub: 'Ligado • Baixando módulo do túnel Cloudflare…',
+    tunnelStartingSub: 'Ligado • Conectando túnel Cloudflare…',
+    tunnelErrorSub: 'Erro • Não foi possível iniciar o túnel Cloudflare',
     tunnelOffSub: 'Desligado por padrão • Conexão restrita à rede Wi-Fi local',
+    tunnelDownloading: 'Baixando cloudflared.exe (primeiro uso)…',
     tunnelGenerating: 'Gerando URL do túnel Cloudflare…',
+    tunnelErrorDownload: 'Falha ao baixar o cloudflared. Verifique a internet e tente novamente.',
+    tunnelErrorProcess: 'Falha ao iniciar o túnel cloudflared. Clique em Tentar novamente.',
+    tunnelRetryBtn: 'Tentar novamente',
     locale: 'pt-BR',
   },
 };
@@ -252,9 +265,10 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '0.5.4';
+let installedVersion = '0.7.1';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
+let dismissedVersionThisSession = null;
 let updateProgress = { downloaded: 0, total: 0, percent: 0 };
 let updateShaVerified = false;
 let updateErrorKind = 'network';
@@ -461,12 +475,37 @@ function renderStatusAndConfig(status, cfg) {
   }
 
   const tunnelOn = Boolean(cfg.tunnel_enabled);
+  const tunnelStatus = cfg.tunnel_status || (cfg.tunnel_url ? 'active' : tunnelOn ? 'starting' : 'off');
+  const tunnelError = cfg.tunnel_error || null;
   els.toggleTunnel.checked = tunnelOn;
   if (tunnelOn) {
-    els.tunnelSubtitle.textContent = dict.tunnelOnSub;
     els.tunnelActiveBox.classList.remove('hidden');
-    els.tunnelUrlText.textContent = cfg.tunnel_url || dict.tunnelGenerating;
-    els.btnCopyTunnel.disabled = !cfg.tunnel_url;
+    if (tunnelStatus === 'active' && cfg.tunnel_url) {
+      els.tunnelSubtitle.textContent = dict.tunnelOnSub;
+      els.tunnelUrlText.textContent = cfg.tunnel_url;
+      els.btnCopyTunnel.textContent = dict.copyUrlBtn;
+      els.btnCopyTunnel.dataset.mode = 'copy';
+      els.btnCopyTunnel.disabled = false;
+    } else if (tunnelStatus === 'downloading') {
+      els.tunnelSubtitle.textContent = dict.tunnelDownloadingSub;
+      els.tunnelUrlText.textContent = dict.tunnelDownloading;
+      els.btnCopyTunnel.textContent = dict.copyUrlBtn;
+      els.btnCopyTunnel.dataset.mode = 'copy';
+      els.btnCopyTunnel.disabled = true;
+    } else if (tunnelStatus === 'error') {
+      els.tunnelSubtitle.textContent = dict.tunnelErrorSub;
+      els.tunnelUrlText.textContent =
+        tunnelError === 'download_failed' ? dict.tunnelErrorDownload : dict.tunnelErrorProcess;
+      els.btnCopyTunnel.textContent = dict.tunnelRetryBtn;
+      els.btnCopyTunnel.dataset.mode = 'retry';
+      els.btnCopyTunnel.disabled = false;
+    } else {
+      els.tunnelSubtitle.textContent = dict.tunnelStartingSub;
+      els.tunnelUrlText.textContent = dict.tunnelGenerating;
+      els.btnCopyTunnel.textContent = dict.copyUrlBtn;
+      els.btnCopyTunnel.dataset.mode = 'copy';
+      els.btnCopyTunnel.disabled = true;
+    }
   } else {
     els.tunnelSubtitle.textContent = dict.tunnelOffSub;
     els.tunnelActiveBox.classList.add('hidden');
@@ -543,6 +582,16 @@ els.toggleTunnel.addEventListener('change', async () => {
 });
 
 els.btnCopyTunnel.addEventListener('click', async () => {
+  if (els.btnCopyTunnel.dataset.mode === 'retry') {
+    els.btnCopyTunnel.disabled = true;
+    try {
+      await companionApi('POST', '/api/v1/local/config', { tunnel_enabled: true });
+      await refreshStatusAndConfig();
+    } finally {
+      els.btnCopyTunnel.disabled = false;
+    }
+    return;
+  }
   const url = els.tunnelUrlText.textContent?.trim();
   if (!url || !url.startsWith('http')) return;
   try {
@@ -583,23 +632,11 @@ function formatBytesLocalized(bytes) {
 }
 
 function shouldShowAutoUpdatePrompt(version) {
-  try {
-    const raw = localStorage.getItem(DISMISSED_UPDATE_KEY);
-    if (!raw) return true;
-    const saved = JSON.parse(raw);
-    if (!saved || saved.version !== version) return true;
-    return Date.now() - Number(saved.at || 0) >= UPDATE_DISMISS_COOLDOWN_MS;
-  } catch {
-    return true;
-  }
+  return dismissedVersionThisSession !== version;
 }
 
 function saveDismissedUpdate(version) {
-  try {
-    localStorage.setItem(DISMISSED_UPDATE_KEY, JSON.stringify({ version, at: Date.now() }));
-  } catch {
-    // ignore storage errors
-  }
+  dismissedVersionThisSession = version;
 }
 
 function getLocalizedReleaseNotes(info) {
@@ -696,6 +733,9 @@ async function checkForUpdates(manual = false) {
       if (manual || shouldShowAutoUpdatePrompt(res.latest_version)) {
         updateState = 'available';
         renderUpdateModal();
+        if (!manual) {
+          void invoke('show_window_for_update').catch(() => {});
+        }
       }
     } else if (manual && els.headerVersionLabel) {
       els.headerVersionLabel.textContent = t().upToDateToast(installedVersion);
@@ -754,6 +794,9 @@ async function initAppVersionAndAutoUpdate() {
   setTimeout(() => {
     void checkForUpdates(false);
   }, 2500);
+  setInterval(() => {
+    void checkForUpdates(false);
+  }, UPDATE_CHECK_INTERVAL_MS);
 }
 
 els.btnCheckUpdate?.addEventListener('click', () => {

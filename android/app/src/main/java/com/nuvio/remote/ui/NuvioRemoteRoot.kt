@@ -735,6 +735,8 @@ private fun NuvioRouteHost(
             )
             NuvioRoute.Settings -> {
                 val tunnelUrl by conn.tunnelUrl.collectAsState()
+                val tunnelStatus by conn.tunnelStatus.collectAsState()
+                val tunnelError by conn.tunnelError.collectAsState()
                 SettingsScreen(
                     pairing = pairing,
                     bridge = conn.bridge,
@@ -742,6 +744,8 @@ private fun NuvioRouteHost(
                     connState = connState,
                     savedHost = pairing.savedHost ?: "",
                     tunnelUrl = tunnelUrl,
+                    tunnelStatus = tunnelStatus,
+                    tunnelError = tunnelError,
                     onConnect = onConnect,
                     onDisconnect = { conn.disconnect() },
                     appLanguage = appLanguage,

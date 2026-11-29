@@ -94,6 +94,8 @@ fun SettingsScreen(
     connState: ConnState,
     savedHost: String,
     tunnelUrl: String?,
+    tunnelStatus: String = "off",
+    tunnelError: String? = null,
     onConnect: (host: String, port: Int) -> Unit,
     onDisconnect: () -> Unit = {},
     appLanguage: AppLanguage,
@@ -234,6 +236,8 @@ fun SettingsScreen(
         item {
             RemoteAccessCard(
                 tunnelUrl = tunnelUrl,
+                tunnelStatus = tunnelStatus,
+                tunnelError = tunnelError,
                 onConnectRemote = { url -> onConnect(url, 443) },
             )
         }
@@ -791,12 +795,79 @@ private fun NuvioBridgePairingCard(
 }
 
 @Composable
-private fun RemoteAccessCard(tunnelUrl: String?, onConnectRemote: (String) -> Unit) {
+private fun remoteAccessHeadline(hasTunnel: Boolean, tunnelStatus: String): String = when {
+    hasTunnel -> l10n("Ready for mobile data (4G/5G)", "Pronto para usar no 4G/5G")
+    tunnelStatus == "downloading" -> l10n(
+        "Downloading remote tunnel module on PC…",
+        "Baixando módulo de acesso remoto no computador…",
+    )
+    tunnelStatus == "starting" -> l10n(
+        "Starting remote tunnel on PC…",
+        "Iniciando túnel remoto no computador…",
+    )
+    tunnelStatus == "error" -> l10n(
+        "Remote tunnel failed on PC",
+        "Falha no túnel remoto do computador",
+    )
+    else -> l10n("Remote tunnel off or waiting for PC", "Aguardando endereço remoto do computador")
+}
+
+@Composable
+private fun remoteAccessDetail(
+    copiedNotice: Boolean,
+    hasTunnel: Boolean,
+    tunnelStatus: String,
+    tunnelError: String?,
+): String = when {
+    copiedNotice -> l10n(
+        "Remote URL copied to clipboard.",
+        "Endereço remoto copiado para a área de transferência.",
+    )
+    hasTunnel -> l10n(
+        "When leaving home Wi-Fi, the app keeps a secure connection through your PC's remote tunnel URL.",
+        "Quando sair do Wi-Fi de casa, o aplicativo mantém a conexão segura pelo endereço " +
+            "remoto gerado no computador.",
+    )
+    tunnelStatus == "error" && tunnelError == "download_failed" -> l10n(
+        "The PC could not download cloudflared. Check internet on the PC and click Retry in the Companion.",
+        "O computador não conseguiu baixar o cloudflared. Verifique a internet no PC e " +
+            "clique em Tentar novamente no Companion.",
+    )
+    tunnelStatus == "error" -> l10n(
+        "Could not start the remote tunnel on the PC. Open the Windows Companion and click Retry.",
+        "Não foi possível iniciar o túnel remoto no PC. Abra o Companion no Windows e " +
+            "clique em Tentar novamente.",
+    )
+    tunnelStatus == "downloading" || tunnelStatus == "starting" -> l10n(
+        "Keep the Windows Companion open while the remote address is being prepared.",
+        "Aguarde alguns segundos enquanto o Companion prepara o endereço remoto.",
+    )
+    else -> l10n(
+        "Optional: enable Remote Tunnel in the Windows Companion on home Wi-Fi to sync access away.",
+        "Conecte ao computador no Wi-Fi de casa para sincronizar automaticamente o acesso fora de casa.",
+    )
+}
+
+@Composable
+private fun RemoteAccessCard(
+    tunnelUrl: String?,
+    tunnelStatus: String,
+    tunnelError: String?,
+    onConnectRemote: (String) -> Unit,
+) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
     var copiedNotice by remember(tunnelUrl) { mutableStateOf(false) }
     val hasTunnel = !tunnelUrl.isNullOrBlank()
+    val dotColor = when {
+        hasTunnel -> scheme.statusOnline
+        tunnelStatus == "error" -> scheme.statusError
+        tunnelStatus == "downloading" || tunnelStatus == "starting" -> scheme.statusWarning
+        else -> scheme.textMuted
+    }
+    val statusHeadline = remoteAccessHeadline(hasTunnel, tunnelStatus)
+    val statusDetail = remoteAccessDetail(copiedNotice, hasTunnel, tunnelStatus, tunnelError)
 
     SettingsSectionCard(title = l10n("REMOTE ACCESS", "ACESSO FORA DE CASA")) {
         Row(
@@ -807,39 +878,19 @@ private fun RemoteAccessCard(tunnelUrl: String?, onConnectRemote: (String) -> Un
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(if (hasTunnel) scheme.statusOnline else scheme.textMuted),
+                    .background(dotColor),
             )
             NuvioText(
-                text = if (hasTunnel) {
-                    l10n("Ready for mobile data (4G/5G)", "Pronto para usar no 4G/5G")
-                } else {
-                    l10n("Remote tunnel off or waiting for PC", "Aguardando endereço remoto do computador")
-                },
+                text = statusHeadline,
                 style = NuvioTypography.KeyLabelCompact,
-                color = if (hasTunnel) scheme.statusOnline else scheme.textSecondary,
+                color = if (hasTunnel || tunnelStatus == "error") dotColor else scheme.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
         NuvioText(
-            text = if (copiedNotice) {
-                l10n(
-                    "Remote URL copied to clipboard.",
-                    "Endereço remoto copiado para a área de transferência.",
-                )
-            } else if (hasTunnel) {
-                l10n(
-                    "When leaving home Wi-Fi, the app keeps a secure connection through your PC's remote tunnel URL.",
-                    "Quando sair do Wi-Fi de casa, o aplicativo mantém a conexão segura pelo endereço " +
-                        "remoto gerado no computador.",
-                )
-            } else {
-                l10n(
-                    "Optional: enable Remote Tunnel in the Windows Companion on home Wi-Fi to sync access away.",
-                    "Conecte ao computador no Wi-Fi de casa para sincronizar automaticamente o acesso fora de casa.",
-                )
-            },
+            text = statusDetail,
             style = NuvioTypography.KeyShortcutBadge,
             color = if (copiedNotice) scheme.statusOnline else scheme.textMuted,
         )

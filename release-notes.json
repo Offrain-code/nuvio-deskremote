@@ -1,14 +1,12 @@
 {
   "en": [
-    "Added Windows Per-App Audio Mixer & Output Switcher in PC Mode (Screen > Audio Mixer): switch default output devices and adjust volume or mute individual Windows apps.",
-    "Added Screen Share Zoom Auto-Follow Cursor in PC Mode: zoomed viewports automatically track the remote cursor with floating Reset and Follow Cursor pills.",
-    "Added opt-in Auto-Pause on Phone Calls in Settings (with optional auto-resume) and Gradual Volume Fade-Out (60s) in the Nuvio Sleep Timer sheet.",
-    "Added 1:1 swipe-to-dismiss gesture support to floating sheets and fixed the Nuvio Sources button to open immediately with live loading feedback."
+    "Fixed Remote Access away from home: the Windows Companion now downloads cloudflared.exe automatically on first use and reports live tunnel status (downloading, starting, active, or error with Retry) to both PC and Android.",
+    "Added automatic update popup on the Windows Companion: checks every 30 minutes and restores the window from the system tray whenever a new release is available.",
+    "Enabled Start with Windows automatically by default on first run while respecting manual opt-out."
   ],
   "pt-BR": [
-    "Novo Mixer de Áudio por Aplicativo e Troca de Saída do Windows no Modo PC (Tela > Mixer de Áudio): alterne a saída padrão e ajuste volume ou mudo de cada aplicativo.",
-    "Novo Zoom seguindo o cursor no compartilhamento de tela (Modo PC): o enquadramento acompanha o ponteiro automaticamente com pílulas flutuantes de Reset e Seguir cursor.",
-    "Nova pausa automática em chamadas telefônicas em Ajustes (opcional, com retomada ao encerrar) e redução gradual de volume (fade-out de 60s) no Sleep Timer do Nuvio.",
-    "Adicionado arraste 1:1 para fechar folhas flutuantes e corrigido o botão Fontes do Nuvio para abrir imediatamente com indicador de carregamento."
+    "Corrigido o acesso fora de casa: o Companion no Windows agora baixa o cloudflared.exe automaticamente no primeiro uso e mostra o status real do túnel (baixando, iniciando, ativo ou erro com Tentar novamente) no PC e no Android.",
+    "Adicionado popup automático de atualização no Companion do Windows: verifica a cada 30 minutos e traz a janela da bandeja para frente sempre que houver uma nova versão disponível.",
+    "Inicialização automática com o Windows ativada por padrão na primeira execução, respeitando se você desativar manualmente."
   ]
 }

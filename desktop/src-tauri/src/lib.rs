@@ -214,6 +214,11 @@ fn hide_to_tray(app: AppHandle) {
 }
 
 #[tauri::command]
+fn show_window_for_update(app: AppHandle) {
+    show_main_window(&app, false);
+}
+
+#[tauri::command]
 async fn pick_nuvio_exe(app: AppHandle) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
@@ -228,6 +233,56 @@ async fn pick_nuvio_exe(app: AppHandle) -> Option<String> {
     .ok()
     .flatten()
 }
+
+#[cfg(target_os = "windows")]
+fn autostart_marker_path() -> Option<PathBuf> {
+    let app_data = std::env::var("APPDATA").ok()?;
+    let trimmed = app_data.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(
+        PathBuf::from(trimmed)
+            .join("NuvioDeskRemote")
+            .join("autostart-default.v1"),
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn mark_autostart_initialized() {
+    if let Some(marker) = autostart_marker_path() {
+        if let Some(parent) = marker.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(marker, b"1");
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn ensure_default_autostart() {
+    let Some(marker) = autostart_marker_path() else {
+        return;
+    };
+    if marker.exists() {
+        return;
+    }
+    let is_dev_debug_exe = std::env::current_exe()
+        .ok()
+        .map(|p| {
+            let lower = p.to_string_lossy().to_ascii_lowercase();
+            lower.contains(r"\target\debug\")
+        })
+        .unwrap_or(false);
+    if is_dev_debug_exe {
+        return;
+    }
+    if set_autostart(true).is_ok() {
+        mark_autostart_initialized();
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn ensure_default_autostart() {}
 
 #[tauri::command]
 fn get_autostart() -> bool {
@@ -288,6 +343,7 @@ fn set_autostart(enabled: bool) -> Result<(), String> {
                 .creation_flags(CREATE_NO_WINDOW)
                 .status();
         }
+        mark_autostart_initialized();
     }
     Ok(())
 }
@@ -320,6 +376,7 @@ pub fn run() {
         .manage(updater::UpdateState::new())
         .setup(move |app| {
             let handle = app.handle().clone();
+            ensure_default_autostart();
 
             // Launch the bundled Node.js Companion server hidden alongside the desktop app
             let companion_state = app.state::<CompanionProcess>();
@@ -400,6 +457,7 @@ pub fn run() {
             companion_request,
             restart_companion,
             hide_to_tray,
+            show_window_for_update,
             pick_nuvio_exe,
             get_autostart,
             set_autostart,

@@ -32,8 +32,9 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ; Remove Windows autostart entry and Firewall rules on uninstall
+  ; Remove Windows autostart entry, default marker, and Firewall rules on uninstall
   nsExec::ExecToLog 'reg.exe delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "NuvioDeskRemoteCompanion" /f'
+  Delete "$APPDATA\NuvioDeskRemote\autostart-default.v1"
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Server TCP)"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Server UDP)"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (WS 8787)"'

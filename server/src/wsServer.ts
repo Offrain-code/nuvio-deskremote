@@ -46,7 +46,7 @@ import type {
 } from './protocol';
 
 const SERVER_NAME = 'nuvio-deskremote-companion';
-const SERVER_VERSION = '0.7.0';
+const SERVER_VERSION = '0.7.1';
 const DISCOVERY_UDP_PORT = 8766;
 const PAIRING_HTTP_PORT = 8765;
 const MOUSE_UDP_PORT = 8768;
@@ -674,6 +674,8 @@ export class CompanionServer {
         ip: pickLanIp(),
         ws_port: this.cfg.port,
         tunnel_enabled: this.tunnelEnabled,
+        tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
+        tunnel_error: isLocalTrusted ? (this.tunnel?.getError() ?? null) : null,
         tunnel_url: isLocalTrusted ? (this.tunnel?.getUrl() ?? null) : null,
         state: this.state.snapshot(),
         nuvio_bridge: bridgeSnap
@@ -705,6 +707,8 @@ export class CompanionServer {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           tunnel_enabled: this.tunnelEnabled,
+          tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
+          tunnel_error: this.tunnel?.getError() ?? null,
           tunnel_url: this.tunnel?.getUrl() ?? null,
         }));
       });
@@ -746,6 +750,8 @@ export class CompanionServer {
           nuvio_exe_path: this.cfg.nuvioExePath,
           detected_nuvio_exe_path: this.injector.resolveNuvioExePath(),
           tunnel_enabled: this.tunnelEnabled,
+          tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
+          tunnel_error: this.tunnel?.getError() ?? null,
           tunnel_url: this.tunnel?.getUrl() ?? null,
         }));
         return;
@@ -775,6 +781,8 @@ export class CompanionServer {
             nuvio_exe_path: this.cfg.nuvioExePath,
             detected_nuvio_exe_path: this.injector.resolveNuvioExePath(),
             tunnel_enabled: this.tunnelEnabled,
+            tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
+            tunnel_error: this.tunnel?.getError() ?? null,
             tunnel_url: this.tunnel?.getUrl() ?? null,
           }));
         });
@@ -1076,17 +1084,26 @@ export class CompanionServer {
     this.tunnelEnabled = enabled;
     if (enabled) {
       if (!this.tunnel) {
-        this.tunnel = new TunnelManager(this.cfg.port, (url) => {
-          info(`tunnel: active remote URL = ${url}`);
-          this.broadcastAuthed({ type: 'tunnel', url });
+        this.tunnel = new TunnelManager(this.cfg.port, (snap) => {
+          if (snap.url) {
+            info(`tunnel: active remote URL = ${snap.url}`);
+          }
+          this.broadcastAuthed({
+            type: 'tunnel',
+            url: snap.url ?? '',
+            status: snap.status,
+            error: snap.error,
+          });
         });
+        this.tunnel.start();
+      } else if (this.tunnel.getStatus() === 'error') {
         this.tunnel.start();
       }
     } else if (this.tunnel) {
       this.tunnel.stop();
       this.tunnel = null;
       info('tunnel: Remote Access disabled');
-      this.broadcastAuthed({ type: 'tunnel', url: '' });
+      this.broadcastAuthed({ type: 'tunnel', url: '', status: 'off', error: null });
     }
   }
 
@@ -1459,6 +1476,8 @@ export class CompanionServer {
           capabilities: caps,
           monitors,
           tunnelUrl: this.tunnel?.getUrl() ?? null,
+          tunnelStatus: this.tunnel ? this.tunnel.getStatus() : 'off',
+          tunnelError: this.tunnel?.getError() ?? null,
         };
         this.reply(socket, msgOut);
         if (this.bridge) {

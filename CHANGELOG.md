@@ -2,6 +2,16 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.7.1] - 2026-11-28
+
+### Added
+- **On-Demand `cloudflared` Provisioning & Live Tunnel Status:** When Remote Access is enabled on Windows and `cloudflared.exe` is not installed locally, `TunnelManager` now downloads the official Windows binary on demand into `%APPDATA%\NuvioDeskRemote\bin\cloudflared.exe` (restricted to official HTTPS GitHub hosts with atomic `.part` replacement) and exposes real-time `tunnel_status` (`off` | `downloading` | `starting` | `active` | `error`) and `tunnel_error` across HTTP, WebSocket, the Windows Companion UI (with a `Retry` button on failure), and the Android `Remote Access` card.
+- **Automatic Update Popup on Windows Companion:** Added periodic background update checks (every 30 minutes) and `show_window_for_update` so the Companion restores from the system tray and displays the update modal whenever a newer GitHub release is available.
+- **Windows Autostart Enabled by Default:** Added `ensure_default_autostart()` to enable `Start with Windows` automatically on first run of installed builds while preserving manual user opt-out via a marker file cleaned up on uninstall.
+
+### Fixed
+- **Remote Access Stuck on "Waiting for PC Remote Address":** Eliminated the silent `ENOENT` failure when `cloudflared.exe` was missing from installed Companion bundles and removed the false-positive "Cloudflare tunnel active" label on the Windows Companion.
+
 ## [0.7.0] - 2026-11-27
 
 ### Added

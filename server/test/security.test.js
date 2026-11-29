@@ -430,3 +430,24 @@ test('validateHttpUrl and sanitizeUploadFilename block unsafe schemes and path t
   assert.equal(isValidAudioDeviceId("'; calc.exe"), false);
   assert.equal(isValidAudioDeviceId(''), false);
 });
+
+test('isAllowedCloudflaredUrl restricts cloudflared downloads to official HTTPS GitHub hosts', () => {
+  const { isAllowedCloudflaredUrl } = require('../dist/tunnel');
+  assert.equal(
+    isAllowedCloudflaredUrl('https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'),
+    true,
+  );
+  assert.equal(
+    isAllowedCloudflaredUrl('https://objects.githubusercontent.com/github-production-release-asset-123/cloudflared.exe'),
+    true,
+  );
+  assert.equal(
+    isAllowedCloudflaredUrl('http://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'),
+    false,
+  );
+  assert.equal(
+    isAllowedCloudflaredUrl('https://github.com/attacker/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'),
+    false,
+  );
+  assert.equal(isAllowedCloudflaredUrl('https://evil.example/cloudflared.exe'), false);
+});

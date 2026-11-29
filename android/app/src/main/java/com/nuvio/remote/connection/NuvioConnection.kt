@@ -230,6 +230,14 @@ class NuvioConnection(
     private val _tunnelUrl = MutableStateFlow<String?>(initialTunnelUrl.takeIf { it.isNotBlank() })
     val tunnelUrl: StateFlow<String?> = _tunnelUrl
 
+    /** Live tunnel lifecycle reported by the Companion: off, downloading, starting, active, error. */
+    private val _tunnelStatus = MutableStateFlow(if (initialTunnelUrl.isNotBlank()) "active" else "off")
+    val tunnelStatus: StateFlow<String> = _tunnelStatus
+
+    /** Optional error code reported by the Companion tunnel manager (e.g. download_failed). */
+    private val _tunnelError = MutableStateFlow<String?>(null)
+    val tunnelError: StateFlow<String?> = _tunnelError
+
     /** Whether live PC audio playback is enabled during Screen Share. */
     private val _screenAudioEnabled = MutableStateFlow(initialScreenAudioEnabled)
     val screenAudioEnabled: StateFlow<Boolean> = _screenAudioEnabled
@@ -1083,6 +1091,28 @@ class NuvioConnection(
         return currentWs.send(obj.toString())
     }
 
+    private fun applyTunnelUpdate(rawUrl: String, rawStatus: String, rawError: String, clearWhenEmpty: Boolean) {
+        val tun = rawUrl.trim()
+        val status = rawStatus.trim()
+        val err = rawError.trim().takeIf { it.isNotEmpty() && it != "null" }
+        if (tun.isEmpty() || tun == "null") {
+            if (clearWhenEmpty) {
+                _tunnelUrl.value = null
+                _tunnelStatus.value = status.ifEmpty { "off" }
+                _tunnelError.value = err
+                onTunnelUrlDiscovered("")
+            } else if (status.isNotEmpty()) {
+                _tunnelStatus.value = status
+                _tunnelError.value = err
+            }
+        } else if (EndpointUrlResolver.isAllowedTunnelUrl(tun)) {
+            _tunnelUrl.value = tun
+            _tunnelStatus.value = status.ifEmpty { "active" }
+            _tunnelError.value = null
+            onTunnelUrlDiscovered(tun)
+        }
+    }
+
     private fun handleServerMessage(host: String, text: String) {
         val obj = runCatching { JSONObject(text) }.getOrNull() ?: return
         val type = obj.optString("type")
@@ -1091,11 +1121,12 @@ class NuvioConnection(
             "welcome" -> {
                 _lastError.value = null
                 _connState.value = ConnState.Connected(host, obj.optString("version", "?"))
-                val tun = obj.optString("tunnelUrl", "").trim()
-                if (tun.isNotEmpty() && tun != "null" && EndpointUrlResolver.isAllowedTunnelUrl(tun)) {
-                    _tunnelUrl.value = tun
-                    onTunnelUrlDiscovered(tun)
-                }
+                applyTunnelUpdate(
+                    rawUrl = obj.optString("tunnelUrl", ""),
+                    rawStatus = obj.optString("tunnelStatus", ""),
+                    rawError = obj.optString("tunnelError", ""),
+                    clearWhenEmpty = false,
+                )
                 obj.optJSONArray("monitors")?.let { arr ->
                     for (i in 0 until arr.length()) {
                         val m = arr.optJSONObject(i) ?: continue
@@ -1115,14 +1146,12 @@ class NuvioConnection(
                 }
             }
             "tunnel" -> {
-                val tun = obj.optString("url", "").trim()
-                if (tun.isEmpty() || tun == "null") {
-                    _tunnelUrl.value = null
-                    onTunnelUrlDiscovered("")
-                } else if (EndpointUrlResolver.isAllowedTunnelUrl(tun)) {
-                    _tunnelUrl.value = tun
-                    onTunnelUrlDiscovered(tun)
-                }
+                applyTunnelUpdate(
+                    rawUrl = obj.optString("url", ""),
+                    rawStatus = obj.optString("status", ""),
+                    rawError = obj.optString("error", ""),
+                    clearWhenEmpty = true,
+                )
             }
             "pong" -> {
                 val echoedTs = obj.optLong("clientTs", 0L)

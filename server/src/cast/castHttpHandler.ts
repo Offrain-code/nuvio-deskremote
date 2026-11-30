@@ -46,12 +46,62 @@ export function handleCastStreamHttpRequest(
   if (req.method === 'GET' && rawUrl === '/api/v1/cast/tv-state') {
     const state = manager
       ? manager.getWebReceiverState()
-      : { active: false, hlsReady: false, hlsUrl: null, profile: '720p30' };
+      : { active: false, hlsReady: false, hlsUrl: null, profile: '720p30', webrtcAvailable: false, sessionToken: null };
     res.writeHead(200, {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
     });
     res.end(JSON.stringify(state));
+    return true;
+  }
+
+  // LAN-only WebRTC offer/answer signaling for the built-in `/tv` Web Receiver
+  if (req.method === 'POST' && rawUrl === '/api/v1/cast/webrtc/offer') {
+    if (!manager) {
+      res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'CAST_UNAVAILABLE' }));
+      return true;
+    }
+    let body = '';
+    let aborted = false;
+    req.on('data', (chunk: Buffer) => {
+      if (aborted) return;
+      body += chunk.toString('utf8');
+      if (body.length > 65536) {
+        aborted = true;
+        res.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'PAYLOAD_TOO_LARGE' }));
+      }
+    });
+    req.on('end', () => {
+      if (aborted) return;
+      let parsed: { token?: unknown; sdp?: unknown } | null = null;
+      try {
+        parsed = JSON.parse(body) as { token?: unknown; sdp?: unknown };
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'INVALID_JSON' }));
+        return;
+      }
+      const token = typeof parsed?.token === 'string' ? parsed.token.trim() : '';
+      const sdp = typeof parsed?.sdp === 'string' ? parsed.sdp : '';
+      if (!token || !sdp) {
+        res.writeHead(400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'MISSING_TOKEN_OR_SDP' }));
+        return;
+      }
+      void manager.acceptWebRtcOffer(token, sdp).then((result) => {
+        if (res.writableEnded || res.destroyed) return;
+        if (!result.ok || !result.answerSdp) {
+          const code = result.error?.includes('token') ? 403 : 400;
+          res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ error: result.error ?? 'WEBRTC_FAILED' }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ answerSdp: result.answerSdp, hasAudio: Boolean(result.hasAudio) }));
+      });
+    });
     return true;
   }
 

@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
@@ -20,9 +20,65 @@ import {
 
 const TS_PACKET_SIZE = 188;
 const TS_SYNC_BYTE = 0x47;
-const MAX_TS_PREBUFFER_BYTES = 512 * 1024; // ~0.5 MiB ring buffer so DLNA TVs lock onto PAT/PMT/IDR immediately
+const MAX_TS_PREBUFFER_BYTES = 512 * 1024; // Ceiling for latest-GOP live-edge ring buffer
 const MAX_TS_CLIENTS = 6;
 const MAX_TS_CLIENT_BACKLOG_BYTES = 1024 * 1024; // Drop slow/dead TV socket if backlog > 1 MiB
+
+export type CastVideoEncoder = 'h264_amf' | 'h264_nvenc' | 'h264_qsv' | 'libx264';
+
+let cachedEncoderProbe: { ffmpegPath: string; encoder: CastVideoEncoder } | null = null;
+
+/**
+ * Probes FFmpeg for a working GPU H.264 hardware encoder (AMD AMF -> NVIDIA NVENC -> Intel QSV),
+ * verifying with a 1-frame dry-run before caching. Falls back cleanly to `libx264`.
+ */
+export function detectCastVideoEncoder(ffmpegPath: string): CastVideoEncoder {
+  const override = (process.env.NUVIO_CAST_ENCODER ?? '').trim().toLowerCase();
+  if (override === 'h264_amf' || override === 'h264_nvenc' || override === 'h264_qsv' || override === 'libx264') {
+    return override;
+  }
+  if (cachedEncoderProbe && cachedEncoderProbe.ffmpegPath === ffmpegPath) {
+    return cachedEncoderProbe.encoder;
+  }
+
+  let chosen: CastVideoEncoder = 'libx264';
+  try {
+    const list = spawnSync(ffmpegPath, ['-hide_banner', '-encoders'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 3000,
+    });
+    const out = `${list.stdout ?? ''}\n${list.stderr ?? ''}`;
+    const candidates: CastVideoEncoder[] = ['h264_amf', 'h264_nvenc', 'h264_qsv'];
+    for (const enc of candidates) {
+      if (!new RegExp(`\\b${enc}\\b`).test(out)) continue;
+      const probe = spawnSync(
+        ffmpegPath,
+        [
+          '-hide_banner',
+          '-loglevel', 'error',
+          '-f', 'lavfi',
+          '-i', 'color=c=black:s=128x128:r=30',
+          '-frames:v', '1',
+          '-c:v', enc,
+          '-pix_fmt', 'yuv420p',
+          '-f', 'null',
+          '-',
+        ],
+        { windowsHide: true, timeout: 4000 },
+      );
+      if (probe.status === 0) {
+        chosen = enc;
+        break;
+      }
+    }
+  } catch {
+    chosen = 'libx264';
+  }
+
+  cachedEncoderProbe = { ffmpegPath, encoder: chosen };
+  return chosen;
+}
 
 interface ActiveCastSession {
   token: string;
@@ -35,6 +91,7 @@ interface ActiveCastSession {
   fps: number;
   startedAt: string;
   captureMode: 'ddagrab' | 'gdigrab' | 'synthetic';
+  encoder: CastVideoEncoder;
   hlsDir: string | null;
   ffmpegProc: ChildProcess | null;
   audioProc: ChildProcess | null;
@@ -43,6 +100,9 @@ interface ActiveCastSession {
   tsRemainder: Buffer;
   tsRingChunks: Buffer[];
   tsRingBytes: number;
+  lastPatPacket: Buffer | null;
+  lastPmtPacket: Buffer | null;
+  pmtPid: number | null;
   tsClients: Set<http.ServerResponse>;
 }
 
@@ -216,8 +276,11 @@ export class CastStreamMuxer extends EventEmitter {
       warn(`cast: audio helper not found at ${audioHelperPath}; falling back to silent AAC track`);
     }
 
+    const encoder = detectCastVideoEncoder(ff.path);
+
     const args = this.buildFfmpegArgs({
       captureMode,
+      encoder,
       ddaOutputIdx,
       hasMonitorRect,
       srcX: targetMon.x,
@@ -243,6 +306,7 @@ export class CastStreamMuxer extends EventEmitter {
       fps: spec.fps,
       startedAt: new Date().toISOString(),
       captureMode,
+      encoder,
       hlsDir,
       ffmpegProc: null,
       audioProc: null,
@@ -251,12 +315,15 @@ export class CastStreamMuxer extends EventEmitter {
       tsRemainder: Buffer.alloc(0),
       tsRingChunks: [],
       tsRingBytes: 0,
+      lastPatPacket: null,
+      lastPmtPacket: null,
+      pmtPid: null,
       tsClients: new Set(),
     };
 
     this.session = session;
     this.status = 'starting';
-    this.lastDetail = `${captureMode} ${spec.width}x${spec.height}@${spec.fps}fps format=${format} audio=${canUseAudioHelper ? 'wasapi' : 'silent'}`;
+    this.lastDetail = `${captureMode} ${encoder} ${spec.width}x${spec.height}@${spec.fps}fps format=${format} audio=${canUseAudioHelper ? 'wasapi' : 'silent'}`;
     this.emitStatus();
 
     const ffmpegProc = spawn(ff.path, args, {
@@ -421,8 +488,57 @@ export class CastStreamMuxer extends EventEmitter {
     const tailOffset = start + usableLen;
     session.tsRemainder = tailOffset < data.length ? Buffer.from(data.subarray(tailOffset)) : Buffer.alloc(0);
 
-    session.tsRingChunks.push(aligned);
-    session.tsRingBytes += aligned.length;
+    // Keep live-edge GOP ring buffer anchored on PAT + PMT + latest IDR keyframe (RAI=1)
+    // so DLNA TVs lock immediately without inheriting stale prebuffer latency.
+    let latestKeyframeOffset = -1;
+    for (let i = 0; i + TS_PACKET_SIZE <= aligned.length; i += TS_PACKET_SIZE) {
+      if (aligned[i] !== TS_SYNC_BYTE) continue;
+      const pid = ((aligned[i + 1] & 0x1f) << 8) | aligned[i + 2];
+      const pusi = (aligned[i + 1] & 0x40) !== 0;
+      const afc = (aligned[i + 3] >> 4) & 0x03;
+
+      if (pid === 0x0000) {
+        session.lastPatPacket = Buffer.from(aligned.subarray(i, i + TS_PACKET_SIZE));
+        if (pusi && (afc === 1 || afc === 3)) {
+          const payloadStart = afc === 3 ? i + 5 + aligned[i + 4] : i + 4;
+          const pointer = payloadStart < i + TS_PACKET_SIZE ? aligned[payloadStart] : 0;
+          const secStart = payloadStart + 1 + pointer;
+          if (secStart + 12 <= i + TS_PACKET_SIZE && aligned[secStart] === 0x00) {
+            const pmtCandidate = ((aligned[secStart + 10] & 0x1f) << 8) | aligned[secStart + 11];
+            if (pmtCandidate > 0 && pmtCandidate < 0x1fff) {
+              session.pmtPid = pmtCandidate;
+            }
+          }
+        }
+      } else if (session.pmtPid !== null && pid === session.pmtPid) {
+        session.lastPmtPacket = Buffer.from(aligned.subarray(i, i + TS_PACKET_SIZE));
+      } else if ((afc === 2 || afc === 3) && aligned[i + 4] > 0 && (aligned[i + 5] & 0x40) !== 0) {
+        // Random Access Indicator (RAI=1) marks an IDR keyframe start
+        latestKeyframeOffset = i;
+      }
+    }
+
+    if (latestKeyframeOffset >= 0) {
+      const freshChunks: Buffer[] = [];
+      let freshBytes = 0;
+      if (session.lastPatPacket) {
+        freshChunks.push(session.lastPatPacket);
+        freshBytes += session.lastPatPacket.length;
+      }
+      if (session.lastPmtPacket) {
+        freshChunks.push(session.lastPmtPacket);
+        freshBytes += session.lastPmtPacket.length;
+      }
+      const fromKeyframe = Buffer.from(aligned.subarray(latestKeyframeOffset));
+      freshChunks.push(fromKeyframe);
+      freshBytes += fromKeyframe.length;
+      session.tsRingChunks = freshChunks;
+      session.tsRingBytes = freshBytes;
+    } else {
+      session.tsRingChunks.push(aligned);
+      session.tsRingBytes += aligned.length;
+    }
+
     while (session.tsRingBytes > MAX_TS_PREBUFFER_BYTES && session.tsRingChunks.length > 1) {
       const removed = session.tsRingChunks.shift();
       if (removed) session.tsRingBytes -= removed.length;
@@ -453,6 +569,7 @@ export class CastStreamMuxer extends EventEmitter {
 
   private buildFfmpegArgs(params: {
     captureMode: 'ddagrab' | 'gdigrab' | 'synthetic';
+    encoder: CastVideoEncoder;
     ddaOutputIdx: number;
     hasMonitorRect: boolean;
     srcX: number;
@@ -536,19 +653,78 @@ export class CastStreamMuxer extends EventEmitter {
       '-vf', vfChain,
       ...(params.supportsFpsMode ? ['-fps_mode', 'cfr'] : ['-vsync', 'cfr']),
       '-r', String(spec.fps),
-      '-c:v', 'libx264',
-      '-preset', spec.preset,
-      '-tune', 'zerolatency',
-      '-profile:v', 'main',
-      '-level', '4.0',
-      '-pix_fmt', 'yuv420p',
-      '-g', String(gop),
-      '-keyint_min', String(gop),
-      '-sc_threshold', '0',
-      '-bf', '0',
-      '-b:v', `${spec.videoBitrateKbps}k`,
-      '-maxrate', `${spec.maxRateKbps}k`,
-      '-bufsize', `${spec.bufSizeKbps}k`,
+    );
+
+    if (params.encoder === 'h264_amf') {
+      args.push(
+        '-c:v', 'h264_amf',
+        '-usage', 'transcoding',
+        '-quality', 'speed',
+        '-profile:v', 'main',
+        '-level', '4.0',
+        '-pix_fmt', 'yuv420p',
+        '-g', String(gop),
+        '-bf', '0',
+        '-forced_idr', 'true',
+        '-header_spacing', String(gop),
+        '-rc', 'cbr',
+        '-b:v', `${spec.videoBitrateKbps}k`,
+        '-maxrate', `${spec.videoBitrateKbps}k`,
+        '-bufsize', `${Math.max(1500, Math.round(spec.videoBitrateKbps * 0.5))}k`,
+      );
+    } else if (params.encoder === 'h264_nvenc') {
+      args.push(
+        '-c:v', 'h264_nvenc',
+        '-preset', 'p1',
+        '-tune', 'ull',
+        '-profile:v', 'main',
+        '-level', '4.0',
+        '-pix_fmt', 'yuv420p',
+        '-g', String(gop),
+        '-bf', '0',
+        '-forced-idr', '1',
+        '-rc', 'cbr',
+        '-b:v', `${spec.videoBitrateKbps}k`,
+        '-maxrate', `${spec.videoBitrateKbps}k`,
+        '-bufsize', `${Math.max(1500, Math.round(spec.videoBitrateKbps * 0.5))}k`,
+      );
+    } else if (params.encoder === 'h264_qsv') {
+      args.push(
+        '-c:v', 'h264_qsv',
+        '-preset', 'veryfast',
+        '-low_power', '1',
+        '-profile:v', 'main',
+        '-level', '4.0',
+        '-pix_fmt', 'yuv420p',
+        '-g', String(gop),
+        '-bf', '0',
+        '-b:v', `${spec.videoBitrateKbps}k`,
+        '-maxrate', `${spec.maxRateKbps}k`,
+        '-bufsize', `${spec.bufSizeKbps}k`,
+      );
+    } else {
+      args.push(
+        '-c:v', 'libx264',
+        '-preset', spec.preset,
+        '-tune', 'zerolatency',
+        '-profile:v', 'main',
+        '-level', '4.0',
+        '-pix_fmt', 'yuv420p',
+        '-g', String(gop),
+        '-keyint_min', String(gop),
+        '-sc_threshold', '0',
+        '-bf', '0',
+        '-b:v', `${spec.videoBitrateKbps}k`,
+        '-maxrate', `${spec.maxRateKbps}k`,
+        '-bufsize', `${spec.bufSizeKbps}k`,
+      );
+    }
+
+    if (params.useAudioPipe) {
+      args.push('-af', 'aresample=async=1000:min_hard_comp=0.100:first_pts=0');
+    }
+
+    args.push(
       '-c:a', 'aac',
       '-b:a', `${spec.audioBitrateKbps}k`,
       '-ar', '48000',

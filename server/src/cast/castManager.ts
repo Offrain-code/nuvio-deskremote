@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { info, warn } from '../logger';
 import type { Win32Bindings } from '../injection/win32';
@@ -5,6 +6,7 @@ import { discoverAllCastDevices } from './castDiscovery';
 import { CastStreamMuxer } from './castMuxer';
 import { ChromecastSession } from './chromecastProvider';
 import { startDlnaCast, stopDlnaCast } from './dlnaProvider';
+import { TvWebRtcCastSession } from './tvWebRtcCast';
 import {
   type CastDevice,
   type CastProfile,
@@ -31,11 +33,15 @@ export interface CastStartRequest {
  */
 export class CastManager extends EventEmitter {
   public readonly muxer: CastStreamMuxer;
+  private readonly bind: Win32Bindings | null;
   private readonly getLanIp: () => string;
   private readonly getPort: () => number;
   private discovered: Map<string, CastDevice> = new Map();
   private activeDevice: CastDevice | null = null;
   private activeChromecast: ChromecastSession | null = null;
+  private activeWebRtc: TvWebRtcCastSession | null = null;
+  private webSessionToken: string | null = null;
+  private activeVideoSource: 'screen' | 'synthetic' | undefined;
   private stateStatus: CastStreamStatus = 'idle';
   private activeProfile: CastProfile = '720p30';
   private activeMonitor = 1;
@@ -49,6 +55,7 @@ export class CastManager extends EventEmitter {
     muxer?: CastStreamMuxer;
   }) {
     super();
+    this.bind = deps.bind;
     this.getLanIp = deps.getLanIp;
     this.getPort = deps.getPort;
     this.muxer =
@@ -88,7 +95,14 @@ export class CastManager extends EventEmitter {
   }
 
   /** State exposed to the LAN-only `/tv` Web Receiver page. */
-  public getWebReceiverState(): { active: boolean; hlsReady: boolean; hlsUrl: string | null; profile: CastProfile } {
+  public getWebReceiverState(): {
+    active: boolean;
+    hlsReady: boolean;
+    hlsUrl: string | null;
+    profile: CastProfile;
+    webrtcAvailable: boolean;
+    sessionToken: string | null;
+  } {
     const isWebActive =
       this.activeDevice?.protocol === 'web' &&
       (this.stateStatus === 'starting' || this.stateStatus === 'running');
@@ -98,7 +112,68 @@ export class CastManager extends EventEmitter {
       hlsReady: isWebActive && snap.hlsReady,
       hlsUrl: isWebActive ? snap.urls.hls : null,
       profile: this.activeProfile,
+      webrtcAvailable: isWebActive && Boolean(this.webSessionToken),
+      sessionToken: isWebActive ? this.webSessionToken : null,
     };
+  }
+
+  /**
+   * Upgrades an active `/tv` Web Receiver session to ultra-low-latency WebRTC (H.264 + Opus).
+   * Stops the HLS fallback muxer first so only a single capture/audio pipeline runs.
+   */
+  public async acceptWebRtcOffer(
+    token: string,
+    offerSdp: string,
+  ): Promise<{ ok: boolean; answerSdp?: string; hasAudio?: boolean; error?: string }> {
+    if (this.activeDevice?.protocol !== 'web' || !this.webSessionToken) {
+      return { ok: false, error: 'Web Receiver cast session is not active' };
+    }
+    if (!token || token.length !== this.webSessionToken.length) {
+      return { ok: false, error: 'Invalid cast session token' };
+    }
+    try {
+      if (!crypto.timingSafeEqual(Buffer.from(token, 'utf8'), Buffer.from(this.webSessionToken, 'utf8'))) {
+        return { ok: false, error: 'Invalid cast session token' };
+      }
+    } catch {
+      return { ok: false, error: 'Invalid cast session token' };
+    }
+
+    if (this.activeWebRtc) {
+      this.activeWebRtc.stop();
+      this.activeWebRtc = null;
+    }
+    // Release HLS muxer so ddagrab + WASAPI audio helper are not duplicated
+    if (this.muxer.isRunning()) {
+      this.muxer.stop('upgraded to WebRTC /tv');
+    }
+
+    try {
+      const session = await TvWebRtcCastSession.create({
+        offerSdp,
+        profile: this.activeProfile,
+        monitor: this.activeMonitor,
+        audio: this.activeAudio,
+        bind: this.bind,
+        videoSource: this.activeVideoSource,
+        onDisconnected: (st) => {
+          if (this.activeWebRtc === session) {
+            info(`cast-webrtc: client disconnected (${st})`);
+            session.stop();
+            this.activeWebRtc = null;
+          }
+        },
+      });
+      this.activeWebRtc = session;
+      this.stateStatus = 'running';
+      this.lastDetail = `WebRTC ativo no navegador da TV (${session.encoder})`;
+      this.emitState();
+      return { ok: true, answerSdp: session.answerSdp, hasAudio: session.hasAudio };
+    } catch (err) {
+      const msg = (err as Error).message || 'WebRTC offer failed';
+      warn(`cast-webrtc: acceptWebRtcOffer failed: ${msg}`);
+      return { ok: false, error: msg };
+    }
   }
 
   public async discover(timeoutMs = 2500): Promise<{ devices: CastDevice[]; webReceiverUrl: string }> {
@@ -152,6 +227,8 @@ export class CastManager extends EventEmitter {
     this.activeProfile = profile;
     this.activeMonitor = monitor;
     this.activeAudio = audio;
+    this.activeVideoSource = req.videoSource;
+    this.webSessionToken = target.protocol === 'web' ? crypto.randomBytes(24).toString('hex') : null;
     this.stateStatus = 'starting';
     this.lastDetail = `Iniciando stream para ${target.name}...`;
     this.emitState();
@@ -248,7 +325,17 @@ export class CastManager extends EventEmitter {
     const dev = this.activeDevice;
     const cc = this.activeChromecast;
     this.activeChromecast = null;
+    const webrtc = this.activeWebRtc;
+    this.activeWebRtc = null;
+    this.webSessionToken = null;
 
+    if (webrtc) {
+      try {
+        webrtc.stop();
+      } catch {
+        // ignore
+      }
+    }
     if (cc) {
       try {
         await cc.stop();

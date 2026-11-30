@@ -2,6 +2,11 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.8.2] - 2026-11-30
+
+### Fixed
+- **Infinite Loading on DLNA Smart TVs & TV Boxes (`server/src/cast/`):** Removed `-fflags +nobuffer+genpts -flags +low_delay` from FFmpeg inputs (which broke MPEG-TS PTS/PCR synchronization on DLNA hardware decoders), switched cast encoding from `ultrafast` (which downgraded H.264 to Constrained Baseline) to `superfast` so streams emit true `H.264 Main@4.0`, restored the `512 KiB` MPEG-TS prebuffer and `512`/`1024` thread queues for instant IDR lock, tuned live MPEG-TS GOP to `1s`, and kept clean `videoBroadcast` DIDL-Lite metadata alongside `setsar=1:1` and `TCP_NODELAY`.
+
 ## [0.8.1] - 2026-11-30
 
 ### Improved

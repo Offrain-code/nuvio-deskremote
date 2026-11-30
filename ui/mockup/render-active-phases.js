@@ -1,0 +1,1085 @@
+// Nuvio DeskRemote — Entregas em Foco (TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+function renderTvCastActive() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;">
+      <!-- 1. PREVIEW 16:9 DA ABA TELA + CÁPSULA TELA CHEIA (GlassVariant.CLEAR com +35% scrim) -->
+      <section aria-label="Viewport da Aba Tela e Pílula Cast em Tela Cheia" style="background-color:#0f172a;background-image:linear-gradient(145deg,#0f172a 0%,#1e293b 54%,#334155 100%);border:1px solid var(--content-border);border-radius:18px;padding:3px 6px 5px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;flex-shrink:0;" class="tela-backdrop-light">
+        <!-- Cantos retrato (Tela Cheia / Paisagem) -->
+        <div style="display:flex;align-items:center;justify-content:space-between;height:48px;">
+          <button class="action-btn-48" style="min-width:96px;" onclick="goScenario('tela-paisagem')" aria-label="Abrir Tela Cheia">
+            <span class="glass-clear tela-clear-adaptive" style="height:30px;border-radius:999px;padding:0 9px;display:inline-flex;align-items:center;gap:4px;font-size:9.3px;font-weight:700;background-color:rgba(10,14,22,0.72);color:#ffffff;">
+              ${ico('fullscreen', 12)} Tela Cheia
+            </span>
+          </button>
+          <span style="font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:#e2e8f0;background-color:rgba(9,11,18,0.75);padding:3px 8px;border-radius:999px;white-space:nowrap;">MODO PC • ABA TELA</span>
+          <button class="action-btn-48" style="min-width:92px;" onclick="goScenario('tela-paisagem')" aria-label="Alternar para Paisagem">
+            <span class="glass-clear tela-clear-adaptive" style="height:30px;border-radius:999px;padding:0 9px;display:inline-flex;align-items:center;gap:4px;font-size:9.3px;font-weight:700;background-color:rgba(10,14,22,0.72);color:#ffffff;">
+              ${ico('rotate', 12)} Paisagem
+            </span>
+          </button>
+        </div>
+
+        <!-- Palco central do Desktop / Nuvio sendo espelhado -->
+        <div style="margin:0 4px;padding:8px 11px;border-radius:12px;background-color:rgba(9,12,20,0.72);border:1px solid rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span style="width:28px;height:28px;border-radius:8px;background-color:rgba(52,211,153,0.2);border:1px solid #34d399;display:inline-flex;align-items:center;justify-content:center;color:#34d399;flex-shrink:0;">
+              ${ico('tv', 15)}
+            </span>
+            <div style="min-width:0;">
+              <div style="font-size:10px;font-weight:800;color:#ffffff;white-space:nowrap;">Desktop Windows • Monitor PC 1</div>
+              <div style="font-size:8.6px;color:#cbd5e1;white-space:nowrap;">Espelhando na TV via LAN • 1080p • 30 fps</div>
+            </div>
+          </div>
+          <span style="font-size:8.4px;font-weight:800;color:#34d399;background-color:rgba(6,78,59,0.55);border:1px solid rgba(52,211,153,0.45);padding:2px 7px;border-radius:999px;white-space:nowrap;">AO VIVO</span>
+        </div>
+
+        <!-- Referência da Barra Flutuante em Tela Cheia (ScreenShareToolbar.kt • GlassVariant.CLEAR) -->
+        <div style="display:grid;grid-template-columns:1.05fr 1.15fr 0.9fr 0.9fr;gap:4px;height:48px;align-items:center;padding:0 2px;border-radius:999px;background-color:rgba(8,11,18,0.68);border:1px solid rgba(255,255,255,0.26);">
+          <button class="action-btn-48" aria-label="Qualidade e monitor 1080p PC 1">
+            <span style="height:30px;border-radius:999px;padding:0 6px;display:inline-flex;align-items:center;gap:4px;font-size:8.8px;font-weight:700;color:#ffffff;background-color:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.2);">
+              <b style="color:#34d399;">●</b> 1080p • PC 1
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')" aria-label="TV Cast transmitindo, abrir opções">
+            <span style="height:30px;border-radius:999px;padding:0 7px;display:inline-flex;align-items:center;gap:4px;font-size:8.9px;font-weight:800;color:#090a0d;background-color:#ffffff;">
+              ${ico('castConnected', 13)} TV Ativa
+            </span>
+          </button>
+          <button class="action-btn-48" aria-label="Modo Toque">
+            <span style="height:30px;border-radius:999px;padding:0 6px;display:inline-flex;align-items:center;gap:3px;font-size:8.8px;font-weight:700;color:#ffffff;background-color:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.2);">
+              ${ico('touch', 12)} Toque
+            </span>
+          </button>
+          <button class="action-btn-48" aria-label="Mais ações do PC">
+            <span style="height:30px;border-radius:999px;padding:0 6px;display:inline-flex;align-items:center;gap:3px;font-size:8.8px;font-weight:700;color:#ffffff;background-color:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.2);">
+              ${ico('more', 12)} Mais
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. BANNER COMPACTO DE TRANSMISSÃO ATIVA (TvCastActiveBanner • 100% Opaco ContentCardSurface) -->
+      <section class="content-card" aria-label="Banner de Transmissão Ativa na TV" style="padding:8px 10px;border-radius:18px;border:1.5px solid var(--status-on);display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:48px;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+            <div class="content-cell" style="width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--status-on);flex-shrink:0;border:1px solid var(--status-on);">
+              ${ico('castConnected', 16)}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-size:10.8px;font-weight:800;color:var(--text-1);white-space:nowrap;">Transmitindo • Panasonic DLNA</div>
+              <div style="font-size:8.8px;color:var(--text-2);white-space:nowrap;">EN: Casting • Monitor PC 1 • 1080p30 • Som ON</div>
+            </div>
+          </div>
+          <button class="action-btn-48" style="min-width:76px;" onclick="goScenario('tv-cast-sheet')" aria-label="Trocar TV conectada">
+            <span class="vis-pill content-cell" style="height:33px;border-radius:10px;padding:0 8px;font-size:9.3px;font-weight:700;">Trocar TV</span>
+          </button>
+        </div>
+
+        <!-- Troca Rápida de Qualidade (720p30 / 1080p30 / 1080p60 • >= 48dp cada) -->
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;height:48px;align-items:center;" role="group" aria-label="Qualidade da transmissão na TV">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;font-size:9.4px;font-weight:700;">720p • 30</span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill primary" style="width:100%;height:33px;border-radius:10px;font-size:9.4px;font-weight:800;">1080p • 30 ●</span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;font-size:9.4px;font-weight:700;">1080p • 60</span>
+          </button>
+        </div>
+
+        <!-- Alternar Áudio do PC + Botão Parar Transmissão (>= 48dp cada) -->
+        <div style="display:grid;grid-template-columns:1fr 1.08fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:35px;border-radius:11px;font-size:9.6px;font-weight:700;">
+              ${ico('volumeOn', 14)} Som TV: Ativo
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('tela-janela')">
+            <span class="vis-pill" style="width:100%;height:35px;border-radius:11px;font-size:9.6px;font-weight:800;background:var(--cast-err-bg);border:1.5px solid var(--cast-err-border);color:var(--cast-err-fg);">
+              ${ico('close', 13)} Parar transmissão
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. PONTO DE ENTRADA RETRATO (PortraitStatusControlCard • Inativo vs Transmitindo • 100% Opaco) -->
+      <section class="content-card" aria-label="Ponto de Entrada Botão Cast no Modo Retrato" style="padding:8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);white-space:nowrap;">
+          <span>BOTÃO CAST NO RETRATO (IDLE VS. ATIVO)</span>
+          <span style="color:var(--status-on);">● ≥ 48dp</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')">
+            <span class="vis-pill content-cell" style="width:100%;height:36px;border-radius:12px;font-size:9.6px;font-weight:700;">
+              ${ico('cast', 14)} Transmitir TV
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')">
+            <span class="vis-pill content-cell" style="width:100%;height:36px;border-radius:12px;font-size:9.6px;font-weight:800;color:var(--status-on);border:1.5px solid var(--status-on);">
+              ${ico('castConnected', 14)} ● TV Ativa
+            </span>
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('tela-paisagem')">
+            <span class="vis-pill primary" style="width:100%;height:34px;border-radius:11px;font-size:9.3px;font-weight:700;">
+              ${ico('fullscreen', 13)} Cheia
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('v060-private-listening')">
+            <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:11px;font-size:9.3px;font-weight:700;">
+              ${ico('headphones', 13)} Escuta
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('v070-audio-mixer')">
+            <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:11px;font-size:9.3px;font-weight:700;">
+              ${ico('sliders', 13)} Mixer
+            </span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderTvCastSheet() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;">
+      <!-- Fundo esmaecido da Aba Tela sob o Bottom Sheet -->
+      <div class="content-card" aria-hidden="true" style="padding:9px 11px;border-radius:16px;opacity:0.78;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:7px;">
+          <span class="status-dot"></span>
+          <span style="font-size:10.3px;font-weight:700;color:var(--text-1);">Aba Tela • Monitor PC 1 • Ao vivo</span>
+        </div>
+        <span style="font-size:8.6px;font-weight:700;color:var(--text-2);">Modo PC</span>
+      </div>
+
+      <!-- FOLHA FLUTUANTE "TRANSMITIR PARA TV" (TvCastSheetDialog • GlassVariant.REGULAR + Alça 36x4dp + Interno 100% Opaco) -->
+      <section class="glass-regular elevated" role="dialog" aria-label="Transmitir tela do PC para TV" style="border-radius:24px;padding:7px 10px 10px;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;flex-shrink:0;">
+        <!-- Alça Superior de Arraste Padronizada (36dp x 4dp • Swipe-to-dismiss 1:1) -->
+        <div aria-hidden="true" style="width:36px;height:4px;border-radius:999px;background:var(--text-3);opacity:0.68;margin:1px auto 0;flex-shrink:0;"></div>
+
+        <!-- Cabeçalho da Folha (Atualizar + Fechar >= 48dp) -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;height:48px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:8.4px;font-weight:800;letter-spacing:0.04em;color:var(--status-on);white-space:nowrap;">MODO PC • TRANSMITIR TELA NA REDE LOCAL</div>
+            <div style="font-size:12.4px;font-weight:800;color:var(--text-1);white-space:nowrap;">Transmitir para TV • Cast to TV</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            <button class="float-close-btn" aria-label="Atualizar lista de TVs" onclick="goScenario('tv-cast-states')">
+              <span class="float-close-vis content-cell">${ico('refresh', 14)}</span>
+            </button>
+            <button class="float-close-btn" aria-label="Fechar Transmitir para TV" onclick="goScenario('tv-cast-active')">
+              <span class="float-close-vis content-cell">${ico('close', 14)}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 1. CARD OPACO DE OPÇÕES DE CAST (Monitor + Qualidade + Áudio do PC • Zero Vidro) -->
+        <div class="content-card" style="padding:7px 8px;border-radius:15px;display:flex;flex-direction:column;gap:3px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.3px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);white-space:nowrap;">
+            <span>OPÇÕES DO STREAM (100% OPACO)</span>
+            <span>Padrão: 720p30 • Som ON</span>
+          </div>
+
+          <!-- Monitor (quando múltiplos monitores) -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;height:48px;align-items:center;" role="group" aria-label="Selecionar monitor do PC">
+            <button class="action-btn-48">
+              <span class="vis-pill primary" style="width:100%;height:32px;border-radius:10px;font-size:9.3px;font-weight:800;">Monitor PC 1 ●</span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.3px;font-weight:700;">Monitor TV 2</span>
+            </button>
+          </div>
+
+          <!-- Perfis de Qualidade Reais (720p30 padrão | 1080p30 | 1080p60) -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;height:48px;align-items:center;" role="group" aria-label="Qualidade do stream Cast">
+            <button class="action-btn-48">
+              <span class="vis-pill primary" style="width:100%;height:32px;border-radius:10px;font-size:9.2px;font-weight:800;">720p • 30 ●</span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.2px;font-weight:700;">1080p • 30</span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.2px;font-weight:700;">1080p • 60</span>
+            </button>
+          </div>
+
+          <!-- Toggle Áudio do PC (audioEnabled, padrão ligado) -->
+          <div class="content-cell" style="min-height:48px;padding:1px 4px 1px 9px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:9.8px;font-weight:800;color:var(--text-1);white-space:nowrap;">Áudio do PC na TV • Stream PC audio</div>
+              <div style="font-size:8.4px;color:var(--text-2);white-space:nowrap;">Envia o som do Windows junto com a tela</div>
+            </div>
+            <button class="action-btn-48" aria-label="Alternar Áudio do PC na TV" style="padding:0 4px;">
+              <div class="nuvio-switch on"><div class="nuvio-switch-knob"></div></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. LISTA 100% OPACA DE TVS DESCOBERTAS + NAVEGADOR DA TV (/tv) -->
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:0 2px;white-space:nowrap;">
+            <span style="font-size:8.4px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">TVS DISPONÍVEIS NO WI-FI • AVAILABLE TVS</span>
+            <span style="font-size:8.4px;font-weight:700;color:var(--status-on);">3 encontradas</span>
+          </div>
+
+          <!-- Alvo 1: Panasonic DLNA -->
+          <button class="track-item-btn content-cell" style="min-height:48px;padding:5px 9px;border-radius:12px;" onclick="goScenario('tv-cast-active')">
+            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:10.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">
+                ${ico('tv', 14)} Panasonic Viera 55"
+              </span>
+              <span class="s-badge" style="font-size:8.3px;">DLNA • 192.0.2.24</span>
+            </div>
+          </button>
+
+          <!-- Alvo 2: Chromecast -->
+          <button class="track-item-btn content-cell" style="min-height:48px;padding:5px 9px;border-radius:12px;" onclick="goScenario('tv-cast-active')">
+            <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;">
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:10.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">
+                ${ico('cast', 14)} Chromecast Sala
+              </span>
+              <span class="s-badge" style="font-size:8.3px;">CAST • 192.0.2.31</span>
+            </div>
+          </button>
+
+          <!-- Alvo 3 (Sempre Disponível): Navegador da TV (protocol == "web") com URL LAN copiável -->
+          <div class="content-card" style="padding:7px 8px;border-radius:13px;border:1.5px solid var(--status-on);display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div style="min-width:0;">
+                <div style="font-size:10.2px;font-weight:800;color:var(--text-1);white-space:nowrap;">Navegador da TV • TV Browser (/tv)</div>
+                <div style="font-size:8.4px;color:var(--text-2);white-space:nowrap;">Abra este endereço no browser da Smart TV:</div>
+              </div>
+              <span style="font-size:8.2px;font-weight:800;color:var(--status-on);white-space:nowrap;">● Web LAN</span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1.3fr 0.85fr 0.85fr;gap:4px;height:48px;align-items:center;">
+              <div class="content-cell" style="height:34px;border-radius:9px;padding:0 7px;display:flex;align-items:center;font-size:9px;font-weight:800;color:var(--text-1);white-space:nowrap;">
+                http://192.0.2.10:8787/tv
+              </div>
+              <button class="action-btn-48" aria-label="Copiar URL http://192.0.2.10:8787/tv">
+                <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:9px;padding:0 5px;font-size:9px;font-weight:700;">
+                  ${ico('copy', 12)} Copiar
+                </span>
+              </button>
+              <button class="action-btn-48" onclick="goScenario('tv-cast-active')" aria-label="Iniciar transmissão no Navegador da TV">
+                <span class="vis-pill primary" style="width:100%;height:34px;border-radius:9px;padding:0 5px;font-size:9px;font-weight:800;">
+                  Iniciar /tv
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderTvCastStates() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:center;gap:10px;">
+      <!-- 1. ESTADO BUSCANDO / INICIANDO (loading & starting • Estático em ?rm=1) -->
+      <section class="glass-regular elevated" aria-label="Estado Buscando TVs no Wi-Fi" style="border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.4px;font-weight:800;letter-spacing:0.04em;color:var(--status-warn);white-space:nowrap;">
+          <span>1. BUSCANDO NO WI-FI (LOADING / STARTING)</span>
+          <span>Estático ?rm=1</span>
+        </div>
+        <div class="content-card" style="padding:6px 9px;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:56px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10px;font-weight:800;color:var(--text-1);white-space:nowrap;">● Procurando TVs DLNA e Chromecast…</div>
+            <div style="font-size:8.5px;color:var(--text-2);white-space:nowrap;">EN: Searching Wi-Fi… (/tv já disponível abaixo)</div>
+          </div>
+          <button class="action-btn-48" style="min-width:74px;" onclick="goScenario('tv-cast-sheet')">
+            <span class="vis-pill content-cell" style="height:33px;border-radius:9px;padding:0 8px;font-size:9px;font-weight:700;">Cancelar</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. ESTADO VAZIO (Zero DLNA/Chromecast • Mantém Navegador da TV /tv disponível) -->
+      <section class="glass-regular elevated" aria-label="Estado Vazio mantendo Navegador da TV" style="border-radius:20px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.4px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);white-space:nowrap;">
+          <span>2. LISTA VAZIA (SEM DLNA / CHROMECAST)</span>
+          <span style="color:var(--status-on);">Mantém /tv ativo</span>
+        </div>
+
+        <div class="content-card" style="padding:6px 9px;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:9.9px;font-weight:800;color:var(--text-1);white-space:nowrap;">Nenhuma TV DLNA ou Chromecast</div>
+            <div style="font-size:8.4px;color:var(--text-2);white-space:nowrap;">EN: No DLNA/Chromecast found • Use /tv below</div>
+          </div>
+          <button class="action-btn-48" style="min-width:74px;">
+            <span class="vis-pill content-cell" style="height:33px;border-radius:9px;padding:0 7px;font-size:9px;font-weight:700;">${ico('refresh', 12)} Buscar</span>
+          </button>
+        </div>
+
+        <!-- Alvo Navegador da TV preservado mesmo quando lista automática vem vazia -->
+        <div class="content-card" style="padding:7px 8px;border-radius:13px;border:1px solid var(--status-on);display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+            <span style="font-size:9.7px;font-weight:800;color:var(--text-1);">Navegador da TV • Sempre disponível</span>
+            <span style="font-size:8.2px;font-weight:800;color:var(--status-on);">web:lan</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1.3fr 0.85fr 0.85fr;gap:4px;height:48px;align-items:center;">
+            <div class="content-cell" style="height:34px;border-radius:9px;padding:0 7px;display:flex;align-items:center;font-size:9px;font-weight:800;color:var(--text-1);white-space:nowrap;">
+              http://192.0.2.10:8787/tv
+            </div>
+            <button class="action-btn-48" aria-label="Copiar URL da TV no estado vazio">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:9px;padding:0 5px;font-size:9px;font-weight:700;">${ico('copy', 12)} Copiar</span>
+            </button>
+            <button class="action-btn-48" onclick="goScenario('tv-cast-active')">
+              <span class="vis-pill primary" style="width:100%;height:34px;border-radius:9px;padding:0 5px;font-size:9px;font-weight:800;">Iniciar /tv</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ESTADO DE ERRO (cast_status == "error" com detail legível) -->
+      <section class="glass-regular elevated" aria-label="Estado de Erro do TV Cast" style="border-radius:20px;padding:8px 10px 9px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.4px;font-weight:800;letter-spacing:0.04em;color:var(--cast-err-fg);white-space:nowrap;">
+          <span>3. ESTADO DE ERRO (CAST_STATUS == "ERROR")</span>
+          <span>Detail legível</span>
+        </div>
+
+        <div class="content-card" style="padding:8px 9px;border-radius:14px;border:1.5px solid var(--cast-err-border);display:flex;flex-direction:column;gap:5px;">
+          <div style="font-size:10.2px;font-weight:800;color:var(--cast-err-fg);white-space:nowrap;">Não foi possível transmitir para a TV</div>
+          <div style="font-size:8.8px;color:var(--text-2);line-height:1.32;">
+            A TV Panasonic Viera (192.0.2.24) recusou a conexão DLNA ou está em outra rede Wi-Fi.
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1.08fr;gap:6px;height:48px;align-items:center;">
+            <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')">
+              <span class="vis-pill content-cell" style="width:100%;height:35px;border-radius:10px;font-size:9.3px;font-weight:700;">
+                ${ico('refresh', 13)} Tentar de novo
+              </span>
+            </button>
+            <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')">
+              <span class="vis-pill primary" style="width:100%;height:35px;border-radius:10px;font-size:9.3px;font-weight:800;">
+                Usar Navegador /tv
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderV070AudioMixer() {
+  const apps = [
+    { name: 'Nuvio HTPC', sub: 'Player Principal • 48 kHz', pct: 100, muted: false },
+    { name: 'Google Chrome', sub: 'Abas do navegador (2)', pct: 78, muted: false },
+    { name: 'Spotify', sub: 'Música em segundo plano', pct: 54, muted: false },
+    { name: 'Discord', sub: 'Canal de voz • Silenciado', pct: 0, muted: true }
+  ];
+
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+      <!-- 1. GATILHO NO MODO PC (Trackpad / Tela / Mais PC) >= 48dp -->
+      <section class="content-card" aria-label="Gatilho Mixer de Áudio no Modo PC" style="padding:5px 9px;border-radius:16px;display:flex;flex-direction:column;gap:2px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">
+          <span>1. MODO PC (TRACKPAD / TELA / MAIS PC) • GATILHO MIXER</span>
+          <span style="color:var(--status-on);">● Exclusivo Modo PC</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:5px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('tela-janela')">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.6px;font-weight:700;">
+              ${ico('volumeOn', 13)} Som PC
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('v060-private-listening')">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.6px;font-weight:700;">
+              ${ico('headphones', 13)} Escuta
+            </span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill primary" style="width:100%;height:32px;border-radius:10px;font-size:9.8px;font-weight:800;">
+              ${ico('sliders', 13)} Mixer: Ativo
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. FOLHA FLUTUANTE "MIXER DE ÁUDIO" (GlassVariant.REGULAR + Alça 36x4dp + Conteúdo 100% Opaco) -->
+      <section class="glass-regular elevated" role="dialog" aria-label="Folha Flutuante Mixer de Áudio do Windows" style="border-radius:24px;padding:7px 10px 9px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <!-- Alça Superior de Arraste Padronizada (36dp x 4dp • Swipe-to-dismiss 1:1) -->
+        <div aria-hidden="true" style="width:36px;height:4px;border-radius:999px;background:var(--text-3);opacity:0.68;margin:2px auto 1px;flex-shrink:0;"></div>
+
+        <!-- Cabeçalho da Folha -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:48px;">
+          <div style="min-width:0;">
+            <div style="font-size:8.6px;font-weight:800;letter-spacing:0.05em;color:var(--ctx-player);">MODO PC • ÁUDIO DO WINDOWS (ARRASTE 1:1)</div>
+            <div style="font-size:12.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">Mixer de Áudio • Audio Mixer</div>
+            <div style="font-size:8.9px;color:var(--text-2);white-space:nowrap;">Troca de saída e volume por aplicativo (100% opaco)</div>
+          </div>
+          <button class="float-close-btn" aria-label="Fechar Mixer de Áudio" onclick="goScenario('tela-janela')">
+            <span class="float-close-vis content-cell">${ico('close', 14)}</span>
+          </button>
+        </div>
+
+        <!-- SELETOR DE SAÍDA DE ÁUDIO (Card Interno 100% Opaco ContentCardSurface) -->
+        <div class="content-card" style="padding:6px 8px;border-radius:14px;display:flex;flex-direction:column;gap:3px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">SAÍDA DE ÁUDIO • OUTPUT DEVICE</span>
+            <span class="s-badge" style="color:var(--status-on);border-color:rgba(52,211,153,0.4);font-size:8.3px;">● TV HDMI Ativo</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1.18fr 1.12fr 1fr;gap:4px;height:48px;align-items:center;">
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;padding:0 5px;font-size:9.3px;font-weight:800;color:var(--status-on);border:1.5px solid var(--status-on);">
+                ● TV HDMI (Ativo)
+              </span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;padding:0 5px;font-size:9.3px;font-weight:700;">
+                Fone Bluetooth
+              </span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;padding:0 5px;font-size:9.3px;font-weight:700;">
+                Alto-falantes
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- LISTA DE APLICATIVOS TOCANDO SOM (100% Opaca ContentCellSurface • Zero Vidro) -->
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          ${apps.map(app => `
+            <div class="content-cell" style="min-height:50px;padding:1px 8px 1px 3px;border-radius:13px;display:flex;align-items:center;gap:6px;${app.muted ? 'border-color:rgba(251,191,36,0.38);' : ''}">
+              <button class="action-btn-48" aria-label="${app.muted ? 'Ativar som de ' : 'Silenciar '}${app.name}">
+                <span class="vis-pill content-card" style="width:34px;height:34px;border-radius:10px;padding:0;${app.muted ? 'color:var(--status-warn);border-color:rgba(251,191,36,0.45);' : 'color:var(--text-1);'}">
+                  ${ico(app.muted ? 'mute' : 'volumeOn', 15)}
+                </span>
+              </button>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:2px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-size:10.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">${app.name} <span style="font-weight:600;font-size:8.8px;color:var(--text-2);">• ${app.sub}</span></span>
+                  <span style="font-size:9.5px;font-weight:800;font-variant-numeric:tabular-nums;color:${app.muted ? 'var(--status-warn)' : 'var(--ctx-player)'};white-space:nowrap;">
+                    ${app.muted ? 'Mudo • 0%' : `${app.pct}%`}
+                  </span>
+                </div>
+                <!-- Slider de Volume Opaco com Thumb Circular -->
+                <div style="position:relative;height:6px;border-radius:999px;background:var(--content-card);display:flex;align-items:center;">
+                  <div style="width:${app.pct}%;height:100%;border-radius:999px;background:${app.muted ? 'var(--status-warn)' : 'var(--ctx-player)'};"></div>
+                  <span style="position:absolute;left:clamp(0px, calc(${app.pct}% - 6px), calc(100% - 12px));width:12px;height:12px;border-radius:50%;background:var(--text-1);border:2px solid var(--content-card);box-shadow:0 1px 3px rgba(0,0,0,0.4);"></span>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderV070CallAndSleep() {
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+      <!-- 1. EM AJUSTES (SettingsScreen.kt): Card 100% Opaco Pausa Automática em Chamadas Telefônicas -->
+      <section class="content-card" aria-label="Pausa Automática em Ligação em Ajustes" style="padding:7px 9px;border-radius:19px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">1. AJUSTES &gt; CHAMADAS TELEFÔNICAS (100% OPACO)</span>
+          <span class="s-badge" style="font-size:8.3px;">Padrão: Desligado</span>
+        </div>
+
+        <!-- Toggle Principal: Pausar Nuvio em chamadas telefônicas (Desligado por padrão) -->
+        <div class="content-cell" style="min-height:48px;padding:2px 4px 2px 9px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10.2px;font-weight:800;color:var(--text-1);white-space:nowrap;">Pausar Nuvio em chamadas telefônicas</div>
+            <div style="font-size:8.7px;color:var(--text-2);white-space:nowrap;">Só pede permissão de chamada se ativado</div>
+          </div>
+          <button class="action-btn-48" aria-label="Ativar Pausar Nuvio em chamadas telefônicas" style="padding:0 4px;">
+            <div class="nuvio-switch">
+              <div class="nuvio-switch-knob"></div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Sub-opção: Retomar ao encerrar chamada -->
+        <div class="content-cell" style="min-height:48px;padding:2px 4px 2px 9px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10.2px;font-weight:800;color:var(--text-1);white-space:nowrap;">Retomar ao encerrar chamada</div>
+            <div style="font-size:8.7px;color:var(--text-2);white-space:nowrap;">EN: Auto-resume playback when phone call ends</div>
+          </div>
+          <button class="action-btn-48" aria-label="Alternar Retomar ao encerrar chamada" style="padding:0 4px;">
+            <div class="nuvio-switch on">
+              <div class="nuvio-switch-knob"></div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. FOLHA "VELOCIDADE & TIMER" DO PLAYER (PlayerSheets.kt • GlassVariant.REGULAR + Fade-Out 60s) -->
+      <section class="glass-regular elevated" role="dialog" aria-label="Folha Velocidade e Timer com Fade-Out" style="border-radius:24px;padding:7px 10px 9px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <!-- Alça Superior de Arraste Padronizada (36dp x 4dp) -->
+        <div aria-hidden="true" style="width:36px;height:4px;border-radius:999px;background:var(--text-3);opacity:0.68;margin:2px auto 1px;flex-shrink:0;"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:48px;">
+          <div style="min-width:0;">
+            <div style="font-size:8.6px;font-weight:800;letter-spacing:0.05em;color:var(--ctx-player);">2. MODO NUVIO (PLAYERSHEETS) • SLEEP TIMER + FADE-OUT</div>
+            <div style="font-size:12.2px;font-weight:800;color:var(--text-1);white-space:nowrap;">Velocidade &amp; Timer • Speed &amp; Sleep</div>
+            <div style="font-size:8.8px;color:var(--text-2);white-space:nowrap;">Alça 36×4dp arrastável • Controles internos 100% opacos</div>
+          </div>
+          <button class="float-close-btn" aria-label="Fechar Velocidade e Timer" onclick="goScenario('remote-player')">
+            <span class="float-close-vis content-cell">${ico('close', 14)}</span>
+          </button>
+        </div>
+
+        <!-- Opções de Sleep Timer: 15m, 30m, 45m, 60m + Fim do Episódio (>= 48dp cada) -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;height:48px;align-items:center;">
+          ${['15m', '30m ●', '45m', '60m'].map((t, idx) => `
+            <button class="action-btn-48">
+              <span class="vis-pill ${idx === 1 ? 'primary' : 'content-cell'}" style="width:100%;height:33px;border-radius:10px;font-size:9.8px;font-weight:700;">${t}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.35fr 0.85fr;gap:5px;height:48px;align-items:center;">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;padding:0 6px;font-size:9.5px;font-weight:700;border-color:rgba(196,181,253,0.38);">
+              ${ico('timer', 13)} Fim do episódio (S01 E03)
+            </span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:33px;border-radius:10px;padding:0 6px;font-size:9.5px;font-weight:700;">
+              Desativar Timer
+            </span>
+          </button>
+        </div>
+
+        <!-- NOVO TOGGLE COMPACTO OPACO: Reduzir volume gradualmente (60s) (Fade-Out) -->
+        <div class="content-card" style="min-height:50px;padding:2px 4px 2px 10px;border-radius:13px;border:1.5px solid var(--ctx-player);display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10px;font-weight:800;color:var(--text-1);white-space:nowrap;">Reduzir volume gradualmente (60s)</div>
+            <div style="font-size:8.6px;color:var(--text-2);white-space:nowrap;">Fade-out suave do som no último minuto antes de pausar</div>
+          </div>
+          <button class="action-btn-48" aria-label="Alternar Reduzir volume gradualmente 60s" style="padding:0 4px;">
+            <div class="nuvio-switch on">
+              <div class="nuvio-switch-knob"></div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Velocidade de Reprodução (5 botões >= 48dp) -->
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;height:48px;align-items:center;">
+          ${['0.75x', '1.0x ●', '1.25x', '1.5x', '2.0x'].map((sp, i) => `
+            <button class="action-btn-48">
+              <span class="vis-pill ${i === 1 ? 'primary' : 'content-cell'}" style="width:100%;height:32px;border-radius:10px;padding:0 2px;font-size:9.4px;font-weight:700;">${sp}</span>
+            </button>
+          `).join('')}
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderV070ZoomAndPolish() {
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+      <!-- 1. ZOOM COM SEGUIMENTO DO PONTEIRO NA ABA TELA (GlassVariant.CLEAR: 1.8x • Resetar + Seguir cursor) -->
+      <section class="content-card" aria-label="Zoom com Seguimento do Ponteiro no Screen Share" style="padding:6px 9px;border-radius:18px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">1. ABA TELA (ZOOM &gt; 1.0X) • SEGUIMENTO DO CURSOR</span>
+          <span class="s-badge accent" style="font-size:8.3px;">GlassVariant.CLEAR</span>
+        </div>
+
+        <!-- Viewport 16:9 Simulada com Zoom 1.8x e Pílulas CLEAR (+35% scrim adaptativo) -->
+        <div class="tela-backdrop-light" style="position:relative;height:146px;border-radius:14px;overflow:hidden;border:1px solid var(--content-border);background:linear-gradient(145deg,#1e293b 0%,#334155 48%,#475569 100%);display:flex;flex-direction:column;justify-content:space-between;padding:2px 6px 8px;">
+          <!-- Barra de Pílulas Superiores GlassVariant.CLEAR (>= 48dp cada) -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;height:48px;">
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button class="action-btn-48" style="min-width:96px;" aria-label="Resetar zoom 1.8x">
+                <span class="glass-clear tela-clear-adaptive" style="height:32px;border-radius:999px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;font-size:9.6px;font-weight:800;">
+                  1.8x • Resetar
+                </span>
+              </button>
+              <button class="action-btn-48" style="min-width:124px;" aria-label="Alternar Seguir cursor no zoom">
+                <span class="glass-clear tela-clear-adaptive" style="height:32px;border-radius:999px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:9.6px;font-weight:800;border-color:rgba(52,211,153,0.75);">
+                  ${ico('focus', 13)} Seguir cursor <b style="color:#34d399;">●</b>
+                </span>
+              </button>
+            </div>
+            <button class="action-btn-48" style="min-width:64px;" onclick="goScenario('tela-paisagem')" aria-label="Entrar em tela cheia">
+              <span class="glass-clear tela-clear-adaptive" style="height:32px;border-radius:999px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:9.3px;font-weight:700;">
+                ${ico('fullscreen', 12)} Cheia
+              </span>
+            </button>
+          </div>
+
+          <!-- Zona Central Segura (60% da Viewport) Acompanhando o Ponteiro do Mouse -->
+          <div style="margin:0 auto;width:236px;height:54px;border-radius:11px;border:1.5px dashed rgba(52,211,153,0.72);background:rgba(9,11,18,0.62);display:flex;align-items:center;justify-content:space-between;padding:0 10px;color:#ffffff;">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span style="width:22px;height:22px;border-radius:50%;background:rgba(52,211,153,0.25);border:1.5px solid #34d399;display:flex;align-items:center;justify-content:center;color:#34d399;">
+                ${ico('focus', 13)}
+              </span>
+              <div>
+                <div style="font-size:9.6px;font-weight:800;">Ponteiro rastreado (Ativo por padrão)</div>
+                <div style="font-size:8.4px;color:#cbd5e1;">Viewport acompanha o cursor suavemente a 60fps</div>
+              </div>
+            </div>
+            <span class="s-badge" style="background:rgba(52,211,153,0.2);color:#34d399;border-color:rgba(52,211,153,0.45);font-size:8.2px;">1.8x</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. POLIMENTO LIQUID GLASS 60FPS: Estados Animados da Pílula Superior (Buscando / Conectando / Conectado) -->
+      <section class="content-card" aria-label="Estados Animados da Pílula Superior" style="padding:6px 9px;border-radius:17px;display:flex;flex-direction:column;gap:3px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">2. PÍLULA SUPERIOR • 3 ESTADOS (BUSCANDO / CONECTANDO / OK)</span>
+          <span class="s-badge" style="font-size:8.3px;">Spring 280ms</span>
+        </div>
+        <div style="display:grid;grid-template-columns:0.95fr 1fr 1.15fr;gap:4px;height:48px;align-items:center;">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:999px;padding:0 5px;font-size:8.9px;font-weight:700;color:var(--status-warn);">
+              ● Buscando…
+            </span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:999px;padding:0 5px;font-size:8.9px;font-weight:700;color:var(--status-warn);">
+              ● Conectando…
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('v060-multi-pc')">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:999px;padding:0 6px;font-size:9px;font-weight:800;color:var(--status-on);border:1.5px solid var(--status-on);">
+              ● PC Sala • 2 ms ▾
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. POLIMENTO 60FPS: Feedback Visual do Swipe Pad (Ponto Especular Vetorial vs. Redução de Movimento) -->
+      <section class="content-card" aria-label="Feedback Visual do Swipe Pad e Alça de Arraste" style="padding:6px 9px;border-radius:18px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">3. SWIPE PAD (PONTO ESPECULAR) &amp; FOLHAS ARRASTÁVEIS 1:1</span>
+          <span class="s-badge accent" style="font-size:8.3px;">60fps / RM OK</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center;">
+          <!-- Estado Normal 60fps: Ponto Especular Seguindo o Vetor do Polegar -->
+          <button class="glass-regular elevated" onclick="goScenario('v054-swipe-pad')" style="height:102px;border-radius:24px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;cursor:pointer;font-family:var(--font-ui);">
+            <!-- Halo especular deslocado na direção do swipe (Direita) -->
+            <span aria-hidden="true" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,rgba(196,181,253,0.42) 0%,transparent 72%);pointer-events:none;"></span>
+            <span style="font-size:9.3px;font-weight:800;color:var(--ctx-player);position:relative;z-index:2;">60fps • Vetor Polegar</span>
+            <span style="font-size:8.5px;color:var(--text-1);font-weight:700;position:relative;z-index:2;">● ───► Chevron ›</span>
+            <span style="font-size:8.2px;color:var(--text-2);position:relative;z-index:2;">Brilho especular segue o dedo</span>
+          </button>
+
+          <!-- Estado Redução de Movimento Ativa: Estático sem trilha animada -->
+          <button class="glass-regular elevated" onclick="goScenario('v054-swipe-pad')" style="height:102px;border-radius:24px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;cursor:pointer;font-family:var(--font-ui);">
+            <span style="font-size:9.3px;font-weight:800;color:var(--status-on);position:relative;z-index:2;">Redução de Movimento</span>
+            <span style="font-size:8.5px;color:var(--text-1);font-weight:700;position:relative;z-index:2;">[ Chevron › Estático ]</span>
+            <span style="font-size:8.2px;color:var(--text-2);position:relative;z-index:2;">Zero animação • Háptica direta</span>
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('v070-audio-mixer')">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.4px;font-weight:700;">
+              Ver Alça 36×4dp no Mixer
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('v054-swipe-pad')">
+            <span class="vis-pill primary" style="width:100%;height:32px;border-radius:10px;font-size:9.4px;font-weight:700;">
+              Abrir Swipe Pad Completo
+            </span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderV060PrivateListening() {
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+      <!-- 1. GATILHO NA ABA TELA (MODO PC): Card de Status Retrato com Botão "Escuta Privada" >= 48dp -->
+      <section class="content-card" aria-label="Gatilho Escuta Privada na aba Tela" style="padding:6px 9px;border-radius:17px;display:flex;flex-direction:column;gap:3px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.8px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">
+          <span>1. ABA TELA / MAIS PC • GATILHO ESCUTA PRIVADA (≥ 48DP)</span>
+          <span style="color:var(--status-on);">● Modo PC Exclusivo</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1.22fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('tela-paisagem')">
+            <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:11px;font-size:10.2px;font-weight:700;">
+              ${ico('fullscreen', 13)} Abrir Tela Cheia
+            </span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill primary" style="width:100%;height:34px;border-radius:11px;font-size:10.2px;font-weight:700;">
+              ${ico('headphones', 14)} Escuta Privada: Ativa
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. FOLHA FLUTUANTE "ESCUTA PRIVADA" (GlassVariant.REGULAR + Card Interno 100% Opaco) -->
+      <section class="glass-regular elevated" role="dialog" aria-label="Folha Flutuante Escuta Privada" style="border-radius:22px;padding:9px 10px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:48px;">
+          <div style="min-width:0;">
+            <div style="font-size:8.8px;font-weight:800;letter-spacing:0.05em;color:var(--ctx-player);">2. FOLHA ESCUTA PRIVADA (WASAPI LOOPBACK SEM VÍDEO)</div>
+            <div style="font-size:12.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">Escuta Privada • Private Listening</div>
+            <div style="font-size:9.3px;color:var(--text-2);white-space:nowrap;">Áudio do PC no fone/celular • Vídeo desligado</div>
+          </div>
+          <button class="float-close-btn" aria-label="Fechar Escuta Privada" onclick="goScenario('tela-janela')">
+            <span class="float-close-vis content-cell">${ico('close', 14)}</span>
+          </button>
+        </div>
+
+        <!-- Faixa dos 3 Estados de Status (Conectando... / Ativa • PC Sala • 12 ms / Sem áudio) >= 48dp -->
+        <div style="display:grid;grid-template-columns:0.88fr 1.42fr 0.85fr;gap:4px;height:48px;align-items:center;" role="group" aria-label="Estados de status da Escuta Privada">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:30px;border-radius:999px;padding:0 5px;font-size:9.2px;font-weight:700;color:var(--status-warn);">Conectando…</span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:30px;border-radius:999px;padding:0 6px;font-size:9.5px;font-weight:800;color:var(--status-on);border:1.5px solid var(--status-on);">● Ativa • PC Sala • 12 ms</span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:30px;border-radius:999px;padding:0 5px;font-size:9.2px;font-weight:700;color:var(--text-2);">Sem áudio</span>
+          </button>
+        </div>
+
+        <!-- Card Interno 100% Opaco (ContentCardSurface — ZERO vidro dentro de vidro) -->
+        <div class="content-card" style="padding:7px 9px;border-radius:15px;display:flex;flex-direction:column;gap:5px;">
+          <!-- Indicador Visual Discreto de Áudio (Estático com redução de movimento ativa) -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+              <div class="content-cell" style="width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--status-on);flex-shrink:0;">
+                ${ico('headphones', 16)}
+              </div>
+              <div style="min-width:0;">
+                <div style="font-size:10.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">Fone / Alto-falante • Opus 48 kHz</div>
+                <div style="font-size:8.8px;color:var(--text-2);white-space:nowrap;">Estático c/ Redução de Movimento</div>
+              </div>
+            </div>
+            <!-- 5 Barras Estáticas + Badge Textual (Acessível sem depender de animação) -->
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;" aria-label="Nível de áudio ativo">
+              <div style="display:flex;align-items:flex-end;gap:2.5px;height:20px;">
+                <span style="width:3.5px;height:10px;border-radius:2px;background:var(--status-on);"></span>
+                <span style="width:3.5px;height:18px;border-radius:2px;background:var(--status-on);"></span>
+                <span style="width:3.5px;height:13px;border-radius:2px;background:var(--status-on);"></span>
+                <span style="width:3.5px;height:20px;border-radius:2px;background:var(--status-on);"></span>
+                <span style="width:3.5px;height:12px;border-radius:2px;background:var(--status-on);"></span>
+              </div>
+              <span class="s-badge" style="color:var(--status-on);font-size:8.5px;padding:1.5px 5px;">ATIVO</span>
+            </div>
+          </div>
+
+          <!-- Aviso de Tela Apagada (ContentCellSurface 100% opaco) -->
+          <div class="content-cell" style="padding:5px 8px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:9.8px;font-weight:700;color:var(--text-1);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
+              ${ico('lock', 13)} Continua tocando com a tela apagada
+            </span>
+            <span style="font-size:8.8px;font-weight:600;color:var(--text-3);white-space:nowrap;">Screen-off OK</span>
+          </div>
+
+          <!-- Controles de Mudo PC, Vol - e Vol + (>= 48dp cada) + Indicador de Volume 78% -->
+          <div style="display:grid;grid-template-columns:1.15fr 0.88fr 0.88fr 0.72fr;gap:4px;height:48px;align-items:center;">
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;padding:0 4px;font-size:9.8px;font-weight:700;">
+                ${ico('mute', 13)} Mudo PC
+              </span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;padding:0 4px;font-size:10px;font-weight:700;">
+                ${ico('minus', 13)} Vol −
+              </span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;padding:0 4px;font-size:10px;font-weight:700;">
+                ${ico('plus', 13)} Vol +
+              </span>
+            </button>
+            <div class="content-cell" style="height:34px;border-radius:10px;padding:0 6px;display:flex;flex-direction:column;justify-content:center;gap:3px;">
+              <div style="display:flex;justify-content:space-between;font-size:8.5px;font-weight:800;color:var(--text-1);">
+                <span>VOL</span><span>78%</span>
+              </div>
+              <div style="height:3.5px;border-radius:999px;background:var(--content-card);overflow:hidden;">
+                <div style="width:78%;height:100%;background:var(--ctx-player);"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão Principal Encerrar Escuta Privada (>= 48dp) -->
+        <button class="action-btn-48" style="width:100%;" onclick="goScenario('tela-janela')">
+          <span class="vis-pill" style="width:100%;height:36px;border-radius:12px;font-size:10.8px;font-weight:800;background:rgba(248,113,113,0.16);border:1.5px solid var(--status-err);color:var(--status-err);">
+            ${ico('close', 13)} Encerrar Escuta Privada / Stop Private Audio
+          </span>
+        </button>
+      </section>
+
+      <!-- 3. REFERÊNCIA VISUAL DA NOTIFICAÇÃO PERSISTENTE DO ANDROID (ForegroundService) -->
+      <section class="content-card" aria-label="Notificação Persistente do Android para Escuta Privada" style="padding:6px 9px;border-radius:18px;border:1px solid var(--ctx-player);display:flex;flex-direction:column;gap:3px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.8px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">
+          <span>3. NOTIFICAÇÃO PERSISTENTE ANDROID (FOREGROUND SERVICE)</span>
+          <span style="color:var(--text-2);">Tela bloqueada</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:48px;">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
+            <div style="width:28px;height:28px;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              ${renderBrandIconSvg('1', 28, false)}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-size:10.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">Escuta Privada • PC Sala</div>
+              <div style="font-size:9px;color:var(--text-2);white-space:nowrap;">● 12 ms • Áudio ativo c/ tela apagada</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            <button class="action-btn-48" style="min-width:58px;">
+              <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;padding:0 8px;font-size:9.8px;font-weight:700;">Mudo</span>
+            </button>
+            <button class="action-btn-48" style="min-width:58px;" onclick="goScenario('tela-janela')">
+              <span class="vis-pill" style="width:100%;height:32px;border-radius:10px;padding:0 8px;font-size:9.8px;font-weight:700;background:rgba(248,113,113,0.16);border:1px solid var(--status-err);color:var(--status-err);">Parar</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderV060SharePc() {
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+      <!-- FOLHA FLUTUANTE "ENVIAR PARA O PC" (GlassVariant.REGULAR sobre app de origem) -->
+      <section class="glass-regular elevated" role="dialog" aria-label="Folha Flutuante Enviar para o PC" style="border-radius:22px;padding:9px 10px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <!-- Cabeçalho com Seletor/Badge do PC Alvo (PC Sala • Wi-Fi ▾) >= 48dp -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;height:48px;">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+            <div style="width:30px;height:30px;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              ${renderBrandIconSvg('1', 30, false)}
+            </div>
+            <div style="min-width:0;">
+              <div style="font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">ANDROID SHARE • MODO PC</div>
+              <div style="font-size:12px;font-weight:800;color:var(--text-1);white-space:nowrap;">Enviar para o PC</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+            <button class="action-btn-48" style="min-width:110px;" onclick="goScenario('v060-multi-pc')" aria-label="Selecionar computador alvo">
+              <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:999px;padding:0 8px;font-size:9.5px;font-weight:700;color:var(--status-on);border-color:rgba(52,211,153,0.38);">
+                ● PC Sala • Wi-Fi ▾
+              </span>
+            </button>
+            <button class="float-close-btn" aria-label="Fechar Enviar para o PC" onclick="goScenario('tela-janela')">
+              <span class="float-close-vis content-cell">${ico('close', 14)}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PAYLOADS 1 & 2: Card 100% Opaco para Link (URL) e Texto Simples -->
+        <div class="content-card" style="padding:7px 9px;border-radius:14px;display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:8.8px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">1. LINK (URL) &amp; 2. TEXTO SIMPLES (100% OPACO)</span>
+            <span class="s-badge accent" style="font-size:8.5px;">LAN / Remoto</span>
+          </div>
+          <div class="content-cell" style="padding:4px 8px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:9.6px;font-weight:700;color:var(--text-1);white-space:nowrap;">https://nuvio.app/releases/v0.6.0</span>
+            <span style="font-size:8.8px;color:var(--text-3);font-weight:600;white-space:nowrap;">URL / Texto</span>
+          </div>
+          <!-- Ações de Link e Texto (>= 48dp cada) -->
+          <div style="display:grid;grid-template-columns:1.28fr 0.96fr 0.96fr;gap:4px;height:48px;align-items:center;">
+            <button class="action-btn-48">
+              <span class="vis-pill primary" style="width:100%;height:34px;border-radius:10px;padding:0 4px;font-size:9.3px;font-weight:700;">Abrir no navegador</span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;padding:0 4px;font-size:9.3px;font-weight:700;">Copiar link PC</span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;padding:0 4px;font-size:9.3px;font-weight:700;">Texto → Área PC</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PAYLOAD 3: Card 100% Opaco para Foto / PDF / Arquivo (LAN_ONLY, limite 50 MB) com Progresso e Sucesso -->
+        <div class="content-card" style="padding:7px 9px;border-radius:14px;display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:8.8px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">3. FOTO / PDF / ARQUIVO (LAN_ONLY • MÁX 50 MB)</span>
+            <span class="s-badge" style="color:var(--status-on);border-color:rgba(52,211,153,0.4);font-size:8.5px;">✓ Salvo em Downloads</span>
+          </div>
+
+          <div class="content-cell" style="padding:5px 8px;border-radius:10px;display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span style="font-size:10px;font-weight:800;color:var(--text-1);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
+                ${ico('fileDoc', 13)} relatorio-arquitetura-q4.pdf
+              </span>
+              <span style="font-size:9px;font-weight:700;color:var(--ctx-player);font-variant-numeric:tabular-nums;white-space:nowrap;">18,4 / 50 MB</span>
+            </div>
+            <div style="height:5px;border-radius:999px;background:var(--content-card);overflow:hidden;">
+              <div style="width:72%;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--status-on),var(--ctx-player));"></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:8.8px;color:var(--text-2);">
+              <span>Enviando: <b>72% (13,2 MB)</b> • Wi-Fi Local</span>
+              <span>Destino: <b>Downloads\\</b></span>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.45fr 0.85fr;gap:6px;height:48px;align-items:center;">
+            <button class="action-btn-48">
+              <span class="vis-pill primary" style="width:100%;height:34px;border-radius:10px;padding:0 6px;font-size:9.8px;font-weight:700;">
+                ${ico('share', 13)} Salvar em Downloads do PC
+              </span>
+            </button>
+            <button class="action-btn-48">
+              <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;padding:0 6px;font-size:9.8px;font-weight:700;">
+                Cancelar
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ESTADO DE BLOQUEIO FORA DA LAN (LAN_ONLY Enforcement para Arquivos) -->
+      <section class="content-card" aria-label="Estado de bloqueio fora da rede Wi-Fi local LAN_ONLY" style="padding:7px 9px;border-radius:18px;border:1.5px solid var(--status-warn);display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:8.8px;font-weight:800;letter-spacing:0.04em;color:var(--status-warn);">BLOQUEIO FORA DO WI-FI LOCAL (4G/5G TUNNEL)</span>
+          <span class="s-badge" style="color:var(--status-warn);border-color:rgba(251,191,36,0.42);font-size:8.5px;">LAN_ONLY • 50 MB</span>
+        </div>
+        <div class="content-cell" style="padding:5px 8px;border-radius:10px;display:flex;flex-direction:column;gap:1px;">
+          <div style="font-size:9px;font-weight:800;color:var(--status-warn);white-space:nowrap;">
+            Envio de arquivos só no Wi-Fi de casa (LAN_ONLY)
+          </div>
+          <div style="font-size:8.6px;color:var(--text-2);white-space:nowrap;">
+            EN: File transfer is blocked outside home Wi-Fi (max 50 MB).
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.35fr 0.90fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.5px;font-weight:700;color:var(--text-3);">
+              ${ico('lock', 12)} Arquivo bloqueado (4G/5G)
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('tela-janela')">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;font-size:9.8px;font-weight:700;">
+              Fechar / Close
+            </span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderV060MultiPc() {
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+      <!-- 1. FOLHA FLUTUANTE "COMPUTADORES" (Aberta pela Pílula Superior NuvioGlassTopBar — GlassVariant.REGULAR) -->
+      <section class="glass-regular elevated" role="dialog" aria-label="Folha Flutuante Meus Computadores" style="border-radius:22px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;height:48px;">
+          <div style="min-width:0;">
+            <div style="font-size:8.6px;font-weight:800;letter-spacing:0.05em;color:var(--ctx-player);">1. PÍLULA SUPERIOR → FOLHA "COMPUTADORES" (1 TOQUE)</div>
+            <div style="font-size:12.2px;font-weight:800;color:var(--text-1);white-space:nowrap;">Meus Computadores • My Computers</div>
+            <div style="font-size:9px;color:var(--text-2);white-space:nowrap;">Lista interna 100% opaca (zero vidro) • Troca imediata</div>
+          </div>
+          <button class="float-close-btn" aria-label="Fechar Meus Computadores" onclick="goScenario('ajustes')">
+            <span class="float-close-vis content-cell">${ico('close', 14)}</span>
+          </button>
+        </div>
+
+        <!-- Lista 100% Opaca de Perfis Pareados (ContentCardSurface / ContentCellSurface) -->
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <!-- PC 1: PC Sala • Ativo • 2 ms • Wi-Fi -->
+          <div class="content-card" style="padding:2px 6px 2px 9px;border-radius:13px;border:1.5px solid var(--status-on);display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:48px;">
+            <button style="flex:1;min-width:0;min-height:48px;border:none;background:transparent;padding:0;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:1px;cursor:pointer;font-family:var(--font-ui);">
+              <span style="font-size:10.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">PC Sala • Ativo • 2 ms • Wi-Fi</span>
+              <span style="font-size:8.8px;color:var(--text-2);white-space:nowrap;">192.0.2.10 • Ponte Nuvio 47321 Sincronizada</span>
+            </button>
+            <span class="s-badge" style="color:var(--status-on);border-color:rgba(52,211,153,0.4);flex-shrink:0;">● Conectado</span>
+          </div>
+
+          <!-- PC 2: PC Escritório • Disponível • Wi-Fi (Troca com 1 toque) -->
+          <div class="content-cell" style="padding:2px 5px 2px 9px;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px;">
+            <button style="flex:1;min-width:0;min-height:48px;border:none;background:transparent;padding:0;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:1px;cursor:pointer;font-family:var(--font-ui);">
+              <span style="font-size:10.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">PC Escritório • Disponível • Wi-Fi</span>
+              <span style="font-size:8.8px;color:var(--text-2);white-space:nowrap;">192.0.2.20 • Toque para alternar agora</span>
+            </button>
+            <button class="action-btn-48" style="min-width:74px;">
+              <span class="vis-pill content-card" style="width:100%;height:32px;border-radius:10px;padding:0 8px;font-size:9.5px;font-weight:700;">Alternar</span>
+            </button>
+          </div>
+
+          <!-- PC 3: HTPC Quarto • Offline (com botão Acordar WoL >= 48dp) -->
+          <div class="content-cell" style="padding:2px 5px 2px 9px;border-radius:13px;border-color:rgba(251,191,36,0.38);display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px;">
+            <button style="flex:1;min-width:0;min-height:48px;border:none;background:transparent;padding:0;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:1px;cursor:pointer;font-family:var(--font-ui);">
+              <span style="font-size:10.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">HTPC Quarto • Offline</span>
+              <span style="font-size:8.8px;color:var(--status-warn);font-weight:600;white-space:nowrap;">● Em espera • MAC salvo p/ Wake-on-LAN</span>
+            </button>
+            <button class="action-btn-48" style="min-width:98px;">
+              <span class="vis-pill primary" style="width:100%;height:32px;border-radius:10px;padding:0 7px;font-size:9.5px;font-weight:700;">
+                ${ico('bolt', 12)} Acordar (WoL)
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Rodapé da Folha: + Adicionar PC (>= 48dp) & Gerenciar em Ajustes -->
+        <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('ajustes')">
+            <span class="vis-pill primary" style="width:100%;height:34px;border-radius:11px;font-size:10px;font-weight:800;">
+              ${ico('plus', 13)} Adicionar PC / Add PC
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('ajustes')">
+            <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:11px;font-size:10px;font-weight:700;">
+              Gerenciar Perfis
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. CARD "CONEXÃO COM O COMPUTADOR" EVOLUÍDO EM AJUSTES (100% Opaco ContentCardSurface) -->
+      <section class="content-card" aria-label="Card Conexão com o Computador em Ajustes com Multi-PC" style="padding:7px 9px;border-radius:19px;display:flex;flex-direction:column;gap:4px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:8.8px;font-weight:800;letter-spacing:0.04em;color:var(--text-2);">2. AJUSTES &gt; CONEXÃO COM O COMPUTADOR (PERFIS SALVOS)</span>
+          <span class="s-badge accent" style="font-size:8.5px;">Conectar • Renomear • Remover</span>
+        </div>
+
+        <!-- Linha de Gerenciamento 1: PC Sala (Ativo) com Renomear e Remover (>= 48dp) -->
+        <div class="content-cell" style="padding:2px 4px 2px 8px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10px;font-weight:800;color:var(--text-1);white-space:nowrap;">PC Sala <span style="color:var(--status-on);">(● Ativo)</span></div>
+            <div style="font-size:8.6px;color:var(--text-2);white-space:nowrap;">192.0.2.10:8787 • Token SHA-256</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+            <button class="action-btn-48" style="min-width:66px;">
+              <span class="vis-pill content-card" style="width:100%;height:30px;border-radius:9px;padding:0 6px;font-size:9.2px;font-weight:700;">Renomear</span>
+            </button>
+            <button class="action-btn-48" style="min-width:62px;">
+              <span class="vis-pill content-card" style="width:100%;height:30px;border-radius:9px;padding:0 6px;font-size:9.2px;font-weight:700;">Remover</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Linha de Gerenciamento 2: PC Escritório com Conectar e Confirmação Segura para Remover (2º toque) -->
+        <div class="content-cell" style="padding:2px 4px 2px 8px;border-radius:12px;border:1px solid rgba(248,113,113,0.42);display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:48px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10px;font-weight:800;color:var(--text-1);white-space:nowrap;">PC Escritório</div>
+            <div style="font-size:8.6px;color:var(--status-err);font-weight:700;white-space:nowrap;">Confirmar remoção? (2º toque)</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+            <button class="action-btn-48" style="min-width:62px;">
+              <span class="vis-pill content-card" style="width:100%;height:30px;border-radius:9px;padding:0 6px;font-size:9.2px;font-weight:700;">Conectar</span>
+            </button>
+            <button class="action-btn-48" style="min-width:70px;">
+              <span class="vis-pill" style="width:100%;height:30px;border-radius:9px;padding:0 6px;font-size:9.2px;font-weight:800;background:rgba(248,113,113,0.16);border:1px solid var(--status-err);color:var(--status-err);">Confirmar?</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra Inferior Canônica de Pareamento em Ajustes: Buscar Wi-Fi, Escanear QR e Parear PIN (>= 48dp) -->
+        <div style="display:grid;grid-template-columns:1fr 1.1fr 0.95fr;gap:5px;height:48px;align-items:center;">
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;padding:0 4px;font-size:9.5px;font-weight:700;">Buscar Wi-Fi</span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('ajustes-qr-tile')">
+            <span class="vis-pill primary" style="width:100%;height:32px;border-radius:10px;padding:0 4px;font-size:9.5px;font-weight:700;">${ico('qr', 12)} Escanear QR</span>
+          </button>
+          <button class="action-btn-48">
+            <span class="vis-pill content-cell" style="width:100%;height:32px;border-radius:10px;padding:0 4px;font-size:9.5px;font-weight:700;">Parear PIN</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}

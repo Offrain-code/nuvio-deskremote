@@ -192,6 +192,12 @@ class NuvioConnection(
     private val _audioMixerState = MutableStateFlow(AudioMixerState())
     val audioMixerState: StateFlow<AudioMixerState> = _audioMixerState
 
+    private val _castState = MutableStateFlow(CastState())
+    val castState: StateFlow<CastState> = _castState
+
+    private val _castDiscovery = MutableStateFlow(CastDiscoveryState())
+    val castDiscovery: StateFlow<CastDiscoveryState> = _castDiscovery
+
     /** Real-time decoded MJPEG fallback frame for the Screen tab. */
     private val _screenFrame = MutableStateFlow<Bitmap?>(null)
     val screenFrame: StateFlow<Bitmap?> = _screenFrame
@@ -1067,6 +1073,31 @@ class NuvioConnection(
         put("deviceId", deviceId)
     }
 
+    fun discoverCastDevices(): Boolean {
+        _castDiscovery.value = _castDiscovery.value.copy(loading = true)
+        val sent = send("cast_discover")
+        if (!sent) {
+            _castDiscovery.value = _castDiscovery.value.copy(loading = false)
+        }
+        return sent
+    }
+
+    fun startCast(
+        deviceId: String,
+        profile: CastProfile = CastProfile.P720_30,
+        monitor: Int = 1,
+        audio: Boolean = true,
+    ): Boolean = send("cast_start") {
+        put("deviceId", deviceId)
+        put("profile", profile.wire)
+        put("monitor", monitor)
+        put("audio", audio)
+    }
+
+    fun stopCast(): Boolean = send("cast_stop")
+
+    fun requestCastStatus(): Boolean = send("cast_status")
+
     /** Sends a trickle ICE candidate from the app to the server. */
     fun sendIceCandidate(candidate: String, mid: String) = send("webrtc_candidate") {
         put("candidate", candidate)
@@ -1175,6 +1206,8 @@ class NuvioConnection(
             "screen_status" -> handleScreenStatus(obj)
             "private_audio_status" -> handlePrivateAudioStatus(obj)
             "audio_mixer_state" -> _audioMixerState.value = parseAudioMixerState(obj)
+            "cast_devices" -> handleCastDevices(obj)
+            "cast_status" -> handleCastStatus(obj)
             "screen_frame" -> {
                 val b64 = obj.optString("data", "")
                 if (b64.isNotEmpty()) {
@@ -1189,9 +1222,20 @@ class NuvioConnection(
                 }
             }
             "webrtc_answer" -> _answerSdp.value = obj.optString("sdp")
-            "error" ->
-                _lastError.value =
-                    "${obj.optString("code", "ERROR")} — ${obj.optString("message")}"
+            "error" -> handleErrorMessage(obj)
+        }
+    }
+
+    private fun handleErrorMessage(obj: JSONObject) {
+        val code = obj.optString("code", "ERROR")
+        val message = obj.optString("message")
+        _lastError.value = "$code — $message"
+        if (code == "CAST_START_FAILED" || code == "CAST_UNAVAILABLE") {
+            _castDiscovery.value = _castDiscovery.value.copy(loading = false)
+            _castState.value = _castState.value.copy(
+                status = CastStreamStatus.ERROR,
+                detail = message.ifBlank { code },
+            )
         }
     }
 
@@ -1268,5 +1312,60 @@ class NuvioConnection(
             }
         }
         return AudioMixerState(outputs = outputs, sessions = sessions)
+    }
+
+    private fun handleCastDevices(obj: JSONObject) {
+        val arr = obj.optJSONArray("devices")
+        val devices = buildList {
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    parseCastDevice(arr.optJSONObject(i))?.let(::add)
+                }
+            }
+        }
+        val webUrl = obj.optString("webReceiverUrl", "").trim()
+        _castDiscovery.value = CastDiscoveryState(
+            loading = false,
+            devices = devices,
+            webReceiverUrl = webUrl,
+            hasCompletedOnce = true,
+        )
+        if (webUrl.isNotEmpty() && _castState.value.webReceiverUrl.isEmpty()) {
+            _castState.value = _castState.value.copy(webReceiverUrl = webUrl)
+        }
+    }
+
+    private fun handleCastStatus(obj: JSONObject) {
+        val status = CastStreamStatus.fromWire(obj.optString("status", "idle"))
+        val device = parseCastDevice(obj.optJSONObject("device"))
+        val profile = CastProfile.fromWire(obj.optString("profile", "720p30"))
+        val monitor = obj.optInt("monitor", 1).coerceAtLeast(1)
+        val audioEnabled = obj.optBoolean("audioEnabled", true)
+        val webUrl = obj.optString("webReceiverUrl", _castState.value.webReceiverUrl).trim()
+        val detail = obj.optString("detail", "").trim().ifEmpty { null }
+        _castState.value = CastState(
+            status = status,
+            device = device,
+            profile = profile,
+            monitor = monitor,
+            audioEnabled = audioEnabled,
+            webReceiverUrl = webUrl,
+            detail = detail,
+        )
+    }
+
+    private fun parseCastDevice(obj: JSONObject?): CastDevice? {
+        if (obj == null) return null
+        val id = obj.optString("id", "").trim()
+        if (id.isEmpty()) return null
+        return CastDevice(
+            id = id,
+            name = obj.optString("name", id).trim().ifEmpty { id },
+            protocol = CastDeviceProtocol.fromWire(obj.optString("protocol", "dlna")),
+            host = obj.optString("host", "").trim(),
+            port = obj.optInt("port", 0),
+            manufacturer = obj.optString("manufacturer", "").trim().ifEmpty { null },
+            model = obj.optString("model", "").trim().ifEmpty { null },
+        )
     }
 }

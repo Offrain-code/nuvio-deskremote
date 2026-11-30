@@ -206,7 +206,16 @@ fun ScreenShareScreen(
 
     var showPowerDialog by remember { mutableStateOf(false) }
     var showAudioMixerDialog by remember { mutableStateOf(false) }
+    var showCastSheet by remember { mutableStateOf(false) }
     val audioMixerState by conn.audioMixerState.collectAsState()
+    val castState by conn.castState.collectAsState()
+    val castDiscovery by conn.castDiscovery.collectAsState()
+
+    LaunchedEffect(connState) {
+        if (connState is ConnState.Connected) {
+            conn.requestCastStatus()
+        }
+    }
 
     val moreCallbacks = buildMorePcCallbacks(
         conn = conn,
@@ -271,6 +280,9 @@ fun ScreenShareScreen(
             onSelectMonitor = onMonitorChange,
             onSelectProfile = onDefaultProfileChange,
             onDismissPopovers = uiState::dismissPopovers,
+            castState = castState,
+            onOpenCastSheet = { showCastSheet = true },
+            onStopCast = { conn.stopCast() },
             modifier = modifier,
         )
     } else {
@@ -307,6 +319,27 @@ fun ScreenShareScreen(
                 onOpenPrivateListening()
             },
             onOpenAudioMixer = { showAudioMixerDialog = true },
+            castState = castState,
+            onOpenCastSheet = { showCastSheet = true },
+            onSelectCastProfile = { profile ->
+                val targetId = castState.device?.id ?: return@PortraitScreenShareContent
+                conn.startCast(
+                    deviceId = targetId,
+                    profile = profile,
+                    monitor = castState.monitor,
+                    audio = castState.audioEnabled,
+                )
+            },
+            onToggleCastAudio = {
+                val targetId = castState.device?.id ?: return@PortraitScreenShareContent
+                conn.startCast(
+                    deviceId = targetId,
+                    profile = castState.profile,
+                    monitor = castState.monitor,
+                    audio = !castState.audioEnabled,
+                )
+            },
+            onStopCast = { conn.stopCast() },
             modifier = modifier,
         )
     }
@@ -325,6 +358,20 @@ fun ScreenShareScreen(
             onSelectOutput = { id -> conn.setAudioMixerOutput(id) },
             onSetAppVolume = { pid, vol, muted -> conn.setAudioMixerApp(pid, vol, muted) },
             onDismiss = { showAudioMixerDialog = false },
+        )
+    }
+
+    if (showCastSheet) {
+        com.nuvio.remote.ui.components.TvCastSheetDialog(
+            castState = castState,
+            discovery = castDiscovery,
+            activeMonitor = activeMonitor,
+            onRefresh = { conn.discoverCastDevices() },
+            onStartCast = { deviceId, profile, monitor, audio ->
+                conn.startCast(deviceId = deviceId, profile = profile, monitor = monitor, audio = audio)
+            },
+            onStopCast = { conn.stopCast() },
+            onDismiss = { showCastSheet = false },
         )
     }
 }
@@ -365,6 +412,9 @@ private fun FullscreenScreenShareContent(
     onSelectMonitor: (Int) -> Unit,
     onSelectProfile: (ScreenProfile) -> Unit,
     onDismissPopovers: () -> Unit,
+    castState: com.nuvio.remote.connection.CastState = com.nuvio.remote.connection.CastState(),
+    onOpenCastSheet: () -> Unit = {},
+    onStopCast: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
@@ -406,6 +456,28 @@ private fun FullscreenScreenShareContent(
                 .fillMaxSize()
                 .displayCutoutPadding(),
         )
+
+        AnimatedVisibility(
+            visible = feedbackMessage == null &&
+                isBarAwake &&
+                (
+                    castState.status == com.nuvio.remote.connection.CastStreamStatus.RUNNING ||
+                        castState.status == com.nuvio.remote.connection.CastStreamStatus.STARTING
+                    ),
+            enter = NuvioMotion.morphEnter(reducedMotion),
+            exit = NuvioMotion.morphExit(reducedMotion),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .displayCutoutPadding()
+                .padding(start = 64.dp, end = 64.dp, top = 8.dp),
+        ) {
+            com.nuvio.remote.ui.components.FullscreenTvCastPill(
+                castState = castState,
+                isBackdropLight = isBackdropLight,
+                onOpenSheet = onOpenCastSheet,
+                onStopCast = onStopCast,
+            )
+        }
 
         AnimatedVisibility(
             visible = feedbackMessage != null,
@@ -498,6 +570,8 @@ private fun FullscreenScreenShareContent(
                     onToggleKeyboard = onToggleKeyboard,
                     onToggleOrientation = onToggleOrientation,
                     onToggleMorePc = onToggleMorePc,
+                    castStatus = castState.status,
+                    onOpenCastSheet = onOpenCastSheet,
                 )
             }
         }

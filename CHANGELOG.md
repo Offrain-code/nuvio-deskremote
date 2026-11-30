@@ -2,6 +2,13 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.8.0] - 2026-11-30
+
+### Added
+- **LAN TV Cast Engine on Windows Companion (`server/src/cast/`):** Added an on-demand synchronized screen + WASAPI loopback audio muxer (`H.264 Main@4.0` + `AAC-LC 48kHz`) producing both **HLS** (`/api/v1/cast/hls/<token>/index.m3u8`) and **MPEG-TS** (`/api/v1/cast/ts/<token>/stream.ts`) on port `8787` (`LAN_ONLY`, ephemeral 48-hex session token, Chromecast CORS, and DLNA headers).
+- **DLNA/UPnP, Native Chromecast CastV2, and Built-in Web Receiver (`/tv`):** Added parallel LAN discovery (SSDP `AVTransport` + mDNS `_googlecast._tcp.local` with anti-SSRF private-IP filtering), DLNA `SetAVTransportURI`/`Play`/`Stop`, zero-dependency native CastV2 TLS/protobuf playback via Google Default Media Receiver (`CC1AD845`), a built-in LAN Web Receiver page (`GET /tv`), and WebSocket commands (`cast_discover`, `cast_start`, `cast_stop`, `cast_status`).
+- **TV Cast UI in Android Screen Tab (PC Mode Only — Liquid Glass):** Added `TvCastSheetDialog` (`GlassVariant.REGULAR` shell with 100% opaque monitor/quality/audio controls, DLNA/Chromecast list, and copyable `/tv` Web Receiver card), `TvCastActiveBanner` (quick `720p • 30` / `1080p • 30` / `1080p • 60` switching, audio toggle, and stop), `FullscreenTvCastPill` (`GlassVariant.CLEAR`), and Cast entry buttons in portrait and fullscreen toolbars.
+
 ## [0.7.1] - 2026-11-28
 
 ### Added

@@ -1,12 +1,12 @@
 {
   "en": [
-    "Fixed Remote Access away from home: the Windows Companion now downloads cloudflared.exe automatically on first use and reports live tunnel status (downloading, starting, active, or error with Retry) to both PC and Android.",
-    "Added automatic update popup on the Windows Companion: checks every 30 minutes and restores the window from the system tray whenever a new release is available.",
-    "Enabled Start with Windows automatically by default on first run while respecting manual opt-out."
+    "Added TV Cast (PC Mode — Screen tab): mirror your Windows PC screen and audio to Smart TVs and TV Boxes on your local Wi-Fi via DLNA/UPnP, Chromecast (Default Media Receiver), or the built-in TV Browser receiver (/tv).",
+    "Added a new Liquid Glass TV Cast sheet and active casting banner on Android with 1-tap quality switching (720p30, 1080p30, 1080p60), monitor selection, PC audio toggle, copyable /tv LAN link, and instant Stop.",
+    "Strictly LAN-only streaming on port 8787 with ephemeral session tokens and automatic cleanup when stopping."
   ],
   "pt-BR": [
-    "Corrigido o acesso fora de casa: o Companion no Windows agora baixa o cloudflared.exe automaticamente no primeiro uso e mostra o status real do túnel (baixando, iniciando, ativo ou erro com Tentar novamente) no PC e no Android.",
-    "Adicionado popup automático de atualização no Companion do Windows: verifica a cada 30 minutos e traz a janela da bandeja para frente sempre que houver uma nova versão disponível.",
-    "Inicialização automática com o Windows ativada por padrão na primeira execução, respeitando se você desativar manualmente."
+    "Adicionado TV Cast (Modo PC — aba Tela): espelhe a tela e o áudio do seu PC Windows para Smart TVs e TV Boxes na rede Wi-Fi local via DLNA/UPnP, Chromecast (Default Media Receiver) ou Navegador da TV (/tv).",
+    "Adicionados o novo sheet Liquid Glass de TV Cast e o banner de transmissão ativa no Android com troca rápida de qualidade (720p30, 1080p30, 1080p60), seleção de monitor, controle de áudio do PC, link /tv copiável e botão Parar.",
+    "Transmissão estritamente em rede local (LAN_ONLY) na porta 8787 com token efêmero de sessão e limpeza automática ao parar."
   ]
 }

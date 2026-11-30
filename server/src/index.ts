@@ -7,6 +7,7 @@ import { ScreenStateMachine } from './state';
 import { NuvioLogTail } from './logtail';
 import { NuvioBridge } from './nuvioBridge';
 import { ScreenServer } from './screen/screenServer';
+import { CastManager } from './cast';
 import { CompanionServer, pickLanIp } from './wsServer';
 
 function loadBindings(): Win32Bindings {
@@ -37,6 +38,11 @@ function main(): void {
   const state = new ScreenStateMachine();
   const injector = new InputInjector(bind, cfg.nuvioWindowTitle, cfg.nuvioExePath);
   const screen = new ScreenServer(cfg, bind);
+  const castManager = new CastManager({
+    bind,
+    getLanIp: () => pickLanIp(),
+    getPort: () => cfg.port,
+  });
 
   // Startup diagnostics: check whether Nuvio window is open and log file exists
   const probe = injector.probeWindow();
@@ -51,7 +57,7 @@ function main(): void {
   const bridge = new NuvioBridge();
   bridge.start();
 
-  const server = new CompanionServer({ cfg, state, injector, screen, logtail, bridge });
+  const server = new CompanionServer({ cfg, state, injector, screen, logtail, bridge, castManager });
   const urls = server.start();
   info(`server ready: ${urls.main}`);
   if (urls.loopback) info(`local debug endpoint: ${urls.loopback}`);
@@ -64,6 +70,7 @@ function main(): void {
     info(`shutting down (${reason})`);
     injector.releaseHeldMouseButtons();
     server.stop();
+    void castManager.stop('server shutting down');
     bridge.stop();
     screen.stop('server shutting down');
     logtail.stop();

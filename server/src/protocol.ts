@@ -2,6 +2,7 @@
  * WebSocket JSON message protocol (integrated Phases 1-4).
  * Full specification for Android and desktop clients: server/PROTOCOL.md
  */
+import type { CastDevice, CastProfile, CastStreamStatus } from './cast/types';
 
 export type ScreenName = 'home' | 'detail' | 'player' | 'search' | 'unknown';
 
@@ -344,6 +345,10 @@ export type ClientMessage =
   | { type: 'screen_start'; profile: ScreenProfile; offer?: string; monitor?: number; audio?: boolean }
   | { type: 'screen_stop' }
   | { type: 'screen_audio'; enabled: boolean }
+  | { type: 'cast_discover' }
+  | { type: 'cast_start'; deviceId: string; profile?: CastProfile; monitor?: number; audio?: boolean }
+  | { type: 'cast_stop' }
+  | { type: 'cast_status' }
   | { type: 'private_audio_start' }
   | { type: 'private_audio_stop' }
   | { type: 'pc_open_url'; url: string }
@@ -396,6 +401,8 @@ export type ServerMessage =
   | { type: 'error'; code: string; message: string; reply_to?: string }
   | { type: 'state'; screen: ScreenName; playerActive: boolean; confirmed: boolean; source: 'command' | 'log'; ts: string }
   | { type: 'screen_status'; status: 'starting' | 'running' | 'stopped'; profile?: ScreenProfile; monitor?: number; detail?: string }
+  | { type: 'cast_devices'; devices: CastDevice[]; webReceiverUrl: string }
+  | { type: 'cast_status'; status: CastStreamStatus; device: CastDevice | null; profile: CastProfile; monitor: number; audioEnabled: boolean; webReceiverUrl: string; detail?: string | null }
   | { type: 'private_audio_status'; active: boolean; detail?: string }
   | { type: 'pc_open_url_result'; ok: boolean; error?: string }
   | { type: 'audio_mixer_state'; outputs: AudioOutputDevice[]; sessions: AudioAppSession[] }

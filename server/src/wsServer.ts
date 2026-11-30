@@ -23,6 +23,7 @@ import { AudioLoopbackStreamer } from './screen/audioLoopback';
 import { ScreenServer } from './screen/screenServer';
 import { GdiCapture } from './screen/capture';
 import { TunnelManager } from './tunnel';
+import { CastManager, CastStreamMuxer, handleCastStreamHttpRequest } from './cast';
 import type { NuvioLogTail } from './logtail';
 import type { NuvioBridge, NuvioBridgeSnapshot } from './nuvioBridge';
 import type {
@@ -46,7 +47,7 @@ import type {
 } from './protocol';
 
 const SERVER_NAME = 'nuvio-deskremote-companion';
-const SERVER_VERSION = '0.7.1';
+const SERVER_VERSION = '0.8.0';
 const DISCOVERY_UDP_PORT = 8766;
 const PAIRING_HTTP_PORT = 8765;
 const MOUSE_UDP_PORT = 8768;
@@ -131,6 +132,8 @@ export class CompanionServer {
   private localIpcToken: string;
   private authorizedClientIps: Set<string> = new Set();
   private screen: ScreenServer;
+  private castManager: CastManager | null;
+  private castMuxer: CastStreamMuxer | null;
   private privateAudio: AudioLoopbackStreamer | null = null;
   private privateAudioOwnerId: string | null = null;
   private logtail: NuvioLogTail | null;
@@ -154,6 +157,8 @@ export class CompanionServer {
     screen: ScreenServer;
     logtail: NuvioLogTail | null;
     bridge?: NuvioBridge | null;
+    castManager?: CastManager | null;
+    castMuxer?: CastStreamMuxer | null;
     tokenStore?: TokenStore;
     pinManager?: PinManager;
     localIpcToken?: string;
@@ -165,6 +170,8 @@ export class CompanionServer {
     this.tokenStore = deps.tokenStore ?? new TokenStore();
     this.localIpcToken = (deps.localIpcToken ?? process.env.NUVIO_LOCAL_IPC_TOKEN ?? '').trim();
     this.screen = deps.screen;
+    this.castManager = deps.castManager ?? null;
+    this.castMuxer = deps.castMuxer ?? deps.castManager?.muxer ?? null;
     this.logtail = deps.logtail;
     this.bridge = deps.bridge ?? null;
   }
@@ -193,6 +200,18 @@ export class CompanionServer {
         detail,
       };
       this.broadcastAuthed(msg);
+    });
+    this.castManager?.on('status', (st) => {
+      this.broadcastAuthed({
+        type: 'cast_status',
+        status: st.status,
+        device: st.device,
+        profile: st.profile,
+        monitor: st.monitor,
+        audioEnabled: st.audioEnabled,
+        webReceiverUrl: st.webReceiverUrl,
+        detail: st.detail,
+      });
     });
     this.screen.setFrameCb((ownerId, jpg, width, height, monitor, directCursorEmbedded) => {
       let target: SocketWithMeta | null = null;
@@ -473,6 +492,8 @@ export class CompanionServer {
       this.cursorWatchTimer = null;
     }
     this.stopPrivateAudio(undefined, 'server shutdown');
+    void this.castManager?.stop('server shutdown');
+    this.castMuxer?.stop('server shutdown');
     for (const s of this.sockets) {
       if (s._authTimer) {
         clearTimeout(s._authTimer);
@@ -603,6 +624,13 @@ export class CompanionServer {
     if (!isAllowedLanHostHeader(req.headers.host)) {
       res.writeHead(403, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'FORBIDDEN_HOST', message: 'Untrusted Host header is not allowed.' }));
+      return;
+    }
+
+    // TV Cast media streams (HLS for Chromecast + MPEG-TS for DLNA):
+    // Strictly LAN_ONLY + Host-validated above, gated by ephemeral 48-hex session token,
+    // and handled before the cross-origin block so Chromecast Default Media Receiver (Origin: gstatic.com) can fetch playlists/segments.
+    if (this.castMuxer && handleCastStreamHttpRequest(req, res, this.castMuxer, this.castManager)) {
       return;
     }
 
@@ -1464,7 +1492,7 @@ export class CompanionServer {
         this.rebuildAuthorizedClientIps();
         info(`ws: client authenticated successfully: "${dev.deviceName}" (${dev.deviceId}) from ${remote}`);
 
-        const caps = ['nav', 'key', 'type', 'mouse', 'mouse_abs', 'state', 'screen_stream', 'screen_audio', 'multi_monitor', 'log_tail', 'window', 'webrtc_candidate', 'remote_tunnel', 'clipboard', 'nuvio_bridge'];
+        const caps = ['nav', 'key', 'type', 'mouse', 'mouse_abs', 'state', 'screen_stream', 'screen_audio', 'multi_monitor', 'log_tail', 'window', 'webrtc_candidate', 'remote_tunnel', 'clipboard', 'nuvio_bridge', 'tv_cast'];
         const monitors = GdiCapture.listMonitors(this.injector.getBind());
         this.cachedMonitors = monitors;
         this.cachedMonitorsAt = Date.now();
@@ -1649,6 +1677,64 @@ export class CompanionServer {
       case 'screen_audio':
         this.screen.setAudioEnabled(Boolean(msg.enabled));
         return;
+      case 'cast_discover': {
+        if (!this.castManager) {
+          this.reply(socket, { type: 'error', code: 'CAST_UNAVAILABLE', message: 'TV Cast module is not active on this server.' });
+          return;
+        }
+        const found = await this.castManager.discover();
+        this.reply(socket, {
+          type: 'cast_devices',
+          devices: found.devices,
+          webReceiverUrl: found.webReceiverUrl,
+        });
+        return;
+      }
+      case 'cast_start': {
+        if (!this.castManager) {
+          this.reply(socket, { type: 'error', code: 'CAST_UNAVAILABLE', message: 'TV Cast module is not active on this server.' });
+          return;
+        }
+        const deviceId = typeof msg.deviceId === 'string' ? msg.deviceId.trim() : '';
+        if (!deviceId) {
+          this.reply(socket, { type: 'error', code: 'INVALID_CAST_DEVICE', message: 'deviceId is required.' });
+          return;
+        }
+        const res = await this.castManager.start({
+          deviceId,
+          profile: msg.profile,
+          monitor: msg.monitor,
+          audio: msg.audio,
+        });
+        if (!res.ok) {
+          this.reply(socket, { type: 'error', code: 'CAST_START_FAILED', message: res.error ?? 'Failed to start TV cast.' });
+        }
+        return;
+      }
+      case 'cast_stop': {
+        if (this.castManager) {
+          await this.castManager.stop('client cast_stop');
+        }
+        return;
+      }
+      case 'cast_status': {
+        if (!this.castManager) {
+          this.reply(socket, { type: 'error', code: 'CAST_UNAVAILABLE', message: 'TV Cast module is not active on this server.' });
+          return;
+        }
+        const st = this.castManager.getState();
+        this.reply(socket, {
+          type: 'cast_status',
+          status: st.status,
+          device: st.device,
+          profile: st.profile,
+          monitor: st.monitor,
+          audioEnabled: st.audioEnabled,
+          webReceiverUrl: st.webReceiverUrl,
+          detail: st.detail,
+        });
+        return;
+      }
       case 'private_audio_start':
         this.startPrivateAudio(socket);
         return;

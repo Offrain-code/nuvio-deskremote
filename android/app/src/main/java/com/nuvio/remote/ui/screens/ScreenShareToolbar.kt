@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -60,6 +62,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.remote.connection.CastStreamStatus
 import com.nuvio.remote.connection.ScreenProfile
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioIcon
@@ -234,6 +237,8 @@ internal fun FullscreenBottomToolBar(
     onToggleKeyboard: () -> Unit,
     onToggleOrientation: () -> Unit,
     onToggleMorePc: () -> Unit,
+    castStatus: CastStreamStatus = CastStreamStatus.IDLE,
+    onOpenCastSheet: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
@@ -285,6 +290,26 @@ internal fun FullscreenBottomToolBar(
                 selected = showQualityPopover,
                 fgColor = fgColor,
                 onClick = onToggleQuality,
+            )
+            val castLabel = when (castStatus) {
+                CastStreamStatus.IDLE -> "Cast"
+                CastStreamStatus.STARTING -> "Cast…"
+                CastStreamStatus.RUNNING -> l10n("Casting", "TV Ativa")
+                CastStreamStatus.ERROR -> "Cast !"
+            }
+            val castDot = when (castStatus) {
+                CastStreamStatus.STARTING -> scheme.statusWarning
+                CastStreamStatus.ERROR -> scheme.statusError
+                else -> Color.Unspecified
+            }
+            LandscapeCapsuleItem(
+                label = castLabel,
+                contentDescription = l10n("Cast PC screen to TV", "Transmitir tela do PC para TV"),
+                icon = if (castStatus == CastStreamStatus.RUNNING) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
+                leadingDotColor = castDot,
+                selected = castStatus == CastStreamStatus.RUNNING,
+                fgColor = fgColor,
+                onClick = onOpenCastSheet,
             )
             LandscapeCapsuleItem(
                 label = if (directTouch) l10n("Touch", "Toque") else "Trackpad",

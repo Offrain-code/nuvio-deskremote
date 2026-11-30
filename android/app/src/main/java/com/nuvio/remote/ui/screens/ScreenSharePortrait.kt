@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -47,12 +49,16 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.remote.connection.CastProfile
+import com.nuvio.remote.connection.CastState
+import com.nuvio.remote.connection.CastStreamStatus
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.NuvioConnection
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
 import com.nuvio.remote.ui.components.StatusLed
+import com.nuvio.remote.ui.components.TvCastActiveBanner
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.ClearContentShadow
 import com.nuvio.remote.ui.theme.GlassVariant
@@ -84,6 +90,11 @@ internal fun PortraitScreenShareContent(
     privateListeningActive: Boolean = false,
     onTogglePrivateListening: () -> Unit = {},
     onOpenAudioMixer: () -> Unit = {},
+    castState: CastState = CastState(),
+    onOpenCastSheet: () -> Unit = {},
+    onSelectCastProfile: (CastProfile) -> Unit = {},
+    onToggleCastAudio: () -> Unit = {},
+    onStopCast: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
@@ -135,6 +146,18 @@ internal fun PortraitScreenShareContent(
             }
         }
 
+        if (castState.status != CastStreamStatus.IDLE) {
+            item {
+                TvCastActiveBanner(
+                    castState = castState,
+                    onChangeTarget = onOpenCastSheet,
+                    onSelectProfile = onSelectCastProfile,
+                    onToggleAudio = onToggleCastAudio,
+                    onStopCast = onStopCast,
+                )
+            }
+        }
+
         item {
             PortraitStatusControlCard(
                 connState = connState,
@@ -148,6 +171,8 @@ internal fun PortraitScreenShareContent(
                 privateListeningActive = privateListeningActive,
                 onTogglePrivateListening = onTogglePrivateListening,
                 onOpenAudioMixer = onOpenAudioMixer,
+                castStatus = castState.status,
+                onOpenCastSheet = onOpenCastSheet,
             )
         }
     }
@@ -226,6 +251,8 @@ private fun PortraitStatusControlCard(
     privateListeningActive: Boolean = false,
     onTogglePrivateListening: () -> Unit = {},
     onOpenAudioMixer: () -> Unit = {},
+    castStatus: CastStreamStatus = CastStreamStatus.IDLE,
+    onOpenCastSheet: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -298,12 +325,22 @@ private fun PortraitStatusControlCard(
                 },
                 modifier = Modifier.weight(1f),
             )
-            PortraitCompactPill(
-                label = if (screenAudioEnabled) {
-                    l10n("PC Audio: On", "Som PC: Ativo")
-                } else {
-                    l10n("PC Audio: Muted", "Som PC: Mudo")
+            PortraitCastPill(
+                castStatus = castStatus,
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onOpenCastSheet()
                 },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PortraitCompactPill(
+                label = if (screenAudioEnabled) l10n("PC Audio", "Som PC") else l10n("Muted", "Mudo"),
                 icon = if (screenAudioEnabled) {
                     Icons.AutoMirrored.Rounded.VolumeUp
                 } else {
@@ -317,18 +354,8 @@ private fun PortraitStatusControlCard(
                 },
                 modifier = Modifier.weight(1f),
             )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
             PortraitCompactPill(
-                label = if (privateListeningActive) {
-                    l10n("Private: On", "Escuta: Ativa")
-                } else {
-                    l10n("Private Audio", "Escuta Privada")
-                },
+                label = if (privateListeningActive) l10n("Private", "Escuta") else l10n("Listen", "Escuta"),
                 icon = Icons.Rounded.Headphones,
                 highlighted = privateListeningActive,
                 visualHeight = 38.dp,
@@ -339,7 +366,7 @@ private fun PortraitStatusControlCard(
                 modifier = Modifier.weight(1f),
             )
             PortraitCompactPill(
-                label = l10n("Audio Mixer", "Mixer Áudio"),
+                label = l10n("Mixer", "Mixer"),
                 icon = Icons.Rounded.Tune,
                 highlighted = false,
                 visualHeight = 38.dp,
@@ -361,6 +388,73 @@ private fun PortraitStatusControlCard(
             curtainActive = curtainActive,
             moreCallbacks = moreCallbacks,
         )
+    }
+}
+
+@Composable
+private fun PortraitCastPill(castStatus: CastStreamStatus, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = LocalNuvioColors.current
+    val label = when (castStatus) {
+        CastStreamStatus.IDLE -> l10n("TV Cast", "Transmitir TV")
+        CastStreamStatus.STARTING -> l10n("Starting Cast…", "Conectando TV…")
+        CastStreamStatus.RUNNING -> l10n("Casting", "TV Ativa")
+        CastStreamStatus.ERROR -> l10n("Cast Error", "Erro no Cast")
+    }
+    val icon = if (castStatus == CastStreamStatus.RUNNING) Icons.Rounded.CastConnected else Icons.Rounded.Cast
+    val borderColor = when (castStatus) {
+        CastStreamStatus.RUNNING -> scheme.statusOnline
+        CastStreamStatus.STARTING -> scheme.statusWarning
+        CastStreamStatus.ERROR -> scheme.statusError
+        CastStreamStatus.IDLE -> scheme.contentBorder
+    }
+    val fgColor = when (castStatus) {
+        CastStreamStatus.RUNNING -> scheme.statusOnline
+        CastStreamStatus.STARTING -> scheme.statusWarning
+        CastStreamStatus.ERROR -> if (scheme.isDark) scheme.statusError else Color(0xFFB91C1C)
+        CastStreamStatus.IDLE -> scheme.textPrimary
+    }
+    val shape = RoundedCornerShape(12.dp)
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp)
+                .clip(shape)
+                .background(scheme.contentCellSurface)
+                .border(if (castStatus == CastStreamStatus.IDLE) 1.dp else 1.5.dp, borderColor, shape)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        ) {
+            NuvioIcon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fgColor,
+                modifier = Modifier.size(15.dp),
+            )
+            NuvioText(
+                text = label,
+                style = NuvioTypography.KeyLabelCompact,
+                color = fgColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

@@ -112,3 +112,68 @@ enum class ScreenProfile(val wire: String, val shortLabel: String) {
     P1080_30("1080p30", "1080p 30"),
     P1080_60("1080p60", "1080p 60"),
 }
+
+/** TV Cast stream quality profiles supported by server/src/cast (DESIGN-SPEC §5.16). */
+enum class CastProfile(val wire: String, val label: String) {
+    P720_30("720p30", "720p • 30"),
+    P1080_30("1080p30", "1080p • 30"),
+    P1080_60("1080p60", "1080p • 60"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): CastProfile = entries.firstOrNull { it.wire == wire } ?: P720_30
+    }
+}
+
+enum class CastDeviceProtocol(val wire: String) {
+    DLNA("dlna"),
+    CHROMECAST("chromecast"),
+    WEB("web"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): CastDeviceProtocol = entries.firstOrNull { it.wire == wire } ?: DLNA
+    }
+}
+
+enum class CastStreamStatus(val wire: String) {
+    IDLE("idle"),
+    STARTING("starting"),
+    RUNNING("running"),
+    ERROR("error"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): CastStreamStatus = entries.firstOrNull { it.wire == wire } ?: IDLE
+    }
+}
+
+@Immutable
+data class CastDevice(
+    val id: String,
+    val name: String,
+    val protocol: CastDeviceProtocol,
+    val host: String,
+    val port: Int,
+    val manufacturer: String? = null,
+    val model: String? = null,
+)
+
+@Immutable
+data class CastState(
+    val status: CastStreamStatus = CastStreamStatus.IDLE,
+    val device: CastDevice? = null,
+    val profile: CastProfile = CastProfile.P720_30,
+    val monitor: Int = 1,
+    val audioEnabled: Boolean = true,
+    val webReceiverUrl: String = "",
+    val detail: String? = null,
+)
+
+@Immutable
+data class CastDiscoveryState(
+    val loading: Boolean = false,
+    val devices: List<CastDevice> = emptyList(),
+    val webReceiverUrl: String = "",
+    val hasCompletedOnce: Boolean = false,
+)

@@ -178,7 +178,7 @@ export class CastManager extends EventEmitter {
         await this.stop('MPEG-TS URL unavailable');
         return { ok: false, state: this.getState(), error: 'MPEG-TS stream URL unavailable' };
       }
-      const dlnaRes = await startDlnaCast(target, mpegtsUrl, 'Nuvio DeskRemote', `${snap.width}x${snap.height}`);
+      const dlnaRes = await startDlnaCast(target, mpegtsUrl, 'Nuvio DeskRemote');
       if (!dlnaRes.ok) {
         warn(`cast: ${dlnaRes.detail}`);
         this.stateStatus = 'error';

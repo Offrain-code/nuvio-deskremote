@@ -83,9 +83,9 @@ const CAST_PROFILES: Record<CastProfile, CastProfileSpec> = {
     fps: 30,
     videoBitrateKbps: 3000,
     maxRateKbps: 3800,
-    bufSizeKbps: 2500,
+    bufSizeKbps: 4500,
     audioBitrateKbps: 128,
-    preset: 'ultrafast',
+    preset: 'superfast',
   },
   '1080p30': {
     profile: '1080p30',
@@ -94,9 +94,9 @@ const CAST_PROFILES: Record<CastProfile, CastProfileSpec> = {
     fps: 30,
     videoBitrateKbps: 4800,
     maxRateKbps: 6000,
-    bufSizeKbps: 4000,
+    bufSizeKbps: 7200,
     audioBitrateKbps: 128,
-    preset: 'ultrafast',
+    preset: 'superfast',
   },
   '1080p60': {
     profile: '1080p60',
@@ -105,9 +105,9 @@ const CAST_PROFILES: Record<CastProfile, CastProfileSpec> = {
     fps: 60,
     videoBitrateKbps: 7000,
     maxRateKbps: 8800,
-    bufSizeKbps: 6000,
+    bufSizeKbps: 10500,
     audioBitrateKbps: 160,
-    preset: 'ultrafast',
+    preset: 'superfast',
   },
 };
 

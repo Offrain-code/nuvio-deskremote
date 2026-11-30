@@ -13,10 +13,9 @@ function escapeXml(text: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function buildDidlMetadata(streamUrl: string, title: string, resolution?: string): string {
+function buildDidlMetadata(streamUrl: string, title: string): string {
   const protocolInfo =
     'http-get:*:video/mpeg:DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000';
-  const resAttr = resolution ? ` resolution="${escapeXml(resolution)}"` : '';
   return (
     '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" ' +
     'xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
@@ -24,7 +23,7 @@ function buildDidlMetadata(streamUrl: string, title: string, resolution?: string
     '<item id="0" parentID="-1" restricted="1">' +
     `<dc:title>${escapeXml(title)}</dc:title>` +
     '<upnp:class>object.item.videoItem.videoBroadcast</upnp:class>' +
-    `<res protocolInfo="${protocolInfo}"${resAttr}>${escapeXml(streamUrl)}</res>` +
+    `<res protocolInfo="${protocolInfo}">${escapeXml(streamUrl)}</res>` +
     '</item>' +
     '</DIDL-Lite>'
   );
@@ -93,7 +92,6 @@ export async function startDlnaCast(
   device: CastDevice,
   mpegtsUrl: string,
   title = 'Nuvio DeskRemote',
-  resolution?: string,
 ): Promise<{ ok: boolean; detail: string }> {
   if (!device.avTransportUrl) {
     return { ok: false, detail: `DLNA device "${device.name}" has no AVTransport control URL` };
@@ -109,7 +107,7 @@ export async function startDlnaCast(
     timeoutMs: 2000,
   });
 
-  const metadata = buildDidlMetadata(mpegtsUrl, title, resolution);
+  const metadata = buildDidlMetadata(mpegtsUrl, title);
   const setUri = await soapRequest({
     host: device.host,
     port: device.port,

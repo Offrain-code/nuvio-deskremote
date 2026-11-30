@@ -1,14 +1,8 @@
 {
   "en": [
-    "Optimized DLNA TV Cast latency and smoothness: 0.5s GOP, ultrafast preset, tighter VBV buffer, 128 KiB prebuffer, TCP_NODELAY, square-pixel setsar=1:1, and explicit DLNA resolution metadata.",
-    "Isolated hardware volume buttons to Nuvio DeskRemote: pressing volume outside the app now controls only your phone's media audio instead of the PC.",
-    "Much faster reconnection after minimizing the app: immediate 1.5s zombie-socket detection on resume, LAN-first priority, and 300ms initial retry.",
-    "Added clear D-pad guidance in the Sources sheet after 2.5s when opened from inside the Nuvio player."
+    "Fixed infinite loading on DLNA Smart TVs and TV Boxes during TV Cast: restored clean MPEG-TS timestamp synchronization (PTS/PCR), true H.264 Main@4.0 encoding with superfast preset, 512 KiB prebuffer for instant playback lock, 1s GOP, setsar=1:1, and TCP_NODELAY."
   ],
   "pt-BR": [
-    "Otimização de latência e fluidez no TV Cast (DLNA): GOP de 0,5s, preset ultrafast, buffer VBV enxuto, pré-buffer de 128 KiB, TCP_NODELAY, setsar=1:1 e metadado de resolução no DLNA.",
-    "Botões físicos de volume isolados ao DeskRemote: fora do app eles controlam apenas o áudio do celular, sem alterar o volume do PC.",
-    "Reconexão muito mais rápida ao voltar de segundo plano: detecção imediata de socket zumbi em 1,5s, prioridade à rede local (LAN) e reconexão inicial em 300ms.",
-    "Aviso claro na folha de Fontes após 2,5s quando aberta já dentro do player, orientando o uso do D-pad na TV."
+    "Corrigido o carregamento infinito em Smart TVs e TV Boxes DLNA durante o TV Cast: restaurada a sincronização de timestamps MPEG-TS (PTS/PCR), perfil real H.264 Main@4.0 com preset superfast, pré-buffer de 512 KiB para início imediato, GOP de 1s, setsar=1:1 e TCP_NODELAY."
   ]
 }

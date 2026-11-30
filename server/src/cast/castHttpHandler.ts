@@ -168,6 +168,7 @@ export function handleCastStreamHttpRequest(
       return true;
     }
 
+    res.socket?.setNoDelay(true);
     res.writeHead(200, dlnaHeaders);
     const attached = muxer.attachMpegTsClient(res);
     if (!attached) {

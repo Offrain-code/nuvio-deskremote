@@ -42,6 +42,7 @@ internal const val HEARTBEAT_INITIAL_DELAY_MS = 350L
 internal const val HEARTBEAT_SCREEN_LAN_MS = 1_500L
 internal const val HEARTBEAT_IDLE_LAN_MS = 2_500L
 internal const val HEARTBEAT_TUNNEL_MS = 5_000L
+internal const val FOREGROUND_PROBE_TIMEOUT_MS = 1_500L
 
 internal fun shouldSampleFrameLuma(prevElapsedMs: Long, nowElapsedMs: Long): Boolean =
     prevElapsedMs <= 0L || nowElapsedMs - prevElapsedMs >= FRAME_LUMA_SAMPLE_INTERVAL_MS
@@ -91,7 +92,7 @@ class NuvioConnection(
     private val client = OkHttpClient.Builder()
         .socketFactory(TcpNoDelaySocketFactory())
         .pingInterval(15, TimeUnit.SECONDS)
-        .connectTimeout(5, TimeUnit.SECONDS)
+        .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .retryOnConnectionFailure(true)
         .build()
@@ -124,8 +125,12 @@ class NuvioConnection(
     @Volatile
     private var lastPingSentAt = 0L
 
+    @Volatile
+    private var lastPongReceivedAt = 0L
+
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
+    private var foregroundProbeJob: Job? = null
 
     @Volatile
     private var udpSocket: java.net.DatagramSocket? = null
@@ -458,17 +463,52 @@ class NuvioConnection(
         if (!inForeground) {
             reconnectJob?.cancel()
             reconnectJob = null
+            foregroundProbeJob?.cancel()
+            foregroundProbeJob = null
             if (_screenStatus.value != "stopped") {
                 screenStop()
             }
-        } else if (autoReconnect && targetHost.isNotBlank()) {
-            ensureConnected(targetHost)
+        } else if (autoReconnect && (targetHost.isNotBlank() || preferredLanHost.isNotBlank())) {
+            val preferred = preferredLanHost.ifBlank { targetHost }
+            if (_connState.value is ConnState.Connected) {
+                probeForegroundSocket(preferred)
+            } else {
+                ensureConnected(preferred)
+            }
+        }
+    }
+
+    private fun probeForegroundSocket(fallbackHost: String) {
+        foregroundProbeJob?.cancel()
+        val socket = ws
+        val expectedGen = socketGen.get()
+        if (socket == null) {
+            ensureConnected(fallbackHost)
+            return
+        }
+        val probeTs = System.currentTimeMillis()
+        lastPingSentAt = probeTs
+        val sent = runCatching {
+            socket.send(JSONObject().put("type", "ping").put("clientTs", probeTs).toString())
+        }.getOrDefault(false)
+        if (!sent) {
+            openSocket(fallbackHost, targetPort)
+            return
+        }
+        foregroundProbeJob = scope.launch {
+            delay(FOREGROUND_PROBE_TIMEOUT_MS)
+            if (!appInForeground || !autoReconnect || socketGen.get() != expectedGen) return@launch
+            if (lastPongReceivedAt < probeTs) {
+                reconnectAttempt = 0
+                openSocket(fallbackHost, targetPort)
+            }
         }
     }
 
     private fun openSocket(host: String, port: Int) {
         val myGen = socketGen.incrementAndGet()
         heartbeatJob?.cancel()
+        foregroundProbeJob?.cancel()
         ws?.let { old ->
             runCatching { old.close(1000, "reconnecting") }
         }
@@ -505,6 +545,7 @@ class NuvioConnection(
                     return
                 }
                 reconnectAttempt = 0
+                lastPongReceivedAt = System.currentTimeMillis()
                 val tok = runCatching { authProvider() }.getOrDefault("")
                 webSocket.send(
                     JSONObject()
@@ -733,9 +774,9 @@ class NuvioConnection(
     }
 
     private fun computeReconnectDelayMs(attempt: Int, hostToUse: String, savedTun: String?): Long {
-        val preferQuickTunnelFallback = attempt == 0 && savedTun != null && isLanHost(hostToUse)
-        if (preferQuickTunnelFallback) return 1200L
-        val delays = longArrayOf(2000L, 4500L, 9000L, 18000L)
+        if (attempt == 0 && isLanHost(hostToUse)) return 300L
+        if (attempt == 1 && savedTun != null && isLanHost(hostToUse)) return 800L
+        val delays = longArrayOf(300L, 800L, 1500L, 3000L, 5000L)
         return delays[attempt.coerceAtMost(delays.lastIndex)]
     }
 
@@ -746,10 +787,10 @@ class NuvioConnection(
         savedTun: String?,
     ): Pair<String, Int>? {
         val alternateToOtherRoute = savedTun != null && attempt % 2 == 1
-        val firstFallbackToTunnel = attempt == 0 && savedTun != null && isLanHost(hostToUse)
         return when {
             alternateToOtherRoute && isRemoteTunnelHost(hostToUse) && lanHost.isNotBlank() -> lanHost to 8787
-            alternateToOtherRoute || firstFallbackToTunnel -> savedTun?.let { it to 443 }
+            alternateToOtherRoute -> savedTun?.let { it to 443 }
+            lanHost.isNotBlank() && isLanHost(hostToUse) -> lanHost to targetPort
             hostToUse.isNotBlank() -> hostToUse to targetPort
             else -> savedTun?.let { it to 443 }
         }
@@ -761,6 +802,7 @@ class NuvioConnection(
         autoReconnect = false
         reconnectJob?.cancel()
         heartbeatJob?.cancel()
+        foregroundProbeJob?.cancel()
         socketGen.incrementAndGet()
         stopAudioTrack()
         _privateListeningState.value = PrivateListeningState.IDLE
@@ -1185,6 +1227,7 @@ class NuvioConnection(
                 )
             }
             "pong" -> {
+                lastPongReceivedAt = System.currentTimeMillis()
                 val echoedTs = obj.optLong("clientTs", 0L)
                 val refTs = if (echoedTs > 0L) echoedTs else lastPingSentAt
                 if (refTs > 0L) {

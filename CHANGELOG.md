@@ -2,6 +2,16 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.8.1] - 2026-11-30
+
+### Improved
+- **Low-Latency DLNA TV Cast & Aspect Ratio (`server/src/cast/`):** Reduced MPEG-TS GOP to 0.5s, lowered prebuffer (`128 KiB`) and capture queue sizes, switched cast encoding to `-preset ultrafast` with tighter VBV `bufsize` and `-fflags +nobuffer+genpts -flags +low_delay`, added `setsar=1:1` and DLNA DIDL-Lite `resolution` metadata for TV Boxes, and enabled `TCP_NODELAY` on live MPEG-TS responses.
+- **Fast Background-to-Foreground Reconnection (`NuvioConnection.kt`):** Added an immediate foreground WebSocket ping probe (`1.5s` timeout) to detect and replace zombie sockets right after minimizing the app, lowered connect timeout to `3s`, prioritized LAN before Cloudflare tunnel fallback, and tightened LAN reconnect backoff (`300ms` to `5s`).
+- **In-Player Sources Fallback Guidance (`PlayerSheets.kt`):** Added a 2.5s timeout on the Sources sheet loading state so opening Sources while already inside the Nuvio player displays clear guidance to navigate with the D-pad on TV instead of spinning indefinitely.
+
+### Fixed
+- **Hardware Volume Buttons Outside the App (`NowPlayingMediaService.kt`):** Removed remote `VolumeProvider` from the background `MediaSession` so phone volume buttons only control PC volume while inside Nuvio DeskRemote, leaving phone media volume unaffected in other apps.
+
 ## [0.8.0] - 2026-11-30
 
 ### Added

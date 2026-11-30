@@ -12,7 +12,6 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadata
-import android.media.VolumeProvider
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -236,24 +235,8 @@ class NowPlayingMediaService : Service() {
             )
             .build()
         session.setPlaybackState(pbState)
-
-        state.volume?.let { level ->
-            val max = state.volumeMax.coerceAtLeast(1)
-            session.setPlaybackToRemote(
-                object : VolumeProvider(VOLUME_CONTROL_ABSOLUTE, max, level.coerceIn(0, max)) {
-                    override fun onSetVolumeTo(volume: Int) {
-                        currentVolume = volume.coerceIn(0, max)
-                        NowPlayingMediaBridge.onSetVolume?.invoke(currentVolume)
-                    }
-
-                    override fun onAdjustVolume(direction: Int) {
-                        val next = (currentVolume + direction * 5).coerceIn(0, max)
-                        currentVolume = next
-                        NowPlayingMediaBridge.onSetVolume?.invoke(next)
-                    }
-                },
-            )
-        }
+        // Intentionally do NOT register a remote VolumeProvider here so hardware volume keys
+        // outside the app keep controlling the phone's own media audio instead of the PC.
     }
 
     private fun buildNotification(state: NuvioNowPlaying): Notification {

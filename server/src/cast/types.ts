@@ -41,7 +41,7 @@ export interface CastProfileSpec {
   maxRateKbps: number;
   bufSizeKbps: number;
   audioBitrateKbps: number;
-  preset: 'veryfast' | 'superfast';
+  preset: 'ultrafast' | 'superfast' | 'veryfast';
 }
 
 export interface CastStartOptions {
@@ -82,32 +82,32 @@ const CAST_PROFILES: Record<CastProfile, CastProfileSpec> = {
     height: 720,
     fps: 30,
     videoBitrateKbps: 3000,
-    maxRateKbps: 4000,
-    bufSizeKbps: 6000,
+    maxRateKbps: 3800,
+    bufSizeKbps: 2500,
     audioBitrateKbps: 128,
-    preset: 'veryfast',
+    preset: 'ultrafast',
   },
   '1080p30': {
     profile: '1080p30',
     width: 1920,
     height: 1080,
     fps: 30,
-    videoBitrateKbps: 5000,
-    maxRateKbps: 6500,
-    bufSizeKbps: 10000,
+    videoBitrateKbps: 4800,
+    maxRateKbps: 6000,
+    bufSizeKbps: 4000,
     audioBitrateKbps: 128,
-    preset: 'veryfast',
+    preset: 'ultrafast',
   },
   '1080p60': {
     profile: '1080p60',
     width: 1920,
     height: 1080,
     fps: 60,
-    videoBitrateKbps: 7500,
-    maxRateKbps: 9500,
-    bufSizeKbps: 14000,
+    videoBitrateKbps: 7000,
+    maxRateKbps: 8800,
+    bufSizeKbps: 6000,
     audioBitrateKbps: 160,
-    preset: 'superfast',
+    preset: 'ultrafast',
   },
 };
 

@@ -20,9 +20,9 @@ import {
 
 const TS_PACKET_SIZE = 188;
 const TS_SYNC_BYTE = 0x47;
-const MAX_TS_PREBUFFER_BYTES = 512 * 1024; // ~0.5 MiB ring buffer for instant DLNA tune-in
+const MAX_TS_PREBUFFER_BYTES = 128 * 1024; // ~128 KiB ring buffer for low-latency DLNA tune-in
 const MAX_TS_CLIENTS = 6;
-const MAX_TS_CLIENT_BACKLOG_BYTES = 1024 * 1024; // Drop slow/dead TV socket if backlog > 1 MiB
+const MAX_TS_CLIENT_BACKLOG_BYTES = 512 * 1024; // Drop slow/dead TV socket if backlog > 512 KiB
 
 interface ActiveCastSession {
   token: string;
@@ -469,11 +469,14 @@ export class CastStreamMuxer extends EventEmitter {
     const { spec } = params;
     const sw = Math.max(2, spec.width - (spec.width % 2));
     const sh = Math.max(2, spec.height - (spec.height % 2));
-    const gop = spec.fps * 2; // 2-second keyframe interval matches hls_time=2
+    // Short 0.5s GOP for live MPEG-TS (DLNA) cuts TV decoder buffering; keep 2s GOP aligned with hls_time=2 for HLS.
+    const gop = params.format === 'mpegts' ? Math.max(15, Math.round(spec.fps / 2)) : spec.fps * 2;
 
     const args: string[] = [
       '-hide_banner',
       '-loglevel', 'warning',
+      '-fflags', '+nobuffer+genpts',
+      '-flags', '+low_delay',
     ];
 
     // Input 0: Video (Windows screen capture or synthetic diagnostic pattern)
@@ -485,13 +488,13 @@ export class CastStreamMuxer extends EventEmitter {
       );
     } else if (params.captureMode === 'ddagrab') {
       args.push(
-        '-thread_queue_size', '512',
+        '-thread_queue_size', '64',
         '-f', 'lavfi',
         '-i', `ddagrab=output_idx=${params.ddaOutputIdx}:framerate=${spec.fps}:draw_mouse=${params.drawMouse ? 1 : 0}:dup_frames=1:allow_fallback=1`,
       );
     } else {
       args.push(
-        '-thread_queue_size', '512',
+        '-thread_queue_size', '64',
         '-f', 'gdigrab',
         '-draw_mouse', params.drawMouse ? '1' : '0',
         '-framerate', String(spec.fps),
@@ -509,7 +512,7 @@ export class CastStreamMuxer extends EventEmitter {
     // Input 1: Audio (WASAPI loopback 24kHz s16le stereo on pipe:0, or silent anullsrc)
     if (params.useAudioPipe) {
       args.push(
-        '-thread_queue_size', '1024',
+        '-thread_queue_size', '128',
         '-f', 's16le',
         '-ar', '24000',
         '-ac', '2',
@@ -523,10 +526,10 @@ export class CastStreamMuxer extends EventEmitter {
     }
 
     const vfChain = params.captureMode === 'ddagrab'
-      ? `hwdownload,format=bgra,scale=${sw}:${sh}:flags=fast_bilinear,format=yuv420p`
+      ? `hwdownload,format=bgra,scale=${sw}:${sh}:flags=fast_bilinear,setsar=1:1,format=yuv420p`
       : params.captureMode === 'synthetic'
-        ? 'format=yuv420p'
-        : `scale=${sw}:${sh}:flags=fast_bilinear,format=yuv420p`;
+        ? 'setsar=1:1,format=yuv420p'
+        : `scale=${sw}:${sh}:flags=fast_bilinear,setsar=1:1,format=yuv420p`;
 
     args.push(
       '-map', '0:v:0',

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioGlass
+import kotlinx.coroutines.delay
 
 /**
  * Container for the floating Liquid Glass (`GlassVariant.REGULAR`) player sheets (DESIGN-SPEC.md section 5.2.1).
@@ -410,6 +412,16 @@ private fun PlayerSourcesSheetBody(
     }
 
     val allItems = sources?.sources.orEmpty()
+    var timedOutWaitingSources by remember { mutableStateOf(false) }
+    LaunchedEffect(sources?.loading, allItems.size) {
+        if (allItems.isNotEmpty() || sources?.loading != true) {
+            timedOutWaitingSources = false
+        } else {
+            timedOutWaitingSources = false
+            delay(2500L)
+            timedOutWaitingSources = true
+        }
+    }
     val filtered = remember(allItems, filterKey) {
         allItems.filter { item ->
             val facts = SourceBadgeParser.parse(item.name, item.detail)
@@ -419,10 +431,18 @@ private fun PlayerSourcesSheetBody(
 
     if (allItems.isEmpty()) {
         EmptySheetBox(
-            text = if (sources?.loading == true) {
-                l10n("Loading available sources in Nuvio…", "Carregando fontes disponíveis no Nuvio…")
-            } else {
-                l10n(
+            text = when {
+                sources?.loading == true && !timedOutWaitingSources -> l10n(
+                    "Loading available sources in Nuvio…",
+                    "Carregando fontes disponíveis no Nuvio…",
+                )
+                timedOutWaitingSources -> l10n(
+                    "The sources panel opened on TV. Use the D-pad — " +
+                        "Nuvio does not send the list while inside the player.",
+                    "O painel de fontes foi aberto na TV. Use o D-pad — " +
+                        "o Nuvio ainda não envia a lista dentro do player.",
+                )
+                else -> l10n(
                     "Open the sources panel in Nuvio to list streams here.",
                     "Abra o painel de fontes no Nuvio para listar os streams aqui.",
                 )

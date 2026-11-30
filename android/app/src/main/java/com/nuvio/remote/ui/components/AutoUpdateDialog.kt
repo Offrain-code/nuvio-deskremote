@@ -63,12 +63,6 @@ import com.nuvio.remote.update.AppUpdateUiState
 import com.nuvio.remote.update.UpdateErrorReason
 import com.nuvio.remote.update.formatFileSize
 
-private val NuvioBrandCyan = Color(0xFF22D3EE)
-private val NuvioBrandIndigo = Color(0xFF818CF8)
-private val NuvioBrandViolet = Color(0xFF9333EA)
-private val ScrimDark = Color(0x9405070B)
-private val ScrimLight = Color(0x6B0F172A)
-
 /**
  * Liquid Glass automatic update popup following DESIGN-SPEC.md Section 5.11.
  * Applies [GlassVariant.REGULAR] strictly to the outer modal container while keeping
@@ -88,7 +82,7 @@ fun AutoUpdateDialog(
     val visible = state !is AppUpdateUiState.Hidden
     val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
-    val scrimColor = if (scheme.isDark) ScrimDark else ScrimLight
+    val scrimColor = scheme.modalScrim
     val dismissOnOutsideTap = state is AppUpdateUiState.Available || state is AppUpdateUiState.Error
 
     BackHandler(enabled = visible) {
@@ -422,7 +416,7 @@ private fun UpdateProgressContent(
                     .fillMaxWidth(fraction)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(NuvioBrandCyan, NuvioBrandIndigo))),
+                    .background(Brush.horizontalGradient(listOf(scheme.brandMarkCyan, scheme.brandMarkIndigo))),
             )
         }
 
@@ -556,7 +550,11 @@ private fun UpdateModalHeader(kicker: String, title: String, badgeText: String, 
             modifier = Modifier
                 .size(38.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(NuvioBrandCyan, NuvioBrandIndigo, NuvioBrandViolet))),
+                .background(
+                    Brush.linearGradient(
+                        listOf(scheme.brandMarkCyan, scheme.brandMarkIndigo, scheme.brandMarkViolet),
+                    ),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             NuvioIcon(

@@ -410,7 +410,7 @@ private fun PortraitCastPill(castStatus: CastStreamStatus, onClick: () -> Unit, 
     val fgColor = when (castStatus) {
         CastStreamStatus.RUNNING -> scheme.statusOnline
         CastStreamStatus.STARTING -> scheme.statusWarning
-        CastStreamStatus.ERROR -> if (scheme.isDark) scheme.statusError else Color(0xFFB91C1C)
+        CastStreamStatus.ERROR -> scheme.statusErrorOnCell
         CastStreamStatus.IDLE -> scheme.textPrimary
     }
     val shape = RoundedCornerShape(12.dp)

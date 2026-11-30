@@ -8,7 +8,6 @@ import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -129,6 +128,12 @@ data class NuvioColorScheme(
     val statusOnline: Color,
     val statusWarning: Color,
     val statusError: Color,
+    val statusErrorOnCell: Color = statusError,
+    val modalScrim: Color = if (isDark) Color(0x9405070B) else Color(0x6B0F172A),
+    val clearPillDangerBg: Color = Color(0xCC991B1B),
+    val brandMarkCyan: Color = Color(0xFF22D3EE),
+    val brandMarkIndigo: Color = Color(0xFF818CF8),
+    val brandMarkViolet: Color = Color(0xFF9333EA),
     val tvRed: Color,
     val tvGreen: Color,
     val tvYellow: Color,
@@ -212,9 +217,10 @@ val LightNuvioColors = NuvioColorScheme(
     glassRim = Color(0xF2FFFFFF),
     glassSpecularTop = Color(0x85FFFFFF),
     glassSpecularMid = Color(0x1FFFFFFF),
-    statusOnline = Color(0xFF059669),
+    statusOnline = Color(0xFF047857),
     statusWarning = Color(0xFFB45309),
     statusError = Color(0xFFDC2626),
+    statusErrorOnCell = Color(0xFFB91C1C),
     tvRed = Color(0xFFDC2626),
     tvGreen = Color(0xFF16A34A),
     tvYellow = Color(0xFFCA8A04),
@@ -259,18 +265,33 @@ fun accentForScreen(state: NuvioScreenState): StateAccent {
 }
 
 /**
- * GPU-only motion tokens (250-400ms, scale 0.98f -> 1f + fade, smooth spring).
+ * GPU-only NuvioMotion 2.0 tokens (60-120fps, Spatial vs. Effect physics).
  * Respects LocalReducedMotion at runtime.
  */
 object NuvioMotion {
     const val ENTER_DURATION_MS = 300
     const val EXIT_DURATION_MS = 260
+    const val SILK_DRIFT_CYCLE_MS = 18_000
 
-    fun <T> snappyPressSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reducedMotion) snap() else spring(dampingRatio = 0.65f, stiffness = 500f)
+    /** Interruptible spatial spring for sheets, tabs, and sharedBounds morphing. */
+    fun <T> spatialStandard(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 360f)
 
-    fun <T> smoothSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reducedMotion) snap() else spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+    /** Tactile spatial spring for D-Pad micro-tilt, Center OK press, and chip compression. */
+    fun <T> spatialPress(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 520f)
+
+    /** Critically damped effect spring (zero overshoot) for opacity, specular sheen, and borders. */
+    fun <T> effectFast(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 1.0f, stiffness = 500f)
+
+    /** Critically damped chromatic spring (~360ms) for smooth theme and light-mode crossfades. */
+    fun <T> themeCrossfade(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 1.0f, stiffness = 220f)
+
+    fun <T> snappyPressSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> = spatialPress(reducedMotion)
+
+    fun <T> smoothSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> = spatialStandard(reducedMotion)
 
     fun <T> liquidLeadSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
         if (reducedMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 460f)

@@ -43,9 +43,9 @@ function renderTopHud(scen, opts = {}) {
       </div>
     `;
   } else if (meta.tab === 'remote') {
-    const segIdx = meta.seg;
+    const segIdx = opts.segIdx !== undefined ? opts.segIdx : meta.seg;
     rightHtml = `
-      <div class="nuvio-seg-group" role="tablist" aria-label="Contexto do Nuvio">
+      <div class="nuvio-seg-group" role="group" aria-label="Contexto do Nuvio">
         <div class="nuvio-seg-track"></div>
         <div class="seg-pill-slider"></div>
         <button class="nuvio-seg-btn ${segIdx === 0 ? 'active' : ''}" onclick="switchNuvioSeg(0)">Navegar</button>
@@ -56,7 +56,7 @@ function renderTopHud(scen, opts = {}) {
   } else if (meta.tab === 'apps') {
     const sub = opts.appsSub || state.appsSub || 'assistir';
     rightHtml = `
-      <div class="nuvio-seg-group" role="tablist" aria-label="Sub-abas de Apps do Nuvio">
+      <div class="nuvio-seg-group" role="group" aria-label="Sub-abas de Apps do Nuvio">
         <div class="nuvio-seg-track"></div>
         <div class="seg-pill-slider"></div>
         <button class="nuvio-seg-btn ${sub === 'assistir' ? 'active' : ''}" onclick="setAppsView('assistir', '', false)">Assistir</button>

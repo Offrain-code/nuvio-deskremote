@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -583,7 +582,7 @@ private fun TvCastEmptyCard(onRetry: () -> Unit) {
 @Composable
 private fun TvCastErrorCard(detail: String?, onRetry: () -> Unit, onUseWebReceiver: () -> Unit) {
     val scheme = LocalNuvioColors.current
-    val errorTextColor = if (scheme.isDark) scheme.statusError else Color(0xFFB91C1C)
+    val errorTextColor = scheme.statusErrorOnCell
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -820,7 +819,7 @@ internal fun CastCompactActionPill(
 ) {
     val scheme = LocalNuvioColors.current
     val shape = RoundedCornerShape(10.dp)
-    val errorFg = if (scheme.isDark) scheme.statusError else Color(0xFFB91C1C)
+    val errorFg = scheme.statusErrorOnCell
 
     Box(
         modifier = modifier

@@ -70,6 +70,7 @@ import com.nuvio.remote.ui.i18n.AppLanguage
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
+import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
@@ -102,6 +103,8 @@ fun SettingsScreen(
     onAppLanguageChange: (AppLanguage) -> Unit,
     appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onAppThemeModeChange: (AppThemeMode) -> Unit = {},
+    appColorTheme: AppColorTheme = AppColorTheme.OBSIDIAN,
+    onAppColorThemeChange: (AppColorTheme) -> Unit = {},
     hapticsEnabled: Boolean,
     onHapticsChange: (Boolean) -> Unit,
     defaultProfile: ScreenProfile,
@@ -263,6 +266,8 @@ fun SettingsScreen(
                 onAppLanguageChange = onAppLanguageChange,
                 appThemeMode = appThemeMode,
                 onAppThemeModeChange = onAppThemeModeChange,
+                appColorTheme = appColorTheme,
+                onAppColorThemeChange = onAppColorThemeChange,
                 hapticsEnabled = hapticsEnabled,
                 onHapticsChange = onHapticsChange,
                 defaultProfile = defaultProfile,
@@ -928,6 +933,8 @@ private fun InteractionAndScreenCard(
     onAppLanguageChange: (AppLanguage) -> Unit,
     appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onAppThemeModeChange: (AppThemeMode) -> Unit = {},
+    appColorTheme: AppColorTheme = AppColorTheme.OBSIDIAN,
+    onAppColorThemeChange: (AppColorTheme) -> Unit = {},
     hapticsEnabled: Boolean,
     onHapticsChange: (Boolean) -> Unit,
     defaultProfile: ScreenProfile,
@@ -952,16 +959,39 @@ private fun InteractionAndScreenCard(
             onSelectLanguage = onAppLanguageChange,
         )
 
-        NuvioText(
-            text = l10n("Appearance:", "Aparência:"),
-            style = NuvioTypography.KeyShortcutBadge,
-            color = scheme.textSecondary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NuvioText(
+                text = l10n("Appearance mode:", "Modo de luz:"),
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.textSecondary,
+            )
+            NuvioText(
+                text = l10n("Active: ${colorThemeTitle(appColorTheme)}", "Ativo: ${colorThemeTitle(appColorTheme)}"),
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.textMuted,
+            )
+        }
 
         ThemeSelectorRow(
             selectedTheme = appThemeMode,
             hapticsEnabled = hapticsEnabled,
             onSelectTheme = onAppThemeModeChange,
+        )
+
+        NuvioText(
+            text = l10n("Color theme (Liquid Glass atmosphere):", "Tema de cor (atmosfera Liquid Glass):"),
+            style = NuvioTypography.KeyShortcutBadge,
+            color = scheme.textSecondary,
+        )
+
+        ThemePaletteSwatchGrid(
+            selectedTheme = appColorTheme,
+            hapticsEnabled = hapticsEnabled,
+            onSelectTheme = onAppColorThemeChange,
         )
 
         Row(

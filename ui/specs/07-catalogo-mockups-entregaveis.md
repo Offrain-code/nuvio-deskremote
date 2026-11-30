@@ -1,6 +1,6 @@
 # Nuvio DeskRemote — Catálogo Completo de Entregáveis e Capturas PNG Auditadas (ui/mockups/)
 
-> [← Índice Principal (DESIGN-SPEC.md)](../DESIGN-SPEC.md) · [← Anterior: 5.16 TV Cast na Aba Tela](08-tv-cast-aba-tela.md) · [5.15 Fase 4 (v0.7.0)](06-v070-fase4-mixer-zoom-polimento.md)
+> [← Índice Principal (DESIGN-SPEC.md)](../DESIGN-SPEC.md) · [← Anterior: 5.17 Temas de Cor & Motion 2.0](09-temas-de-cor-e-motion-v2.md) · [5.16 TV Cast na Aba Tela](08-tv-cast-aba-tela.md)
 
 ---
 
@@ -8,11 +8,17 @@
 
 1. **`DESIGN-SPEC.md`**: esta especificação definitiva do **Nuvio DeskRemote** (Android + Windows Desktop Companion em Liquid Glass).
 2. **`mockup-interactive.html`**: protótipo interativo completo em escala real (`360×800dp` retrato Android, `800×360dp` paisagem Android e `780×560px` janela Desktop Windows Companion) com:
-   - Seletor de todas as telas Android (incluindo **TV Cast na Aba `Tela`**, **Primeiro Acesso / Onboarding** e **Responsividade 320dp / Fonte Grande**) e da **Janela Desktop Windows (`Nuvio DeskRemote Companion` + Menu da Bandeja / Tray)**;
-   - Alternador de **Tema Escuro vs Fundo Claro** + simulação de taskbar clara na aba `Tela`;
-   - Simulador de **API Android (`API 33+`, `API 31–32`, `API < 31`)**;
-   - Alternador de **Redução de Movimento** (`?rm=1` e `@media (prefers-reduced-motion: reduce)`).
+   - Seletor das **6 Paletas de Temas de Cor Orgânicos** (`Obsidian`, `Ultraviolet`, `Sea Glass`, `Glacier Sky`, `Peach Sunset`, `Champagne Haze`) combinável com **Escuro / Claro**;
+   - Seletor de todas as telas Android (incluindo **Temas & Motion 2.0**, **TV Cast na Aba `Tela`**, **Primeiro Acesso / Onboarding** e **Responsividade 320dp / Fonte Grande**) e da **Janela Desktop Windows (`Nuvio DeskRemote Companion` + Menu da Bandeja / Tray)**;
+   - Simulador de **API Android (`API 33+`, `API 31–32`, `API < 31`)** e alternador de **Redução de Movimento** (`?rm=1` e `@media (prefers-reduced-motion: reduce)`).
 3. **PNGs renderizados diretamente do mockup atualizado (`ui/mockups/`):**
+   - **Sistema de Temas de Cor Orgânicos (`AppColorTheme`) & Coreografia `NuvioMotion 2.0` (60–120fps):**
+     - [`mockups/mockup-themes-overview.png`](../mockups/mockup-themes-overview.png) e [`mockups/mockup-themes-overview-light.png`](../mockups/mockup-themes-overview-light.png) (Painéis comparativos em **Tema Escuro** e **Tema Claro**: Seletor `2×3` em `Configurações` + `Remote` refratando os novos temas + Prancha `NuvioMotion 2.0`)
+     - [`mockups/mockup-themes-settings-dark.png`](../mockups/mockup-themes-settings-dark.png) e [`mockups/mockup-themes-settings-light.png`](../mockups/mockup-themes-settings-light.png) (Seletor de Temas em `Configurações` em Dark e Light: `[ Sistema | Escuro | Claro ]` + grade opaca `2×3` das 6 paletas com orbes orgânicos e transição suave `themeCrossfade`)
+     - [`mockups/mockup-themes-remote-ultraviolet-dark.png`](../mockups/mockup-themes-remote-ultraviolet-dark.png) (Aba `Remote` em **Ultraviolet Dark** — vidro neutro refratando o palco `#8333EA / #A78BFA / #5364EF` + micro-tilt 3D no D-Pad)
+     - [`mockups/mockup-themes-remote-seaglass-dark.png`](../mockups/mockup-themes-remote-seaglass-dark.png) (Aba `Remote` em **Sea Glass Dark** — vidro neutro refratando menta mineral e água-marinha `#58B9C4 / #C6F7D7`)
+     - [`mockups/mockup-themes-remote-champagne-light.png`](../mockups/mockup-themes-remote-champagne-light.png) (Aba `Remote` em **Champagne Haze Light** — vidro claro leitoso sobre marfim perolado e malva `#F8E9D4 / #B5A4D8`, contraste AAA)
+     - [`mockups/mockup-themes-motion-choreography.png`](../mockups/mockup-themes-motion-choreography.png) (Prancha visual da coreografia `NuvioMotion 2.0`: Springs Espaciais vs Efeito, Micro-Tilt 3D D-Pad, `SharedTransitionLayout` Mini-Player ↔ Player e `Silk Ambient Drift`)
    - **TV Cast na Aba `Tela` (Modo PC Exclusivo — DLNA, Chromecast e Navegador da TV `/tv`):**
      - [`mockups/mockup-tv-cast-overview.png`](../mockups/mockup-tv-cast-overview.png) e [`mockups/mockup-tv-cast-overview-light.png`](../mockups/mockup-tv-cast-overview-light.png) (Painel geral comparativo dos 3 quadros de TV Cast em **Tema Escuro** e **Tema Claro**: Aba `Tela` com botão Cast + banner ativo, Bottom Sheet `Transmitir para TV` e Estados `Buscando` / `Vazio com /tv` / `Erro`)
      - [`mockups/mockup-tv-cast-active.png`](../mockups/mockup-tv-cast-active.png) e [`mockups/mockup-tv-cast-active-light.png`](../mockups/mockup-tv-cast-active-light.png) (Aba `Tela` em Tema Escuro e Tema Claro: Botão `Cast` `>= 48dp` em estado inativo e transmitindo no retrato e na barra `GlassVariant.CLEAR` de tela cheia + `TvCastActiveBanner` 100% opaco com troca rápida de qualidade `720p • 30 | 1080p • 30 | 1080p • 60`, toggle `Som TV` e botão `Parar transmissão`)

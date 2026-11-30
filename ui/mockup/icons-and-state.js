@@ -85,10 +85,20 @@ function ico(name, size = 18) {
 }
 
 // ==================== ESTADO DO PROTÓTIPO ====================
+const PALETTE_THEMES = [
+  { id: 'obsidian', pt: 'Obsidiana', en: 'Obsidian', sub: 'Padrão • Neutro', orbA: '#334155', orbB: '#6366f1' },
+  { id: 'ultraviolet', pt: 'Ultravioleta', en: 'Ultraviolet', sub: 'Violeta & Safira', orbA: '#a78bfa', orbB: '#5364ef' },
+  { id: 'sea-glass', pt: 'Verde Mar', en: 'Sea Glass', sub: 'Menta & Água', orbA: '#c6f7d7', orbB: '#58b9c4' },
+  { id: 'glacier-sky', pt: 'Céu Glacial', en: 'Glacier Sky', sub: 'Gelo & Cobalto', orbA: '#8fe3ff', orbB: '#527bef' },
+  { id: 'peach-sunset', pt: 'Pôr do Sol', en: 'Peach Sunset', sub: 'Coral & Poente', orbA: '#ff9f7a', orbB: '#f4588d' },
+  { id: 'champagne-haze', pt: 'Champagne', en: 'Champagne Haze', sub: 'Marfim & Malva', orbA: '#f8e9d4', orbB: '#b5a4d8' }
+];
+
 const state = {
   viewMode: 'single',       // 'single' | 'overview' | 'overview-phase2'
   scenario: 'remote-home',  // 'remote-home' | 'remote-gaveta' | 'remote-player' | 'remote-player-musica' | 'remote-cinema' | 'remote-search' | 'apps' | 'trackpad' | 'tela-janela' | 'tela-paisagem' | 'ajustes'
   theme: 'dark',
+  palette: 'obsidian',      // 'obsidian' | 'ultraviolet' | 'sea-glass' | 'glacier-sky' | 'peach-sunset' | 'champagne-haze'
   api: '33',
   reducedMotion: false,
   telaBg: 'light',          // 'light' | 'dark'
@@ -117,6 +127,21 @@ const state = {
 };
 
 const SCENARIO_META = {
+  'themes-settings': {
+    title: 'Configurações — Seletor de Temas de Cor Orgânicos (2×3) + Modo de Luz Independente',
+    sub: 'Card opaco APARÊNCIA E TEMA DE COR: [ Sistema | Escuro | Claro ] elástico + 6 paletas (@heyyashd) com orbe duplo e transição themeCrossfade (~360ms).',
+    tab: 'ajustes', seg: -1
+  },
+  'themes-remote': {
+    title: 'Aba Remote — Cockpit Liquid Glass Neutro Refratando o Novo Palco Cromático',
+    sub: 'Vidro 100% acromático puxando a luz de NuvioAmbientBackdropStage (blur + saturate + lente AGSL) + Micro-Tilt 3D e arco especular no D-Pad.',
+    tab: 'remote', seg: 1
+  },
+  'themes-motion-v2': {
+    title: 'Arquitetura NuvioMotion 2.0 (60–120fps GPU-Only) — Springs, Micro-Tilt, SharedBounds & Silk Drift',
+    sub: 'Separação Springs Espaciais (0.78–0.85) vs Efeito (1.0), Micro-Tilt ±3.5° no D-Pad, SharedTransitionLayout Mini-Player ↔ Player e Silk Ambient Drift.',
+    tab: 'remote', seg: 0
+  },
   'tv-cast-active': {
     title: 'TV Cast na Aba Tela (Modo PC) — Botão Cast (Inativo / Ativo) & Banner de Transmissão Ativa',
     sub: 'Ponto de entrada ≥ 48dp no retrato e na barra GlassVariant.CLEAR de tela cheia + TvCastActiveBanner 100% opaco com qualidade (720p30/1080p30/1080p60), áudio e Parar.',

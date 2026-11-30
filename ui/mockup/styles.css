@@ -120,6 +120,207 @@
     --cast-err-bg: rgba(220, 38, 38, 0.08);
   }
 
+  /* ==================== 1B. PALETAS DE TEMAS DE COR ORGÂNICOS (AppColorTheme — Vidro 100% Neutro) ==================== */
+  /* ESCURO — Ultraviolet (05/10: #8333EA / #A78BFA / #5364EF) */
+  html[data-theme="dark"][data-palette="ultraviolet"],
+  html[data-theme="dark"] .device-frame[data-frame-palette="ultraviolet"] {
+    --phone-canvas: #0a0814;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 24% 26%, rgba(131, 51, 234, 0.36), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 80% 42%, rgba(167, 139, 250, 0.26), transparent 74%),
+      radial-gradient(ellipse 270px 180px at 48% 82%, rgba(83, 100, 239, 0.25), transparent 75%),
+      linear-gradient(180deg, #130f24 0%, #0a0814 55%, #06050c 100%);
+    --content-card: #141222;
+    --content-cell: #1b182d;
+    --content-cell-hover: #25213d;
+    --text-1: #f6f4ff;
+    --text-2: #bdb8d6;
+    --text-3: #948eb2;
+    --ctx-nav: #ede9fe;
+    --ctx-player: #c4b5fd;
+    --ctx-search: #fcd34d;
+  }
+
+  /* ESCURO — Sea Glass (08/10: #C6F7D7 / #58B9C4 / #2D5463) */
+  html[data-theme="dark"][data-palette="sea-glass"],
+  html[data-theme="dark"] .device-frame[data-frame-palette="sea-glass"] {
+    --phone-canvas: #071012;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 22% 26%, rgba(88, 185, 196, 0.34), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 82% 44%, rgba(198, 247, 215, 0.20), transparent 74%),
+      radial-gradient(ellipse 260px 180px at 48% 82%, rgba(110, 194, 204, 0.24), transparent 75%),
+      linear-gradient(180deg, #0c1a1d 0%, #071012 55%, #04090b 100%);
+    --content-card: #10191c;
+    --content-cell: #162226;
+    --content-cell-hover: #1e2e33;
+    --text-1: #f1faf8;
+    --text-2: #b0c6c4;
+    --text-3: #869f9d;
+    --ctx-nav: #ccfbf1;
+    --ctx-player: #67e8f9;
+    --ctx-search: #fde047;
+  }
+
+  /* ESCURO — Glacier Sky (07/10: #5EC6FF / #8FE3FF / #527BEF) */
+  html[data-theme="dark"][data-palette="glacier-sky"],
+  html[data-theme="dark"] .device-frame[data-frame-palette="glacier-sky"] {
+    --phone-canvas: #070c14;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 24% 25%, rgba(94, 198, 255, 0.32), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 80% 44%, rgba(82, 123, 239, 0.26), transparent 74%),
+      radial-gradient(ellipse 260px 180px at 50% 82%, rgba(143, 227, 255, 0.20), transparent 75%),
+      linear-gradient(180deg, #0c1524 0%, #070c14 55%, #04070d 100%);
+    --content-card: #101722;
+    --content-cell: #16202e;
+    --content-cell-hover: #1f2c3f;
+    --text-1: #f2f8ff;
+    --text-2: #b2c3d8;
+    --text-3: #899bb2;
+    --ctx-nav: #e0f2fe;
+    --ctx-player: #7dd3fc;
+    --ctx-search: #fcd34d;
+  }
+
+  /* ESCURO — Peach Sunset (03/10: #FF9F7A / #F4588D / #F789AD) */
+  html[data-theme="dark"][data-palette="peach-sunset"],
+  html[data-theme="dark"] .device-frame[data-frame-palette="peach-sunset"] {
+    --phone-canvas: #11080b;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 24% 26%, rgba(255, 159, 122, 0.30), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 80% 44%, rgba(244, 88, 141, 0.25), transparent 74%),
+      radial-gradient(ellipse 260px 180px at 50% 82%, rgba(247, 137, 173, 0.20), transparent 75%),
+      linear-gradient(180deg, #1b0e13 0%, #11080b 55%, #090406 100%);
+    --content-card: #1c1317;
+    --content-cell: #25191e;
+    --content-cell-hover: #322229;
+    --text-1: #fff5f3;
+    --text-2: #d4b6be;
+    --text-3: #aa8b94;
+    --ctx-nav: #ffe4e6;
+    --ctx-player: #fda4af;
+    --ctx-search: #fdba74;
+  }
+
+  /* ESCURO — Champagne Haze (10/10: #F8E9D4 / #B5A4D8 / #524B6B) */
+  html[data-theme="dark"][data-palette="champagne-haze"],
+  html[data-theme="dark"] .device-frame[data-frame-palette="champagne-haze"] {
+    --phone-canvas: #0e0c11;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 24% 26%, rgba(248, 233, 212, 0.24), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 80% 44%, rgba(181, 164, 216, 0.25), transparent 74%),
+      radial-gradient(ellipse 260px 180px at 50% 82%, rgba(198, 176, 227, 0.18), transparent 75%),
+      linear-gradient(180deg, #17141c 0%, #0e0c11 55%, #08070a 100%);
+    --content-card: #18161c;
+    --content-cell: #211e27;
+    --content-cell-hover: #2c2834;
+    --text-1: #faf7f2;
+    --text-2: #c8c0ce;
+    --text-3: #9e95a6;
+    --ctx-nav: #f8e9d4;
+    --ctx-player: #d8b4fe;
+    --ctx-search: #fcd34d;
+  }
+
+  /* CLARO — Ultraviolet */
+  html[data-theme="light"][data-palette="ultraviolet"],
+  html[data-theme="light"] .device-frame[data-frame-palette="ultraviolet"] {
+    --phone-canvas: #efeafd;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 20% 24%, rgba(131, 51, 234, 0.24), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 84% 46%, rgba(83, 100, 239, 0.22), transparent 74%),
+      radial-gradient(ellipse 250px 180px at 46% 84%, rgba(167, 139, 250, 0.24), transparent 76%),
+      linear-gradient(180deg, #f8f5ff 0%, #efeafd 55%, #e2dcfa 100%);
+    --content-card: #ffffff;
+    --content-cell: #f4f1fd;
+    --content-cell-hover: #e9e3fa;
+    --text-1: #120e24;
+    --text-2: #3b3358;
+    --text-3: #534a73;
+    --ctx-nav: #281e5d;
+    --ctx-player: #6d28d9;
+    --ctx-search: #92400e;
+  }
+
+  /* CLARO — Sea Glass */
+  html[data-theme="light"][data-palette="sea-glass"],
+  html[data-theme="light"] .device-frame[data-frame-palette="sea-glass"] {
+    --phone-canvas: #e9f6f3;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 20% 24%, rgba(88, 185, 196, 0.28), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 84% 46%, rgba(135, 205, 213, 0.28), transparent 74%),
+      radial-gradient(ellipse 250px 180px at 46% 84%, rgba(198, 247, 215, 0.36), transparent 76%),
+      linear-gradient(180deg, #f4fcf8 0%, #e9f6f3 55%, #d8ecee 100%);
+    --content-card: #ffffff;
+    --content-cell: #eff8f6;
+    --content-cell-hover: #e2f1ee;
+    --text-1: #0b191b;
+    --text-2: #2b4649;
+    --text-3: #436063;
+    --ctx-nav: #134e4a;
+    --ctx-player: #0e7490;
+    --ctx-search: #92400e;
+  }
+
+  /* CLARO — Glacier Sky */
+  html[data-theme="light"][data-palette="glacier-sky"],
+  html[data-theme="light"] .device-frame[data-frame-palette="glacier-sky"] {
+    --phone-canvas: #e7f3fc;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 20% 24%, rgba(94, 198, 255, 0.30), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 84% 46%, rgba(82, 123, 239, 0.22), transparent 74%),
+      radial-gradient(ellipse 250px 180px at 46% 84%, rgba(143, 227, 255, 0.28), transparent 76%),
+      linear-gradient(180deg, #f2faff 0%, #e7f3fc 55%, #d8e5f8 100%);
+    --content-card: #ffffff;
+    --content-cell: #eff6fc;
+    --content-cell-hover: #e2eef9;
+    --text-1: #0b1524;
+    --text-2: #2c425c;
+    --text-3: #455c78;
+    --ctx-nav: #1e3a8a;
+    --ctx-player: #0369a1;
+    --ctx-search: #b45309;
+  }
+
+  /* CLARO — Peach Sunset */
+  html[data-theme="light"][data-palette="peach-sunset"],
+  html[data-theme="light"] .device-frame[data-frame-palette="peach-sunset"] {
+    --phone-canvas: #fdeee9;
+    --phone-wallpaper:
+      radial-gradient(ellipse 250px 200px at 20% 24%, rgba(255, 159, 122, 0.32), transparent 72%),
+      radial-gradient(ellipse 230px 210px at 84% 46%, rgba(244, 88, 141, 0.20), transparent 74%),
+      radial-gradient(ellipse 250px 180px at 46% 84%, rgba(247, 137, 173, 0.26), transparent 76%),
+      linear-gradient(180deg, #fff8f5 0%, #fdeee9 55%, #fadce6 100%);
+    --content-card: #ffffff;
+    --content-cell: #fdf2f0;
+    --content-cell-hover: #f9e5e2;
+    --text-1: #220e14;
+    --text-2: #57323d;
+    --text-3: #6e4652;
+    --ctx-nav: #881337;
+    --ctx-player: #be185d;
+    --ctx-search: #9a3412;
+  }
+
+  /* CLARO — Champagne Haze (10/10: Marfim perolado #F8E9D4 + Malva névoa #B5A4D8) */
+  html[data-theme="light"][data-palette="champagne-haze"],
+  html[data-theme="light"] .device-frame[data-frame-palette="champagne-haze"] {
+    --phone-canvas: #f6f2f4;
+    --phone-wallpaper:
+      radial-gradient(ellipse 260px 210px at 22% 24%, rgba(248, 224, 188, 0.52), transparent 72%),
+      radial-gradient(ellipse 240px 220px at 82% 46%, rgba(181, 164, 216, 0.38), transparent 74%),
+      radial-gradient(ellipse 250px 180px at 48% 84%, rgba(198, 176, 227, 0.32), transparent 76%),
+      linear-gradient(180deg, #fdfaf6 0%, #f6f2f4 54%, #eae4f2 100%);
+    --content-card: #ffffff;
+    --content-cell: #f7f4fa;
+    --content-cell-hover: #ede8f3;
+    --text-1: #1a1621;
+    --text-2: #463e52;
+    --text-3: #5c536b;
+    --ctx-nav: #3b3054;
+    --ctx-player: #6b21a8;
+    --ctx-search: #92400e;
+  }
+
   * {
     box-sizing: border-box;
     margin: 0;

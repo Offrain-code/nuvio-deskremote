@@ -380,7 +380,7 @@ fun FullscreenTvCastPill(
                 modifier = Modifier
                     .height(28.dp)
                     .clip(CircleShape)
-                    .background(Color(0xCC991B1B))
+                    .background(scheme.clearPillDangerBg)
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {

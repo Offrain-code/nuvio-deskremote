@@ -1,4 +1,197 @@
-// Nuvio DeskRemote — Entregas em Foco (TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+// Nuvio DeskRemote — Entregas em Foco (Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+function renderThemesSettings(opts = {}) {
+  const activePal = opts.palette || state.palette || 'ultraviolet';
+  const isLight = (opts.theme || state.theme) === 'light';
+  const activeMode = isLight ? 'light' : 'dark';
+  const palObj = PALETTE_THEMES.find(p => p.id === activePal) || PALETTE_THEMES[0];
+
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;">
+      <!-- CARD 1: APARÊNCIA E TEMA DE COR (100% Opaco ContentCardSurface • Zero Vidro no Card) -->
+      <section class="content-card" aria-label="Aparência e Tema de Cor" style="padding:10px 11px;border-radius:20px;display:flex;flex-direction:column;gap:7px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;">
+          <span style="font-size:9px;font-weight:800;letter-spacing:0.05em;color:var(--ctx-player);">APARÊNCIA E TEMA DE COR</span>
+          <span style="font-size:8.6px;font-weight:700;color:var(--text-2);">Ativo: ${palObj.pt}</span>
+        </div>
+
+        <!-- Eixo 1: Modo de Luz (AppThemeMode: Sistema | Escuro | Claro) -->
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <span style="font-size:9.3px;font-weight:700;color:var(--text-2);">Modo de luz • Appearance mode:</span>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;height:48px;align-items:center;padding:0 3px;border-radius:14px;background:var(--content-cell);border:1px solid var(--content-border);" role="group" aria-label="Modo de luz">
+            <button class="action-btn-48" onclick="setTheme('dark')">
+              <span class="vis-pill" style="width:100%;height:32px;border-radius:10px;font-size:9.6px;font-weight:700;color:var(--text-2);">Sistema</span>
+            </button>
+            <button class="action-btn-48" onclick="setTheme('dark')">
+              <span class="vis-pill ${activeMode === 'dark' ? 'primary' : ''}" style="width:100%;height:32px;border-radius:10px;font-size:9.6px;font-weight:${activeMode === 'dark' ? '800' : '700'};${activeMode === 'dark' ? '' : 'color:var(--text-2);'}">Escuro</span>
+            </button>
+            <button class="action-btn-48" onclick="setTheme('light')">
+              <span class="vis-pill ${activeMode === 'light' ? 'primary' : ''}" style="width:100%;height:32px;border-radius:10px;font-size:9.6px;font-weight:${activeMode === 'light' ? '800' : '700'};${activeMode === 'light' ? '' : 'color:var(--text-2);'}">Claro</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Eixo 2: Grade 2x3 de Paletas Orgânicas (AppColorTheme • @heyyashd) -->
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:9.3px;font-weight:700;color:var(--text-2);">Paleta do palco • Color theme:</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--text-3);">Vidro 100% neutro</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;" role="group" aria-label="Selecionar paleta de cor">
+          ${PALETTE_THEMES.map(p => {
+            const sel = p.id === activePal;
+            return `
+              <button class="action-btn-48" style="height:56px;" onclick="setPalette('${p.id}')" aria-label="Tema ${p.pt} (${p.en})">
+                <span class="content-cell" style="width:100%;height:54px;border-radius:14px;padding:0 9px;display:flex;align-items:center;justify-content:space-between;gap:7px;border:${sel ? '1.5px solid var(--ctx-player)' : '1px solid var(--content-border)'};">
+                  <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span aria-hidden="true" style="width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,${p.orbA} 0%,${p.orbB} 100%);border:1.5px solid rgba(255,255,255,0.48);box-shadow:0 2px 6px rgba(0,0,0,0.22);flex-shrink:0;"></span>
+                    <span style="display:flex;flex-direction:column;align-items:flex-start;min-width:0;">
+                      <span style="font-size:10px;font-weight:${sel ? '800' : '700'};color:var(--text-1);white-space:nowrap;">${p.pt}</span>
+                      <span style="font-size:8.2px;font-weight:600;color:var(--text-2);white-space:nowrap;">${p.sub}</span>
+                    </span>
+                  </span>
+                  <span style="font-size:10px;font-weight:800;color:${sel ? 'var(--ctx-player)' : 'var(--text-3)'};flex-shrink:0;">${sel ? '●' : '○'}</span>
+                </span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="content-cell" style="padding:6px 9px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;">
+          <span style="font-size:8.7px;font-weight:700;color:var(--text-1);">Transição suave themeCrossfade (~360ms)</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--ctx-player);">damping 1.0</span>
+        </div>
+      </section>
+
+      <!-- CARD 2: INTERAÇÃO, IDIOMA E FEEDBACK TÁTIL (100% Opaco) -->
+      <section class="content-card" aria-label="Idioma e Feedback Tátil" style="padding:9px 11px;border-radius:20px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.8px;font-weight:800;letter-spacing:0.05em;color:var(--text-2);">IDIOMA, HÁPTICA &amp; TELA</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--status-on);">60–120fps GPU</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;height:48px;align-items:center;padding:0 3px;border-radius:13px;background:var(--content-cell);border:1px solid var(--content-border);" role="group" aria-label="Idioma do aplicativo">
+          <button class="action-btn-48"><span class="vis-pill" style="width:100%;height:31px;border-radius:9px;font-size:9.3px;font-weight:700;color:var(--text-2);">Auto</span></button>
+          <button class="action-btn-48"><span class="vis-pill" style="width:100%;height:31px;border-radius:9px;font-size:9.3px;font-weight:700;color:var(--text-2);">English</span></button>
+          <button class="action-btn-48"><span class="vis-pill primary" style="width:100%;height:31px;border-radius:9px;font-size:9.3px;font-weight:800;">Português</span></button>
+        </div>
+
+        <div class="content-cell" style="min-height:48px;padding:2px 4px 2px 10px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:9.9px;font-weight:800;color:var(--text-1);white-space:nowrap;">Vibração tátil sincronizada com springs</div>
+            <div style="font-size:8.4px;color:var(--text-2);white-space:nowrap;">Tique preciso em D-Pad, trocas de aba e paletas</div>
+          </div>
+          <button class="action-btn-48" aria-label="Alternar vibração tátil" style="padding:0 4px;" onclick="toggleHapticsSwitch()">
+            <div class="nuvio-switch ${state.hapticsOn ? 'on' : ''}"><div class="nuvio-switch-knob"></div></div>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderThemesRemoteShowcase(opts = {}) {
+  const activePal = opts.palette || state.palette || 'ultraviolet';
+  const mode = opts.remoteMode || 'player';
+  const palObj = PALETTE_THEMES.find(p => p.id === activePal) || PALETTE_THEMES[0];
+  const isCompact = mode === 'player';
+
+  return `
+    <div class="tab-body morph-in" style="padding:0 12px 4px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;">
+      <!-- Pílula informativa discreta mostrando a refração óptica sem tingir o vidro -->
+      <div class="content-card" style="padding:4px 9px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;white-space:nowrap;">
+        <span style="display:inline-flex;align-items:center;gap:6px;font-size:8.7px;font-weight:800;color:var(--text-1);">
+          <span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,${palObj.orbA},${palObj.orbB});display:inline-block;"></span>
+          Tema ${palObj.pt} (${palObj.en})
+        </span>
+        <span style="font-size:8.3px;font-weight:700;color:var(--ctx-player);">Vidro neutro • Refração real</span>
+      </div>
+
+      <div class="remote-layout" style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;">
+        ${renderRemoteCockpit(isCompact)}
+        ${renderDynamicDock(mode === 'home' ? 'remote-home' : 'remote-player')}
+      </div>
+    </div>
+  `;
+}
+
+function renderThemesMotionV2() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:flex-start;gap:7px;">
+      <!-- 1. SPRINGS ESPACIAIS VS. EFEITOS (60-120FPS GPU) -->
+      <section class="content-card" aria-label="Springs Espaciais vs Efeitos" style="padding:8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">1. FÍSICA SEPARADA • ESPACIAL VS. EFEITO</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--status-on);">60–120fps GPU</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div class="content-cell" style="padding:6px 8px;border-radius:12px;display:flex;flex-direction:column;gap:2px;">
+            <span style="font-size:9.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">Espaciais (0.78–0.85)</span>
+            <span style="font-size:8.3px;color:var(--text-2);line-height:1.28;">Posição, scale, tilt e stretch líquido da pílula do dock.</span>
+          </div>
+          <div class="content-cell" style="padding:6px 8px;border-radius:12px;display:flex;flex-direction:column;gap:2px;">
+            <span style="font-size:9.5px;font-weight:800;color:var(--text-1);white-space:nowrap;">Efeitos (damping 1.0)</span>
+            <span style="font-size:8.3px;color:var(--text-2);line-height:1.28;">Opacidade, brilho e themeCrossfade (360ms, zero overshoot).</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. MICRO-TILT 3D + ARCO ESPECULAR NO D-PAD -->
+      <section class="content-card" aria-label="Micro-Tilt 3D no D-Pad" style="padding:8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.3px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">2. D-PAD &amp; ROCKERS • MICRO-TILT AO TOQUE</span>
+          <span style="font-size:8.1px;font-weight:700;color:var(--text-2);">graphicsLayer</span>
+        </div>
+        <div class="content-cell" style="padding:7px 9px;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="width:46px;height:46px;border-radius:50%;background:var(--content-card);border:1.5px solid var(--ctx-player);box-shadow:inset 6px 0 10px rgba(167,139,250,0.28);display:flex;align-items:center;justify-content:center;font-size:9.2px;font-weight:800;color:var(--text-1);flex-shrink:0;">
+            OK
+          </div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:9.6px;font-weight:800;color:var(--text-1);white-space:nowrap;">Inclinação ±3.5° + Arco Especular</div>
+            <div style="font-size:8.4px;color:var(--text-2);line-height:1.28;">Anel inclina na direção do polegar (spatialPress 0.78/520); OK comprime a 0.93x sem relayout.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. SHAREDTRANSITIONLAYOUT (MINI-PLAYER <-> PLAYER & SHEETS) -->
+      <section class="content-card" aria-label="Morphing SharedTransitionLayout" style="padding:8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.3px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">3. MORPHING CONECTADO (SHARED BOUNDS)</span>
+          <span style="font-size:8.1px;font-weight:700;color:var(--text-2);">spatialStandard</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:5px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('v054-apps-miniplayer')">
+            <span class="vis-pill content-cell" style="width:100%;height:36px;border-radius:11px;font-size:9px;font-weight:700;">Mini-Player (Apps)</span>
+          </button>
+          <span style="font-size:10px;font-weight:800;color:var(--ctx-player);">⇄</span>
+          <button class="action-btn-48" onclick="goScenario('themes-remote')">
+            <span class="vis-pill primary" style="width:100%;height:36px;border-radius:11px;font-size:9px;font-weight:800;">Dock Player</span>
+          </button>
+        </div>
+        <div style="font-size:8.3px;color:var(--text-2);line-height:1.28;">Capa, título e card opaco expandem juntos; pílulas se expandem em Sheets.</div>
+      </section>
+
+      <!-- 4. SILK AMBIENT DRIFT & REGRAS DE PAUSA TÉRMICA / ACESSIBILIDADE -->
+      <section class="content-card" aria-label="Silk Ambient Drift e Pausas" style="padding:8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:var(--status-on);">4. SILK AMBIENT DRIFT (18S • ±6%) &amp; PAUSAS</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--text-2);">Zero gasto extra</span>
+        </div>
+        <div style="font-size:8.5px;color:var(--text-2);line-height:1.3;">
+          Deriva lenta dos glows sob o vidro; <b style="color:var(--text-1);">pausa automática</b> em <b style="color:var(--text-1);">?rm=1</b>, <b style="color:var(--text-1);">Cinema OLED</b>, <b style="color:var(--text-1);">ScreenShare ao vivo</b> e background.
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="goScenario('themes-settings')">
+            <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;font-size:9.2px;font-weight:700;">Abrir Seletor 2×3</span>
+          </button>
+          <button class="action-btn-48" onclick="toggleReducedMotion()">
+            <span class="vis-pill content-cell" style="width:100%;height:34px;border-radius:10px;font-size:9.2px;font-weight:700;">Testar ?rm=1</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 function renderTvCastActive() {
   return `
     <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:flex-start;gap:9px;">

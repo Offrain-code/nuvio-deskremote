@@ -21,6 +21,11 @@ class AppPrefs(context: Context) {
         get() = sp.getString(K_THEME_MODE, "system") ?: "system"
         set(v) = sp.edit().putString(K_THEME_MODE, v).apply()
 
+    /** Organic Liquid Glass color palette wire value ("obsidian", "ultraviolet", etc.). */
+    var appColorTheme: String
+        get() = sp.getString(K_COLOR_THEME, "obsidian") ?: "obsidian"
+        set(v) = sp.edit().putString(K_COLOR_THEME, v).apply()
+
     /** true = place Trackpad vertical scroll rail on the left side for left-handed ergonomics. */
     var trackpadLeftHanded: Boolean
         get() = sp.getBoolean(K_TRACKPAD_LEFT_HANDED, false)
@@ -128,6 +133,7 @@ class AppPrefs(context: Context) {
         const val DEFAULT_TUNNEL = ""
         const val K_LANGUAGE = "app_language"
         const val K_THEME_MODE = "app_theme_mode"
+        const val K_COLOR_THEME = "app_color_theme"
         const val K_TRACKPAD_LEFT_HANDED = "trackpad_left_handed"
         const val K_REMOTE_SWIPE_MODE = "remote_swipe_mode"
         const val K_PAUSE_ON_CALL = "pause_on_call"

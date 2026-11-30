@@ -157,6 +157,7 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
 | [specs/05-v060-fase3-ecossistema.md](specs/05-v060-fase3-ecossistema.md) | 5.14 | Modo PC & Sistema | `v0.6.0` Fase 3 — Diferenciais de Ecossistema: Escuta Privada (`PrivateListeningSheet` + notificação `ForegroundService`), Share Sheet `"Enviar para o PC"` (`LAN_ONLY <= 50 MB`) e Multi-PC (`MultiPcSwitcherSheet` + perfis em `Ajustes`). |
 | [specs/06-v070-fase4-mixer-zoom-polimento.md](specs/06-v070-fase4-mixer-zoom-polimento.md) | 5.15 | Modo PC, Modo Nuvio & Sistema | `v0.7.0` Fase 4: Mixer de Áudio do Windows + Troca de Saída (`PcAudioMixerSheet`), Pausa Automática em Ligação + Sleep Timer com Fade-Out (`60s`), Zoom com `Seguir cursor` na aba `Tela` e polimento Liquid Glass 60fps. |
 | [specs/08-tv-cast-aba-tela.md](specs/08-tv-cast-aba-tela.md) | 5.16 | Modo PC Exclusivo (Aba `Tela`) | **TV Cast na LAN** (DLNA, Chromecast e Navegador da TV `/tv`): botão `Cast` (inativo/transmitindo) em retrato e barra `CLEAR` de tela cheia, `TvCastSheetDialog` (`REGULAR` + alça `36×4.dp`), `TvCastActiveBanner` opaco, estados buscando/vazio/erro e textos PT-BR/EN. |
+| [specs/09-temas-de-cor-e-motion-v2.md](specs/09-temas-de-cor-e-motion-v2.md) | 5.17 | Sistema, Modo Nuvio & Modo PC | **Temas de Cor Orgânicos (`AppColorTheme`) & `NuvioMotion 2.0` (60–120fps):** 6 paletas Dark/Light (`Obsidian`, `Ultraviolet`, `Sea Glass`, `Glacier Sky`, `Peach Sunset`, `Champagne Haze`) no palco ambiente com vidro 100% neutro, seletor `2×3` em `Configurações` e coreografia física (Springs Espaciais vs Efeito, Micro-Tilt 3D D-Pad, `SharedTransitionLayout` e `Silk Ambient Drift`). |
 
 ### 5.16 TV Cast na Aba `Tela` — Anatomia, Estados, Banner Ativo e Tokens (Resumo Direto)
 
@@ -179,6 +180,27 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
    - **Retrato (`ScreenSharePortrait.kt`):** card **100% opaco (`ContentCardSurface`)** entre o vídeo 16:9 e o card de status, com contorno semântico (`StatusConnected` / `StatusWarning` / `StatusError`), nome da TV + botão `Trocar TV` (`>= 48.dp`), faixa copiável `http://192.0.2.10:8787/tv` quando `protocol == "web"`, seletor direto de qualidade (`720p • 30 | 1080p • 30 | 1080p • 60`, `>= 48.dp`), toggle `Som TV: Ativo/Mudo` (`>= 48.dp`) e botão `Parar transmissão` (`#F87171` escuro / `#B91C1C` claro, contraste `>= 5.6:1`, `>= 48.dp`).
    - **Tela Cheia (`ScreenShareScreen.kt`):** pílula compacta no topo central em `GlassVariant.CLEAR` (`● TV Sala • 1080p • 30`) + botão `Parar` (`>= 48.dp`).
 
+### 5.17 Sistema de Temas de Cor Orgânicos (`AppColorTheme`) & Coreografia `NuvioMotion 2.0` (Resumo Direto)
+
+> Tabelas completas de tokens hexadecimais Dark/Light (12 esquemas `NuvioColorScheme`), migração dos 9 `Color(0x...)` restantes fora de `ui/theme/`, anatomia do seletor `2×3` em `SettingsScreen.kt` e tabela física de springs/morphing em **[specs/09-temas-de-cor-e-motion-v2.md](specs/09-temas-de-cor-e-motion-v2.md)**.
+
+1. **Dois Eixos Independentes (`AppThemeMode` × `AppColorTheme`) + Vidro 100% Neutro:**
+   - Mantém `AppThemeMode` (`Sistema | Escuro | Claro`) e adiciona `AppColorTheme` (`app_color_theme` em `AppPrefs.kt`) com **6 paletas curadas** a partir de `ui/references/yash-palettes-grid.jpg`:
+     1. **`OBSIDIAN` (Padrão):** grafite neutro de cinema (`#090A0D` dark / `#EEF2F7` light);
+     2. **`ULTRAVIOLET`:** violeta profundo, ametista e safira (`#0A0814` dark / `#EFEAFD` light; glows `#8333EA`, `#A78BFA`, `#5364EF`);
+     3. **`SEA_GLASS`:** menta mineral e água-marinha (`#071012` dark / `#E9F6F3` light; glows `#58B9C4`, `#87CDD5`, `#6EC2CC`);
+     4. **`GLACIER_SKY`:** azul ártico e cobalto (`#070C14` dark / `#E7F3FC` light; glows `#5EC6FF`, `#527BEF`, `#8FE3FF`);
+     5. **`PEACH_SUNSET`:** coral pêssego e rosa poente (`#11080B` dark / `#FDEEE9` light; glows `#FF9F7A`, `#F4588D`, `#F789AD`);
+     6. **`CHAMPAGNE_HAZE`:** marfim perolado e malva acetinado (`#0E0C11` dark / `#F6F2F4` light; glows `#F8E9D4`, `#B5A4D8`, `#C6B0E3`).
+   - **Regra óptica:** `glassRegular*`, `glassRim` e `glassSpecular*` permanecem **100% neutros acromáticos**; o vidro puxa a cor refratando o `NuvioAmbientBackdropStage` (`blur` + `saturate` + lente AGSL). Cards e células continuam **100% opacos** com contraste WCAG AAA (`>= 11.5:1` em `textPrimary`) e AA (`>= 4.6:1` em `textMuted` e acentos).
+2. **Seletor em `Configurações` (`SettingsScreen.kt`):**
+   - Card opaco **`APARÊNCIA E TEMA DE COR`** com seletor deslizante elástico `[ Sistema | Escuro | Claro ]` (`48.dp`) + **grade `2 × 3` de cartões opacos `ThemePaletteSwatchCard`** (`minHeight = 56.dp`, hitbox `>= 48.dp × 48.dp`), cada um com orbe orgânico diagonal `26.dp` (`swatchOrbStart -> swatchOrbEnd`), rótulo bilíngue sem truncamento e transição ao vivo via `themeCrossfade` (`~360ms`) + `Haptics.tab`.
+3. **Coreografia `NuvioMotion 2.0` (60–120fps GPU-Only, `0` Relayout, Desativada em `?rm=1`):**
+   - **Springs Espaciais (interrompíveis):** `spatialStandard = spring(0.82f, 360f)` (sheets, abas, `sharedBounds`), `spatialPress = spring(0.78f, 520f)` (toque imediato sem quique excessivo) e `liquidLead/TrailSpring` (`0.78f/460f` + `0.84f/280f`, *stretch & squish* na pílula do dock/topo).
+   - **Springs de Efeito (sem overshoot, `damping = 1.0f`):** `effectFast = spring(1.0f, 500f)` (opacidade/brilho especular) e `themeCrossfade = spring(1.0f, 220f)` (`animateColorAsState` ao trocar tema).
+   - **Micro-Tilt 3D no D-Pad & Rockers:** `graphicsLayer { rotationX/Y = ±3.5°; scale = 0.988f; cameraDistance = 14f * density }` + arco especular direcional na borda pressionada (`OK` comprime concêntrico a `0.93f`).
+   - **Morphing `SharedTransitionLayout` & `Silk Ambient Drift`:** continuidade espacial `AppsPersistentMiniPlayer` ↔ `PlayerNowPlayingDock` e pílulas ↔ `Sheets`; deriva orgânica lenta (`18s`, `±6%`) dos glows no palco, **pausada obrigatoriamente** em `?rm=1`, `Modo Cinema OLED`, `ScreenShare` ativo e segundo plano.
+
 ---
 
 ## 6. Matriz de Verificação Rápida para Implementação
@@ -197,7 +219,7 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
 
 ## 7. Estrutura Modular e Entregáveis desta Pasta (`ui/`)
 
-1. **`DESIGN-SPEC.md` (este arquivo) + [`specs/`](specs/01-android-core-tabs.md):** índice enxuto com as regras permanentes (separação de modos, anatomia óptica e fallbacks Liquid Glass, tokens semânticos WCAG AA/AAA, movimento 60fps / a11y e matriz de verificação) + 8 módulos temáticos em `ui/specs/` (incluindo **[specs/08-tv-cast-aba-tela.md](specs/08-tv-cast-aba-tela.md)**).
+1. **`DESIGN-SPEC.md` (este arquivo) + [`specs/`](specs/01-android-core-tabs.md):** índice enxuto com as regras permanentes (separação de modos, anatomia óptica e fallbacks Liquid Glass, tokens semânticos WCAG AA/AAA, movimento 60fps / a11y e matriz de verificação) + 9 módulos temáticos em `ui/specs/` (incluindo **[specs/08-tv-cast-aba-tela.md](specs/08-tv-cast-aba-tela.md)** e **[specs/09-temas-de-cor-e-motion-v2.md](specs/09-temas-de-cor-e-motion-v2.md)**).
 2. **[mockup-interactive.html](mockup-interactive.html) + `mockup/` + `archive/`:** protótipo interativo em escala real (`360×800dp` retrato Android, `800×360dp` paisagem Android e `780×560px` Companion Windows) modularizado sem depender de servidor HTTP local:
    - `mockup/styles.css` — folha de estilos unificada (`NuvioGlassTheme`, variantes `REGULAR`/`CLEAR`, temas escuro/claro, fallbacks API 33+ / 31–32 / < 31 e redução de movimento `?rm=1`);
    - `mockup/icons-and-state.js` — biblioteca SVG inline (`ICONS`), estado reativo (`state`) e metadados de todos os cenários (`SCENARIO_META`);

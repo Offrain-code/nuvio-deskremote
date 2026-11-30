@@ -98,6 +98,7 @@ import com.nuvio.remote.ui.screens.ScreenShareScreen
 import com.nuvio.remote.ui.screens.SettingsScreen
 import com.nuvio.remote.ui.screens.TonightOverlaySheet
 import com.nuvio.remote.ui.screens.TrackpadScreen
+import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
@@ -168,6 +169,7 @@ fun NuvioRemoteRoot(
     var activeMonitor by remember { mutableIntStateOf(appPrefs.screenMonitor.coerceIn(1, 2)) }
     var curtainActive by remember { mutableStateOf(false) }
     var appThemeMode by remember { mutableStateOf(AppThemeMode.fromWire(appPrefs.appThemeMode)) }
+    var appColorTheme by remember { mutableStateOf(AppColorTheme.fromWire(appPrefs.appColorTheme)) }
     var trackpadLeftHanded by remember { mutableStateOf(appPrefs.trackpadLeftHanded) }
     var remoteSwipeMode by remember { mutableStateOf(appPrefs.remoteSwipeMode) }
     var showMultiPcSheet by remember { mutableStateOf(false) }
@@ -231,11 +233,13 @@ fun NuvioRemoteRoot(
     NuvioGlassTheme(
         hapticsEnabled = hapticsEnabled,
         darkTheme = resolvedDarkTheme,
+        colorTheme = appColorTheme,
         backdropState = backdropState,
         resolvedLanguage = resolvedLanguage,
     ) {
         val reducedMotion = LocalReducedMotion.current
         val ambientState = if (currentRoute is NuvioRoute.Remote) serverState else NuvioScreenState.HOME
+        val enableAmbientDrift = !isCinemaMode && currentRoute !is NuvioRoute.Screen
 
         if (isCinemaMode) {
             CinemaDarkScreen(
@@ -249,6 +253,7 @@ fun NuvioRemoteRoot(
             NuvioAmbientBackdropStage(
                 backdropState = backdropState,
                 activeContext = ambientState,
+                enableAmbientDrift = enableAmbientDrift,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Column(
@@ -334,6 +339,11 @@ fun NuvioRemoteRoot(
                                 onAppThemeModeChange = { nextTheme ->
                                     appThemeMode = nextTheme
                                     appPrefs.appThemeMode = nextTheme.wire
+                                },
+                                appColorTheme = appColorTheme,
+                                onAppColorThemeChange = { nextColor ->
+                                    appColorTheme = nextColor
+                                    appPrefs.appColorTheme = nextColor.wire
                                 },
                                 trackpadLeftHanded = trackpadLeftHanded,
                                 onTrackpadLeftHandedChange = { left ->
@@ -665,6 +675,8 @@ private fun NuvioRouteHost(
     onAppLanguageChange: (AppLanguage) -> Unit,
     appThemeMode: AppThemeMode,
     onAppThemeModeChange: (AppThemeMode) -> Unit,
+    appColorTheme: AppColorTheme,
+    onAppColorThemeChange: (AppColorTheme) -> Unit,
     trackpadLeftHanded: Boolean,
     onTrackpadLeftHandedChange: (Boolean) -> Unit,
     remoteSwipeMode: Boolean,
@@ -752,6 +764,8 @@ private fun NuvioRouteHost(
                     onAppLanguageChange = onAppLanguageChange,
                     appThemeMode = appThemeMode,
                     onAppThemeModeChange = onAppThemeModeChange,
+                    appColorTheme = appColorTheme,
+                    onAppColorThemeChange = onAppColorThemeChange,
                     hapticsEnabled = hapticsEnabled,
                     onHapticsChange = onHapticsChange,
                     defaultProfile = defaultProfile,

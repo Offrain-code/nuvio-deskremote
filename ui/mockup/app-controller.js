@@ -35,8 +35,18 @@ function renderPhoneHtml(scen, opts = {}) {
 
   const meta = SCENARIO_META[scen];
   const activeSheet = opts.playerSheet !== undefined ? opts.playerSheet : (meta.seg === 1 ? state.playerSheet : '');
+  const framePaletteAttr = opts.palette ? ` data-frame-palette="${opts.palette}"` : '';
+  const hudOpts = Object.assign({}, opts);
+  if (scen === 'themes-remote' && opts.remoteMode === 'home') hudOpts.segIdx = 0;
+
   let innerBody = '';
-  if (scen === 'tv-cast-active') {
+  if (scen === 'themes-settings') {
+    innerBody = renderThemesSettings(opts);
+  } else if (scen === 'themes-remote') {
+    innerBody = renderThemesRemoteShowcase(opts);
+  } else if (scen === 'themes-motion-v2') {
+    innerBody = renderThemesMotionV2(opts);
+  } else if (scen === 'tv-cast-active') {
     innerBody = renderTvCastActive();
   } else if (scen === 'tv-cast-sheet') {
     innerBody = renderTvCastSheet();
@@ -103,14 +113,14 @@ function renderPhoneHtml(scen, opts = {}) {
   }
 
   return `
-    <div class="device-frame" id="device-frame-${scen}">
+    <div class="device-frame" id="device-frame-${scen}"${framePaletteAttr}>
       <div class="sys-bar">
         <span>21:42</span>
         <div class="punch-hole"></div>
         <span>Wi-Fi • 94%</span>
       </div>
       <div class="app-shell">
-        ${renderTopHud(scen, opts)}
+        ${renderTopHud(scen, hudOpts)}
         ${innerBody}
         ${renderBottomDock(meta.tab)}
       </div>
@@ -118,9 +128,35 @@ function renderPhoneHtml(scen, opts = {}) {
   `;
 }
 
-// ==================== PAINEL OVERVIEW (v0.7.0 FASE 4 + v0.6.0 FASE 3 + v0.5.4 + AUTO-UPDATE + NUVIO DESKREMOTE + FASE 3 + FASE 2 + FASE 1) ====================
+// ==================== PAINEL OVERVIEW (TEMAS & MOTION 2.0 + TV CAST + v0.7.0 + v0.6.0 + v0.5.4 + AUTO-UPDATE + DESKREMOTE) ====================
 function renderOverviewHtml() {
+  const isLight = state.theme === 'light';
   return `
+    <section class="overview-section" id="overviewThemesSection" style="width:1580px;max-width:none;margin-left:calc(50% - 790px);padding:0 10px;">
+      <div class="overview-section-head">
+        <h2>Temas de Cor Orgânicos (AppColorTheme) &amp; Coreografia NuvioMotion 2.0 (60–120fps)</h2>
+        <span>Vidro 100% neutro (@heyyashd) • Seletor 2×3 em Ajustes • Springs Espaciais vs Efeito • Micro-Tilt &amp; SharedBounds</span>
+      </div>
+      <div class="overview-row" style="flex-wrap:nowrap;gap:18px;">
+        <div class="ov-item">
+          <div class="ov-label">1. Configurações • Seletor 2×3 (${isLight ? 'Champagne Light' : 'Ultraviolet Dark'})</div>
+          ${renderPhoneHtml('themes-settings', { palette: isLight ? 'champagne-haze' : 'ultraviolet', theme: state.theme })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">2. Remote (Player) • ${isLight ? 'Champagne Haze Light' : 'Ultraviolet Dark'}</div>
+          ${renderPhoneHtml('themes-remote', { palette: isLight ? 'champagne-haze' : 'ultraviolet', remoteMode: 'player' })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">3. Remote (Navegar) • ${isLight ? 'Glacier Sky Light' : 'Sea Glass Dark'}</div>
+          ${renderPhoneHtml('themes-remote', { palette: isLight ? 'glacier-sky' : 'sea-glass', remoteMode: 'home' })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">4. Coreografia • NuvioMotion 2.0 (${isLight ? 'Peach Sunset Light' : 'Glacier Sky Dark'})</div>
+          ${renderPhoneHtml('themes-motion-v2', { palette: isLight ? 'peach-sunset' : 'glacier-sky' })}
+        </div>
+      </div>
+    </section>
+
     <section class="overview-section" id="overviewTvCastSection" style="width:1180px;max-width:none;margin-left:calc(50% - 590px);">
       <div class="overview-section-head">
         <h2>TV Cast na Aba Tela (Modo PC Exclusivo) — DLNA, Chromecast &amp; Navegador da TV (/tv)</h2>
@@ -395,6 +431,7 @@ function renderApp() {
   rmBtn.classList.toggle('active', state.reducedMotion);
 
   document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.setAttribute('data-palette', state.palette);
   document.documentElement.setAttribute('data-api', state.api);
   document.documentElement.setAttribute('data-tela-bg', state.telaBg);
   document.documentElement.classList.toggle('reduced-motion', state.reducedMotion);
@@ -434,12 +471,16 @@ function renderApp() {
   document.getElementById('btnToggleNuvioBridge').classList.toggle('active', state.nuvioBridgePaired);
   document.getElementById('btnToggleWolOffline').classList.toggle('active', state.wolOffline);
 
-  document.getElementById('singlePhoneMount').innerHTML = renderPhoneHtml(state.scenario);
+  const singleOpts = {};
+  if (state.remoteModeOverride) singleOpts.remoteMode = state.remoteModeOverride;
+  if (state.palette) singleOpts.palette = state.palette;
+  document.getElementById('singlePhoneMount').innerHTML = renderPhoneHtml(state.scenario, singleOpts);
   syncSegSliders();
 }
 
 function setViewMode(mode) { state.viewMode = mode; renderApp(); }
 function setTheme(t) { state.theme = t; renderApp(); }
+function setPalette(p) { state.palette = p; renderApp(); }
 function setApi(api) { state.api = api; renderApp(); }
 function setTelaBackdrop(bg) { state.telaBg = bg; renderApp(); }
 function toggleReducedMotion() { state.reducedMotion = !state.reducedMotion; renderApp(); }
@@ -477,6 +518,8 @@ function setMonitor(m) { state.monitorIdx = m; renderApp(); }
   if (q.get('mode') === 'overview') state.viewMode = 'overview';
   if (q.get('scen') && SCENARIO_META[q.get('scen')]) state.scenario = q.get('scen');
   if (q.get('theme') === 'light' || q.get('theme') === 'dark') state.theme = q.get('theme');
+  if (q.get('palette')) state.palette = q.get('palette');
+  if (q.get('remoteMode')) state.remoteModeOverride = q.get('remoteMode');
   if (q.get('api')) state.api = q.get('api');
   if (q.get('telaBg') === 'light' || q.get('telaBg') === 'dark') state.telaBg = q.get('telaBg');
   if (q.get('sheet')) state.playerSheet = q.get('sheet');

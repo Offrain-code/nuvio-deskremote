@@ -51,6 +51,7 @@ import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.i18n.resolveContextLanguage
+import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalNuvioColors
@@ -90,6 +91,7 @@ class ShareToPcActivity : ComponentActivity() {
 
         setContent {
             val themeMode = AppThemeMode.fromWire(appPrefs.appThemeMode)
+            val colorTheme = AppColorTheme.fromWire(appPrefs.appColorTheme)
             val darkTheme = when (themeMode) {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppThemeMode.DARK -> true
@@ -99,6 +101,7 @@ class ShareToPcActivity : ComponentActivity() {
             NuvioGlassTheme(
                 hapticsEnabled = appPrefs.hapticsEnabled,
                 darkTheme = darkTheme,
+                colorTheme = colorTheme,
                 backdropState = backdrop,
                 resolvedLanguage = lang,
             ) {

@@ -1,12 +1,12 @@
 {
   "en": [
-    "Added ultra-low-latency WebRTC video + Opus audio to the built-in /tv Web Receiver for TV Box and Smart TV browsers (with automatic HLS fallback).",
-    "Added automatic GPU hardware H.264 encoding (AMD AMF, NVIDIA NVENC, Intel QSV, with safe libx264 CPU fallback) for TV Cast.",
-    "Eliminated DLNA audio stuttering with async WASAPI resampling and anchored the MPEG-TS ring buffer to the latest PAT/PMT/IDR keyframe for lower startup delay."
+    "Added 6 organic Liquid Glass color themes (Obsidian, Ultraviolet, Sea Glass, Glacier Sky, Peach Sunset, Champagne) with a 2x3 selector in Settings independent of Dark/Light mode and smooth 360ms theme crossfades.",
+    "Introduced NuvioMotion 2.0: Spatial vs. Effect spring physics, 3D D-Pad micro-tilt with specular highlight arc, and subtle 18s Silk Ambient Drift (paused automatically on Reduced Motion, Cinema OLED, and ScreenShare).",
+    "Migrated all remaining hardcoded UI colors to centralized semantic tokens with WCAG AA/AAA contrast verified across all 12 Dark and Light schemes."
   ],
   "pt-BR": [
-    "Adicionado WebRTC de baixa latência (vídeo H.264 + áudio Opus) no receptor web /tv para navegadores de TV Box e Smart TVs (com fallback automático para HLS).",
-    "Adicionada codificação H.264 por GPU automática (AMD AMF, NVIDIA NVENC, Intel QSV, com fallback seguro para CPU libx264) no TV Cast.",
-    "Eliminadas as travadas de áudio no DLNA com reamostragem assíncrona do WASAPI e buffer MPEG-TS ancorado na borda ao vivo (PAT/PMT/IDR) para menor atraso inicial."
+    "Adicionados 6 temas orgânicos Liquid Glass (Obsidiana, Ultravioleta, Verde Mar, Céu Glacial, Pôr do Sol e Champagne) com seletor 2×3 em Ajustes independente de Escuro/Claro e transição suave de 360ms.",
+    "Introduzido o NuvioMotion 2.0: física separada de springs Espaciais vs. Efeitos, Micro-Tilt 3D com arco especular no D-Pad e Silk Ambient Drift de 18s (pausado em Redução de Movimento, Modo Cinema OLED e ScreenShare).",
+    "Migradas todas as cores fixas residuais da UI para tokens semânticos centralizados com contraste WCAG AA/AAA validado nos 12 esquemas Claro e Escuro."
   ]
 }

@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.9.0] - 2026-11-30
+
+### Added
+- **6 Organic Color Themes (`AppColorTheme`):** Added **Obsidian** (default), **Ultraviolet**, **Sea Glass**, **Glacier Sky**, **Peach Sunset**, and **Champagne** palettes across both Dark and Light modes (`AppColorTheme.kt`, `AppPrefs.kt`, `ShareToPcActivity.kt`), with a 2×3 swatch selector in Settings (`ThemePaletteSelector.kt`, `SettingsScreen.kt`) independent of System/Dark/Light mode. The Liquid Glass layer remains 100% achromatic and refracts the selected backdrop stage smoothly via `themeCrossfade` (~360ms).
+- **`NuvioMotion 2.0` (60–120fps GPU-Only):** Separated interruptible Spatial springs (`spatialStandard`, `spatialPress`) from critically damped Effect springs (`effectFast`, `themeCrossfade`), added 3D Micro-Tilt (`±3.5°`) and radial pressed-edge specular arc to `PrecisionDPadRing` (`RemoteScreen.kt`), and introduced subtle 18s `Silk Ambient Drift` in `NuvioAmbientBackdropStage` (automatically paused on Reduced Motion, background `ON_PAUSE`, Cinema OLED, and active ScreenShare).
+
+### Improved
+- **Theme Token Consistency & WCAG AA Contrast:** Updated Light-mode `statusOnline` to `#047857`, migrated all 9 remaining hardcoded `Color(0x...)` calls outside `ui/theme/` (`AutoUpdateDialog.kt`, `TvCastSheet.kt`, `TvCastBanner.kt`, `ScreenSharePortrait.kt`) to semantic tokens in `NuvioColorScheme`, and added unit tests (`AppColorThemeAndMotionTest.kt`) verifying WCAG contrast and reduced-motion compliance across all 12 schemes.
+
 ## [0.8.3] - 2026-11-30
 
 ### Added

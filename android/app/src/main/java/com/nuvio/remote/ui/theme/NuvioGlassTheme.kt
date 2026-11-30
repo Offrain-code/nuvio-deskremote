@@ -50,8 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.remote.connection.NuvioScreenState
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import android.graphics.Color as AndroidColor
 import android.graphics.RenderEffect as AndroidRenderEffect
 
@@ -226,22 +228,25 @@ fun rememberGlassBackdropState(): NuvioGlassBackdropState {
 
 /**
  * Single centralized Liquid Glass theme (zero Material 3).
- * Provides light/dark tokens, reduced-motion state, display language, and shared backdrop layer.
+ * Provides light/dark + organic palette tokens, reduced-motion state, display language, and shared backdrop layer.
  */
 @Composable
 fun NuvioGlassTheme(
     hapticsEnabled: Boolean = true,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    colorTheme: AppColorTheme = AppColorTheme.OBSIDIAN,
     backdropState: NuvioGlassBackdropState? = null,
     resolvedLanguage: ResolvedLanguage = ResolvedLanguage.EN,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) DarkNuvioColors else LightNuvioColors
     val reducedMotion = rememberSystemReducedMotion()
+    val targetScheme = resolveNuvioColorScheme(colorTheme = colorTheme, isDark = darkTheme)
+    val animatedScheme = animateNuvioColorSchemeAsState(target = targetScheme, reducedMotion = reducedMotion)
 
     CompositionLocalProvider(
-        LocalNuvioColors provides colorScheme,
+        LocalNuvioColors provides animatedScheme,
         LocalNuvioIsDark provides darkTheme,
+        LocalNuvioColorTheme provides colorTheme,
         LocalHapticsEnabled provides hapticsEnabled,
         LocalReducedMotion provides reducedMotion,
         LocalGlassBackdrop provides backdropState,
@@ -253,16 +258,22 @@ fun NuvioGlassTheme(
 /**
  * Ambient backdrop stage that records only the atmospheric background for live refraction
  * by floating controls (never capturing the glass layer itself, preventing feedback cycles).
+ * Supports subtle 18s Silk Ambient Drift that pauses on reduced motion, background, Cinema OLED, or live ScreenShare.
  */
 @Composable
 fun NuvioAmbientBackdropStage(
     backdropState: NuvioGlassBackdropState,
     activeContext: NuvioScreenState,
     modifier: Modifier = Modifier,
+    enableAmbientDrift: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scheme = LocalNuvioColors.current
     val accent = accentForScreen(activeContext)
+    val reducedMotion = LocalReducedMotion.current
+    val isResumed = rememberIsLifecycleResumed()
+    val shouldDrift = enableAmbientDrift && !reducedMotion && isResumed
+    val driftPhase = rememberSilkAmbientPhase(active = shouldDrift)
 
     Box(
         modifier = modifier.onGloballyPositioned { coords ->
@@ -272,16 +283,24 @@ fun NuvioAmbientBackdropStage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawAmbientBackdropLayer(backdropState, scheme, accent),
+                .drawAmbientBackdropLayer(
+                    backdropState = backdropState,
+                    scheme = scheme,
+                    accent = accent,
+                    driftPhaseProvider = { driftPhase },
+                ),
         )
         content()
     }
 }
 
+private const val SILK_DRIFT_AMPLITUDE = 0.06f
+
 private fun Modifier.drawAmbientBackdropLayer(
     backdropState: NuvioGlassBackdropState,
     scheme: NuvioColorScheme,
     accent: StateAccent,
+    driftPhaseProvider: () -> Float,
 ): Modifier = drawWithCache {
     val baseGradient = Brush.verticalGradient(
         colors = listOf(
@@ -290,27 +309,37 @@ private fun Modifier.drawAmbientBackdropLayer(
             scheme.canvasGradientBottom,
         ),
     )
-    val topGlow = Brush.radialGradient(
-        0.0f to scheme.ambientGlowPrimary,
-        0.46f to scheme.ambientGlowSecondary.copy(alpha = scheme.ambientGlowSecondary.alpha * 0.65f),
-        0.82f to scheme.ambientGlowSecondary.copy(alpha = scheme.ambientGlowSecondary.alpha * 0.14f),
-        1.0f to Color.Transparent,
-        center = Offset(size.width * 0.50f, size.height * 0.36f),
-        radius = size.maxDimension * 0.58f,
-    )
     val bottomGlowColor = if (accent.surfaceTint.alpha > 0.01f) {
         accent.primary.copy(alpha = if (scheme.isDark) 0.10f else 0.12f)
     } else {
         scheme.ambientGlowTertiary
     }
-    val bottomGlow = Brush.radialGradient(
-        0.0f to bottomGlowColor,
-        0.50f to bottomGlowColor.copy(alpha = bottomGlowColor.alpha * 0.30f),
-        1.0f to Color.Transparent,
-        center = Offset(size.width * 0.50f, size.height * 0.80f),
-        radius = size.maxDimension * 0.50f,
-    )
+    val topRadius = size.maxDimension * 0.58f
+    val bottomRadius = size.maxDimension * 0.50f
+    val topColor1 = scheme.ambientGlowPrimary
+    val topColor2 = scheme.ambientGlowSecondary.copy(alpha = scheme.ambientGlowSecondary.alpha * 0.65f)
+    val topColor3 = scheme.ambientGlowSecondary.copy(alpha = scheme.ambientGlowSecondary.alpha * 0.14f)
+    val bottomMid = bottomGlowColor.copy(alpha = bottomGlowColor.alpha * 0.30f)
+
     onDrawWithContent {
+        val phase = driftPhaseProvider()
+        val dx = sin(phase) * SILK_DRIFT_AMPLITUDE
+        val dy = cos(phase) * (SILK_DRIFT_AMPLITUDE * 0.65f)
+        val topGlow = Brush.radialGradient(
+            0.0f to topColor1,
+            0.46f to topColor2,
+            0.82f to topColor3,
+            1.0f to Color.Transparent,
+            center = Offset(size.width * (0.50f + dx), size.height * (0.36f + dy)),
+            radius = topRadius,
+        )
+        val bottomGlow = Brush.radialGradient(
+            0.0f to bottomGlowColor,
+            0.50f to bottomMid,
+            1.0f to Color.Transparent,
+            center = Offset(size.width * (0.50f - dx), size.height * (0.80f - dy)),
+            radius = bottomRadius,
+        )
         backdropState.layer.record(
             size = IntSize(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)),
         ) {

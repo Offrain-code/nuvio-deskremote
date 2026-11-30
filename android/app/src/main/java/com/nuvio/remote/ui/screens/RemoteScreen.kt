@@ -45,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -661,6 +663,27 @@ private fun GlassRockerTextButton(
     }
 }
 
+private fun dpadTiltAngles(dir: String?, reducedMotion: Boolean): Pair<Float, Float> {
+    if (reducedMotion || dir == null) return 0f to 0f
+    return when (dir) {
+        "up" -> 3.5f to 0f
+        "down" -> -3.5f to 0f
+        "right" -> 0f to 3.5f
+        "left" -> 0f to -3.5f
+        else -> 0f to 0f
+    }
+}
+
+private fun dpadSpecularCenter(dir: String, width: Float, height: Float): Offset = when (dir) {
+    "up" -> Offset(width * 0.5f, height * 0.10f)
+    "down" -> Offset(width * 0.5f, height * 0.90f)
+    "left" -> Offset(width * 0.10f, height * 0.5f)
+    else -> Offset(width * 0.90f, height * 0.5f)
+}
+
+private fun nextActiveDir(current: String?, dir: String, pressed: Boolean): String? =
+    if (pressed) dir else if (current == dir) null else current
+
 @Composable
 private fun PrecisionDPadRing(
     diameter: Dp,
@@ -674,10 +697,40 @@ private fun PrecisionDPadRing(
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
     val reducedMotion = LocalReducedMotion.current
+    var activeDir by remember { mutableStateOf<String?>(null) }
+
+    val (targetTiltX, targetTiltY) = dpadTiltAngles(activeDir, reducedMotion)
+    val tiltX by animateFloatAsState(
+        targetValue = targetTiltX,
+        animationSpec = NuvioMotion.spatialPress(reducedMotion),
+        label = "dpad_tilt_x",
+    )
+    val tiltY by animateFloatAsState(
+        targetValue = targetTiltY,
+        animationSpec = NuvioMotion.spatialPress(reducedMotion),
+        label = "dpad_tilt_y",
+    )
+    val ringScale by animateFloatAsState(
+        targetValue = if (activeDir != null && !reducedMotion) 0.988f else 1f,
+        animationSpec = NuvioMotion.spatialPress(reducedMotion),
+        label = "dpad_ring_scale",
+    )
+    val specularAlpha by animateFloatAsState(
+        targetValue = if (activeDir != null) 0.22f else 0f,
+        animationSpec = NuvioMotion.effectFast(reducedMotion),
+        label = "dpad_specular_alpha",
+    )
 
     Box(
         modifier = Modifier
             .size(diameter)
+            .graphicsLayer {
+                rotationX = tiltX
+                rotationY = tiltY
+                scaleX = ringScale
+                scaleY = ringScale
+                cameraDistance = 14f * density
+            }
             .nuvioGlass(
                 shape = CircleShape,
                 variant = GlassVariant.REGULAR,
@@ -694,7 +747,19 @@ private fun PrecisionDPadRing(
                     Brush.radialGradient(
                         listOf(accentColor.copy(alpha = 0.08f), Color.Transparent),
                     ),
-                ),
+                )
+                .drawBehind {
+                    val dir = activeDir
+                    if (specularAlpha > 0.005f && dir != null) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = specularAlpha), Color.Transparent),
+                                center = dpadSpecularCenter(dir, size.width, size.height),
+                                radius = size.minDimension * 0.45f,
+                            ),
+                        )
+                    }
+                },
         )
 
         val majorSpan = if (diameter <= 166.dp) 48.dp else 54.dp
@@ -705,6 +770,7 @@ private fun PrecisionDPadRing(
             alignment = Alignment.TopCenter,
             width = majorSpan,
             height = 48.dp,
+            onPressedChange = { pressed -> activeDir = nextActiveDir(activeDir, "up", pressed) },
             onStep = {
                 if (hapticsEnabled) Haptics.dpad(context)
                 onDirection("up")
@@ -716,6 +782,7 @@ private fun PrecisionDPadRing(
             alignment = Alignment.BottomCenter,
             width = majorSpan,
             height = 48.dp,
+            onPressedChange = { pressed -> activeDir = nextActiveDir(activeDir, "down", pressed) },
             onStep = {
                 if (hapticsEnabled) Haptics.dpad(context)
                 onDirection("down")
@@ -727,6 +794,7 @@ private fun PrecisionDPadRing(
             alignment = Alignment.CenterStart,
             width = 48.dp,
             height = majorSpan,
+            onPressedChange = { pressed -> activeDir = nextActiveDir(activeDir, "left", pressed) },
             onStep = {
                 if (hapticsEnabled) Haptics.dpad(context)
                 onDirection("left")
@@ -738,6 +806,7 @@ private fun PrecisionDPadRing(
             alignment = Alignment.CenterEnd,
             width = 48.dp,
             height = majorSpan,
+            onPressedChange = { pressed -> activeDir = nextActiveDir(activeDir, "right", pressed) },
             onStep = {
                 if (hapticsEnabled) Haptics.dpad(context)
                 onDirection("right")
@@ -764,6 +833,7 @@ private fun BoxScope.DPadDirectionButton(
     alignment: Alignment,
     width: Dp,
     height: Dp,
+    onPressedChange: (Boolean) -> Unit = {},
     onStep: () -> Unit,
 ) {
     val scheme = LocalNuvioColors.current
@@ -773,7 +843,7 @@ private fun BoxScope.DPadDirectionButton(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed && !reducedMotion) 0.88f else 1f,
-        animationSpec = NuvioMotion.snappyPressSpring(reducedMotion),
+        animationSpec = NuvioMotion.spatialPress(reducedMotion),
         label = "dpadDirScale",
     )
 
@@ -790,6 +860,7 @@ private fun BoxScope.DPadDirectionButton(
                 detectTapGestures(
                     onPress = {
                         isPressed = true
+                        onPressedChange(true)
                         onStep()
                         val job = scope.launch {
                             delay(REPEAT_INITIAL_DELAY_MS)
@@ -803,6 +874,7 @@ private fun BoxScope.DPadDirectionButton(
                         } finally {
                             job.cancel()
                             isPressed = false
+                            onPressedChange(false)
                         }
                     },
                 )
@@ -828,8 +900,8 @@ private fun BoxScope.DPadDirectionButton(
 private fun CenterOkButton(size: Dp, accentColor: Color, textColor: Color, reducedMotion: Boolean, onOk: () -> Unit) {
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) 0.92f else 1f,
-        animationSpec = NuvioMotion.snappyPressSpring(reducedMotion),
+        targetValue = if (isPressed && !reducedMotion) 0.93f else 1f,
+        animationSpec = NuvioMotion.spatialPress(reducedMotion),
         label = "centerOkScale",
     )
 

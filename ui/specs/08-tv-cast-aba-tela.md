@@ -1,6 +1,6 @@
 # Nuvio DeskRemote — Seção 5.16: TV Cast na Aba Tela (Modo PC Exclusivo — DLNA, Chromecast e Navegador da TV `/tv`)
 
-> [← Índice Principal (DESIGN-SPEC.md)](../DESIGN-SPEC.md) · [← Anterior: 5.15 Fase 4 (v0.7.0)](06-v070-fase4-mixer-zoom-polimento.md) · [Catálogo Completo de Mockups PNG →](07-catalogo-mockups-entregaveis.md)
+> [← Índice Principal (DESIGN-SPEC.md)](../DESIGN-SPEC.md) · [← Anterior: 5.15 Fase 4 (v0.7.0)](06-v070-fase4-mixer-zoom-polimento.md) · [Próximo: 5.17 Temas de Cor & Motion 2.0 →](09-temas-de-cor-e-motion-v2.md) · [Catálogo Completo de Mockups PNG →](07-catalogo-mockups-entregaveis.md)
 
 ---
 

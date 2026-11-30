@@ -1,7 +1,7 @@
 /**
  * Minimal LAN-only HTML5 Web Receiver page served at `GET /tv`.
- * Allows any Smart TV or Android TV Box browser to play the active HLS stream fullscreen
- * with zero external dependencies or cloud accounts.
+ * Prefers ultra-low-latency WebRTC (H.264 + Opus over LAN UDP) on modern browsers
+ * (Android TV Box Chrome/Firefox/Edge) and automatically falls back to HLS when needed.
  */
 export function renderTvWebReceiverHtml(): string {
   return `<!DOCTYPE html>
@@ -33,6 +33,11 @@ export function renderTvWebReceiverHtml(): string {
     #idle h1 { font-size: 26px; font-weight: 600; margin-bottom: 12px; }
     #idle p { font-size: 16px; color: rgba(243,246,251,0.72); line-height: 1.5; }
     #status { margin-top: 16px; font-size: 13px; color: #7dd3fc; }
+    #badge {
+      position: fixed; top: 18px; left: 20px; display: none;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(15,23,42,0.75); border: 1px solid rgba(125,211,252,0.35); color: #bae6fd;
+    }
     #overlay {
       position: fixed; bottom: 24px; right: 24px; display: none; gap: 10px;
     }
@@ -45,7 +50,8 @@ export function renderTvWebReceiverHtml(): string {
 </head>
 <body>
   <div id="stage">
-    <video id="player" autoplay playsinline controls></video>
+    <video id="player" autoplay playsinline></video>
+    <div id="badge"></div>
     <div id="idle">
       <h1>Nuvio DeskRemote TV</h1>
       <p>Aguardando transmissao da tela do PC na rede local. No app Android, abra a aba <b>Tela</b> e selecione <b>Navegador da TV</b>.</p>
@@ -61,60 +67,209 @@ export function renderTvWebReceiverHtml(): string {
       var video = document.getElementById('player');
       var idle = document.getElementById('idle');
       var statusEl = document.getElementById('status');
+      var badgeEl = document.getElementById('badge');
       var overlay = document.getElementById('overlay');
       var unmuteBtn = document.getElementById('unmuteBtn');
       var fsBtn = document.getElementById('fsBtn');
-      var activeUrl = null;
 
-      unmuteBtn.addEventListener('click', function () {
-        video.muted = false;
-        video.play().catch(function () {});
-        unmuteBtn.style.display = 'none';
-      });
-      fsBtn.addEventListener('click', function () {
-        var el = document.documentElement;
-        if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
-      });
+      var activeMode = null; // 'webrtc' | 'hls'
+      var activeToken = null;
+      var activeHlsUrl = null;
+      var pc = null;
+      var connectingWebRtc = false;
+      var webrtcFailedToken = null;
+      var badgeTimer = null;
 
-      function startPlayback(url) {
-        if (activeUrl === url) return;
-        activeUrl = url;
-        idle.style.display = 'none';
-        video.style.display = 'block';
-        overlay.style.display = 'flex';
-        video.src = url;
+      function showBadge(text) {
+        badgeEl.textContent = text;
+        badgeEl.style.display = 'block';
+        if (badgeTimer) clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(function () { badgeEl.style.display = 'none'; }, 5000);
+      }
+
+      function tryPlayVideo() {
         video.muted = false;
-        video.play().catch(function () {
+        video.play().then(function () {
+          unmuteBtn.style.display = 'none';
+        }).catch(function () {
           video.muted = true;
           unmuteBtn.style.display = 'inline-block';
           video.play().catch(function () {});
         });
       }
 
+      unmuteBtn.addEventListener('click', function () {
+        video.muted = false;
+        video.play().catch(function () {});
+        unmuteBtn.style.display = 'none';
+      });
+
+      fsBtn.addEventListener('click', function () {
+        var el = document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+      });
+
+      function cleanupWebRtc() {
+        connectingWebRtc = false;
+        if (pc) {
+          try { pc.close(); } catch (_) {}
+          pc = null;
+        }
+        if (video.srcObject) {
+          video.srcObject = null;
+        }
+      }
+
       function stopPlayback() {
-        if (!activeUrl) return;
-        activeUrl = null;
+        if (!activeMode && !connectingWebRtc) return;
+        cleanupWebRtc();
+        activeMode = null;
+        activeToken = null;
+        activeHlsUrl = null;
         video.pause();
         video.removeAttribute('src');
         video.load();
         video.style.display = 'none';
         overlay.style.display = 'none';
+        badgeEl.style.display = 'none';
         idle.style.display = 'block';
         statusEl.textContent = 'Transmissao encerrada — aguardando nova sessao';
+      }
+
+      function startHlsPlayback(url) {
+        if (activeMode === 'hls' && activeHlsUrl === url) return;
+        cleanupWebRtc();
+        activeMode = 'hls';
+        activeHlsUrl = url;
+        idle.style.display = 'none';
+        video.style.display = 'block';
+        overlay.style.display = 'flex';
+        video.controls = true;
+        video.src = url;
+        showBadge('HLS (compatibilidade)');
+        tryPlayVideo();
+      }
+
+      function waitIceComplete(peer, timeoutMs) {
+        return new Promise(function (resolve) {
+          if (peer.iceGatheringState === 'complete') return resolve();
+          var done = false;
+          function finish() {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve();
+          }
+          var timer = setTimeout(finish, timeoutMs);
+          peer.addEventListener('icegatheringstatechange', function () {
+            if (peer.iceGatheringState === 'complete') finish();
+          });
+          peer.addEventListener('icecandidate', function (ev) {
+            if (!ev.candidate) finish();
+          });
+        });
+      }
+
+      function startWebRtcPlayback(token, fallbackHlsUrl) {
+        if (connectingWebRtc || (activeMode === 'webrtc' && activeToken === token)) return;
+        connectingWebRtc = true;
+        activeToken = token;
+        statusEl.textContent = 'Conectando WebRTC baixa latencia...';
+
+        var peer = new RTCPeerConnection({ iceServers: [] });
+        pc = peer;
+        var remoteStream = new MediaStream();
+
+        peer.addTransceiver('video', { direction: 'recvonly' });
+        peer.addTransceiver('audio', { direction: 'recvonly' });
+
+        peer.ontrack = function (ev) {
+          if (pc !== peer) return;
+          if (ev.streams && ev.streams[0]) {
+            video.srcObject = ev.streams[0];
+          } else {
+            remoteStream.addTrack(ev.track);
+            video.srcObject = remoteStream;
+          }
+          idle.style.display = 'none';
+          video.style.display = 'block';
+          overlay.style.display = 'flex';
+          video.controls = false;
+          showBadge('WebRTC baixa latencia');
+          tryPlayVideo();
+        };
+
+        peer.onconnectionstatechange = function () {
+          if (pc !== peer) return;
+          if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected' || peer.connectionState === 'closed') {
+            if (activeMode === 'webrtc') {
+              activeMode = null;
+              cleanupWebRtc();
+              statusEl.textContent = 'Reconectando WebRTC...';
+            }
+          }
+        };
+
+        peer.createOffer()
+          .then(function (offer) { return peer.setLocalDescription(offer); })
+          .then(function () { return waitIceComplete(peer, 600); })
+          .then(function () {
+            return fetch('/api/v1/cast/webrtc/offer', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: token, sdp: peer.localDescription.sdp })
+            });
+          })
+          .then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.json();
+          })
+          .then(function (data) {
+            if (pc !== peer) return;
+            if (!data || !data.answerSdp) throw new Error('Empty answerSdp');
+            return peer.setRemoteDescription({ type: 'answer', sdp: data.answerSdp });
+          })
+          .then(function () {
+            if (pc !== peer) return;
+            connectingWebRtc = false;
+            activeMode = 'webrtc';
+          })
+          .catch(function () {
+            if (pc === peer) cleanupWebRtc();
+            webrtcFailedToken = token;
+            if (fallbackHlsUrl) {
+              startHlsPlayback(fallbackHlsUrl);
+            } else {
+              statusEl.textContent = 'WebRTC indisponivel — aguardando fallback HLS...';
+            }
+          });
       }
 
       function poll() {
         fetch('/api/v1/cast/tv-state', { cache: 'no-store' })
           .then(function (r) { return r.json(); })
           .then(function (data) {
-            if (data && data.active && data.hlsUrl) {
+            if (!data || !data.active) {
+              webrtcFailedToken = null;
+              stopPlayback();
+              return;
+            }
+            var canWebRtc =
+              typeof RTCPeerConnection !== 'undefined' &&
+              data.webrtcAvailable &&
+              data.sessionToken &&
+              webrtcFailedToken !== data.sessionToken;
+
+            if (canWebRtc) {
+              startWebRtcPlayback(data.sessionToken, data.hlsReady ? data.hlsUrl : null);
+              return;
+            }
+            if (data.hlsUrl) {
               if (data.hlsReady) {
-                startPlayback(data.hlsUrl);
+                startHlsPlayback(data.hlsUrl);
               } else {
                 statusEl.textContent = 'Preparando video da tela do PC...';
               }
-            } else {
-              stopPlayback();
             }
           })
           .catch(function () {

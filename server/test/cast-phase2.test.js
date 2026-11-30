@@ -12,14 +12,16 @@ const {
   ChromecastSession,
 } = require('../dist/cast');
 
-function requestHttp(port, reqPath, method = 'GET') {
+function requestHttp(port, reqPath, method = 'GET', bodyStr = null) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: reqPath, method, timeout: 6000 }, (res) => {
+    const headers = bodyStr ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) } : {};
+    const req = http.request({ host: '127.0.0.1', port, path: reqPath, method, headers, timeout: 6000 }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
     });
     req.on('error', reject);
+    if (bodyStr) req.write(bodyStr);
     req.end();
   });
 }
@@ -145,6 +147,40 @@ async function run() {
     assert.equal(activeState.active, true);
     assert.equal(activeState.hlsReady, true);
     assert.ok(activeState.hlsUrl && activeState.hlsUrl.endsWith('/index.m3u8'));
+    assert.equal(activeState.webrtcAvailable, true);
+    assert.ok(activeState.sessionToken && activeState.sessionToken.length === 48);
+
+    // 5b. WebRTC /tv offer/answer signaling (invalid token -> 403; valid offer -> 200 answerSdp)
+    const ndc = require('node-datachannel');
+    const badOffer = await requestHttp(
+      boundPort,
+      '/api/v1/cast/webrtc/offer',
+      'POST',
+      JSON.stringify({ token: '0'.repeat(48), sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n' }),
+    );
+    assert.equal(badOffer.status, 403, 'Invalid WebRTC cast token must return 403');
+
+    const clientPc = new ndc.PeerConnection('test-tv-browser', { iceServers: [] });
+    const vMedia = new ndc.Video('0', 'RecvOnly');
+    vMedia.addH264Codec(96, 'level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f');
+    clientPc.addTrack(vMedia);
+    const aMedia = new ndc.Audio('1', 'RecvOnly');
+    aMedia.addOpusCodec(111);
+    clientPc.addTrack(aMedia);
+    clientPc.setLocalDescription('offer');
+    await new Promise((r) => setTimeout(r, 200));
+    const offerSdp = clientPc.localDescription().sdp;
+
+    const okOffer = await requestHttp(
+      boundPort,
+      '/api/v1/cast/webrtc/offer',
+      'POST',
+      JSON.stringify({ token: activeState.sessionToken, sdp: offerSdp }),
+    );
+    assert.equal(okOffer.status, 200, `Valid WebRTC offer should return 200, got ${okOffer.status}: ${okOffer.body}`);
+    const offerJson = JSON.parse(okOffer.body);
+    assert.ok(offerJson.answerSdp && offerJson.answerSdp.includes('H264/90000'), 'answerSdp must negotiate H264');
+    clientPc.close();
 
     await manager.stop('test done');
     const afterStop = JSON.parse((await requestHttp(boundPort, '/api/v1/cast/tv-state')).body);

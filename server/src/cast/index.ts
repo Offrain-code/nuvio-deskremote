@@ -1,6 +1,7 @@
-export { CastStreamMuxer } from './castMuxer';
+export { CastStreamMuxer, detectCastVideoEncoder, type CastVideoEncoder } from './castMuxer';
 export { CastManager, type CastStartRequest } from './castManager';
 export { handleCastStreamHttpRequest } from './castHttpHandler';
+export { TvWebRtcCastSession, OggOpusPacketExtractor, pickOpusOfferCodec } from './tvWebRtcCast';
 export {
   discoverAllCastDevices,
   discoverChromecastDevices,

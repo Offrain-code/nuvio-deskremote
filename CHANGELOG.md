@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.8.3] - 2026-11-30
+
+### Added
+- **Ultra-Low-Latency WebRTC Video + Audio on `/tv` Web Receiver (`server/src/cast/`):** Upgraded the built-in LAN Web Receiver (`GET /tv`) with direct WebRTC streaming (`POST /api/v1/cast/webrtc/offer`, LAN-only, ephemeral session token) delivering hardware-accelerated H.264 (`playout-delay 0..0`) and 20ms Opus WASAPI loopback audio to any modern TV Box or Smart TV browser, with automatic fallback to HLS on older browsers.
+
+### Improved
+- **Automatic GPU Hardware Encoding for TV Cast (`castMuxer.ts`, `tvWebRtcCast.ts`):** Added runtime probe (`detectCastVideoEncoder`) that automatically selects available GPU H.264 encoders (`h264_amf` on AMD, `h264_nvenc` on NVIDIA, `h264_qsv` on Intel) with periodic forced IDR keyframes and falls back safely to `libx264` CPU encoding when no compatible GPU is present.
+- **Smooth DLNA Audio & Live-Edge Startup (`castMuxer.ts`):** Added `-af aresample=async=1000:min_hard_comp=0.100:first_pts=0` to eliminate WASAPI clock-drift audio stutters during DLNA streaming, and anchored the MPEG-TS prebuffer to `PAT + PMT + latest IDR` so DLNA TVs lock directly at the live edge without inheriting stale prebuffer delay.
+
 ## [0.8.2] - 2026-11-30
 
 ### Fixed

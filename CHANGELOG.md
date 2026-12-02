@@ -2,6 +2,14 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.11.0] - 2026-12-02
+
+### Added
+- **Linux Desktop Companion Support (AppImage & DEB):** Added full Linux platform support across the Companion server and Tauri v2 desktop app, including XDG config/log paths (`~/.config/nuvio-deskremote`), `~/.config/autostart/nuvio-deskremote.desktop` autostart management, `prepare-bundle.sh`, and automated Linux CI/Release builds (`ubuntu-latest`) publishing `.AppImage` and `.deb` packages with `SHA256SUMS.txt`.
+- **Linux PC Control (`server/src/injection/linuxInput.ts`):** Added `LinuxInputInjector` supporting X11 (`xdotool`) and Wayland (`ydotool`) for mouse movement, clicks, drag-and-drop hold/release, scrolling, zoom, keyboard shortcuts, text typing, window/power actions, and clipboard sync (`wl-clipboard` on Wayland, `xclip`/`xsel` on X11).
+- **Linux Multi-Monitor Screen Share & Audio (`capture.ts`, `encoder.ts`, `audioLoopback.ts`, `linuxAudioMixer.ts`):** Added `xrandr` monitor enumeration, FFmpeg `x11grab` H.264 capture, PipeWire/PulseAudio system audio loopback (`parec` / `ffmpeg -f pulse` in 24kHz stereo PCM), and per-app/output audio mixer control via `pactl`.
+- **Linux Auto-Updater (`desktop/src-tauri/src/updater.rs`):** Extended GitHub Releases auto-update to select `.AppImage` / `.deb` assets on Linux with `SHA-256` verification before launch.
+
 ## [0.10.1] - 2026-12-02
 
 ### Added

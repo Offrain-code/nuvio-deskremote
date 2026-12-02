@@ -400,6 +400,42 @@ fn sanitize_installer_filename(raw: &str, version: &str) -> String {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn find_platform_installer_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
+    find_windows_installer_asset(assets)
+}
+
+#[cfg(target_os = "linux")]
+fn find_linux_installer_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
+    let prefer_appimage = std::env::var_os("APPIMAGE").is_some();
+    let mut appimage: Option<&GitHubAsset> = None;
+    let mut deb: Option<&GitHubAsset> = None;
+    for asset in assets {
+        let lower = asset.name.to_ascii_lowercase();
+        if lower.ends_with(".appimage") && appimage.is_none() {
+            appimage = Some(asset);
+        } else if lower.ends_with(".deb") && deb.is_none() {
+            deb = Some(asset);
+        }
+    }
+    if prefer_appimage {
+        appimage.or(deb)
+    } else {
+        appimage.or(deb)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn find_platform_installer_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
+    find_linux_installer_asset(assets)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+fn find_platform_installer_asset(_assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
+    None
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn find_windows_installer_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
     let mut fallback: Option<&GitHubAsset> = None;
     for asset in assets {
@@ -516,7 +552,7 @@ fn check_github_update_blocking() -> Result<UpdateCheckResult, String> {
         return Ok(no_update_result(current_version));
     }
 
-    let Some(exe_asset) = find_windows_installer_asset(&release.assets) else {
+    let Some(exe_asset) = find_platform_installer_asset(&release.assets) else {
         return Ok(no_update_result(current_version));
     };
     if !is_allowed_download_url(&exe_asset.browser_download_url) {
@@ -862,6 +898,39 @@ pub async fn install_downloaded_update(
             } else {
                 Err("Installer cancelled or elevation denied".to_string())
             }
+        })
+        .await
+        .map_err(|e| format!("Installer launch worker failed: {}", e))?;
+        launched?;
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let installer_path = path.clone();
+        let launched = tauri::async_runtime::spawn_blocking(move || {
+            use std::os::unix::fs::PermissionsExt;
+            let lower = installer_path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if lower.ends_with(".appimage") {
+                let mut perms = fs::metadata(&installer_path)
+                    .map_err(|e| format!("Failed to read AppImage metadata: {}", e))?
+                    .permissions();
+                perms.set_mode(0o755);
+                fs::set_permissions(&installer_path, perms)
+                    .map_err(|e| format!("Failed to mark AppImage executable: {}", e))?;
+                std::process::Command::new(&installer_path)
+                    .spawn()
+                    .map_err(|e| format!("Failed to launch AppImage: {}", e))?;
+            } else {
+                std::process::Command::new("xdg-open")
+                    .arg(&installer_path)
+                    .spawn()
+                    .map_err(|e| format!("Failed to open Linux package: {}", e))?;
+            }
+            Ok::<(), String>(())
         })
         .await
         .map_err(|e| format!("Installer launch worker failed: {}", e))?;

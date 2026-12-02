@@ -13,12 +13,18 @@ import { ClientMessage, ServerMessage, parseClientMessage, ScreenName } from './
 import { ScreenStateMachine } from './state';
 import { InputInjector } from './injection/input';
 import { getClipboardTextNative, setClipboardTextNative } from './injection/win32';
+import { getLinuxClipboard, setLinuxClipboard } from './injection/linuxInput';
 import { PinManager, TokenStore } from './auth';
 import {
   getWindowsAudioMixerState,
   setWindowsAppVolume,
   setWindowsDefaultAudioOutput,
 } from './audio/windowsAudioMixer';
+import {
+  getLinuxAudioMixerState,
+  setLinuxAppVolume,
+  setLinuxDefaultAudioOutput,
+} from './audio/linuxAudioMixer';
 import { AudioLoopbackStreamer } from './screen/audioLoopback';
 import { ScreenServer } from './screen/screenServer';
 import { GdiCapture } from './screen/capture';
@@ -1763,19 +1769,27 @@ export class CompanionServer {
         return;
       }
       case 'audio_mixer_get': {
-        const mixer = await getWindowsAudioMixerState();
+        const mixer = process.platform === 'linux' ? await getLinuxAudioMixerState() : await getWindowsAudioMixerState();
         this.reply(socket, { type: 'audio_mixer_state', outputs: mixer.outputs, sessions: mixer.sessions });
         return;
       }
       case 'audio_mixer_set_app': {
-        await setWindowsAppVolume(Number(msg.pid), msg.volume, msg.muted);
-        const mixer = await getWindowsAudioMixerState();
+        if (process.platform === 'linux') {
+          await setLinuxAppVolume(Number(msg.pid), msg.volume, msg.muted);
+        } else {
+          await setWindowsAppVolume(Number(msg.pid), msg.volume, msg.muted);
+        }
+        const mixer = process.platform === 'linux' ? await getLinuxAudioMixerState() : await getWindowsAudioMixerState();
         this.reply(socket, { type: 'audio_mixer_state', outputs: mixer.outputs, sessions: mixer.sessions });
         return;
       }
       case 'audio_mixer_set_output': {
-        await setWindowsDefaultAudioOutput(String(msg.deviceId ?? ''));
-        const mixer = await getWindowsAudioMixerState();
+        if (process.platform === 'linux') {
+          await setLinuxDefaultAudioOutput(String(msg.deviceId ?? ''));
+        } else {
+          await setWindowsDefaultAudioOutput(String(msg.deviceId ?? ''));
+        }
+        const mixer = process.platform === 'linux' ? await getLinuxAudioMixerState() : await getWindowsAudioMixerState();
         this.reply(socket, { type: 'audio_mixer_state', outputs: mixer.outputs, sessions: mixer.sessions });
         return;
       }
@@ -1798,14 +1812,21 @@ export class CompanionServer {
           this.reply(socket, { type: 'error', code: 'PAYLOAD_TOO_LARGE', message: 'Clipboard payload exceeds 128 KiB limit.' });
           return;
         }
-        if (!setClipboardTextNative(this.injector.getBind(), text)) {
+        if (process.platform === 'linux') {
+          await setLinuxClipboard(text);
+        } else if (!setClipboardTextNative(this.injector.getBind(), text)) {
           await setWindowsClipboard(text);
         }
         return;
       }
       case 'clipboard_get': {
-        const nativeText = getClipboardTextNative(this.injector.getBind(), MAX_CLIPBOARD_BYTES);
-        const text = nativeText !== null ? nativeText : await getWindowsClipboard();
+        let text: string;
+        if (process.platform === 'linux') {
+          text = await getLinuxClipboard(MAX_CLIPBOARD_BYTES);
+        } else {
+          const nativeText = getClipboardTextNative(this.injector.getBind(), MAX_CLIPBOARD_BYTES);
+          text = nativeText !== null ? nativeText : await getWindowsClipboard();
+        }
         this.reply(socket, { type: 'clipboard_data', text });
         return;
       }

@@ -1,3 +1,4 @@
+import { execFileSync } from 'child_process';
 import { koffi } from '../koffi';
 import { Win32Bindings, attachToInteractiveDesktop } from '../injection/win32';
 import { MonitorInfo } from '../protocol';
@@ -57,8 +58,11 @@ export class GdiCapture {
     };
   }
 
-  /** Lists physical monitors (via MonitorFromPoint + GetMonitorInfoW) plus an "All" option. */
+  /** Lists physical monitors (via MonitorFromPoint + GetMonitorInfoW on Windows, xrandr on Linux) plus an "All" option. */
   static listMonitors(bind: Win32Bindings): MonitorInfo[] {
+    if (process.platform === 'linux') {
+      return listLinuxMonitors();
+    }
     attachToInteractiveDesktop(bind);
     const pw = Number(bind.GetSystemMetrics(SM_CXSCREEN)) || 1280;
     const ph = Number(bind.GetSystemMetrics(SM_CYSCREEN)) || 1024;
@@ -190,5 +194,58 @@ export class GdiCapture {
     }
     this.hOldBmp = this.hBitmap = this.hMemDc = this.hScreenDc = null;
     this.pixels = null;
+  }
+}
+
+/**
+ * Parses `xrandr --query` output into MonitorInfo entries (primary first, left-to-right, plus "All" when >= 2 displays).
+ */
+export function parseXrandrMonitors(output: string): MonitorInfo[] {
+  const found: MonitorInfo[] = [];
+  const lines = output.split(/\r?\n/);
+  const re = /^\S+\s+connected\s+(primary\s+)?(\d+)x(\d+)\+(-?\d+)\+(-?\d+)/;
+  for (const line of lines) {
+    const m = re.exec(line.trim());
+    if (!m) continue;
+    const primary = Boolean(m[1]);
+    const width = Number(m[2]);
+    const height = Number(m[3]);
+    const x = Number(m[4]);
+    const y = Number(m[5]);
+    if (width > 0 && height > 0) {
+      found.push({ index: 0, label: '', x, y, width, height, primary });
+    }
+  }
+
+  if (!found.length) {
+    found.push({ index: 0, label: '', x: 0, y: 0, width: 1920, height: 1080, primary: true });
+  }
+
+  found.sort((a, b) => (a.primary === b.primary ? a.x - b.x : a.primary ? -1 : 1));
+  const monitors: MonitorInfo[] = found.map((m, i) => ({
+    ...m,
+    index: i + 1,
+    label: i === 0 ? `Display 1 (${m.width}×${m.height})` : `Display ${i + 1}${m.width >= 1920 ? ' / TV' : ''} (${m.width}×${m.height})`,
+  }));
+
+  if (monitors.length >= 2) {
+    const minX = Math.min(...monitors.map((m) => m.x));
+    const minY = Math.min(...monitors.map((m) => m.y));
+    const maxX = Math.max(...monitors.map((m) => m.x + m.width));
+    const maxY = Math.max(...monitors.map((m) => m.y + m.height));
+    const vw = maxX - minX;
+    const vh = maxY - minY;
+    monitors.push({ index: 0, label: `All (${vw}×${vh})`, x: minX, y: minY, width: vw, height: vh, primary: false });
+  }
+  return monitors;
+}
+
+export function listLinuxMonitors(): MonitorInfo[] {
+  try {
+    const out = execFileSync('xrandr', ['--query'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return parseXrandrMonitors(out);
+  } catch (err) {
+    warn(`capture: xrandr monitor enumeration failed: ${(err as Error).message}`);
+    return parseXrandrMonitors('');
   }
 }

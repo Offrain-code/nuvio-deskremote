@@ -439,3 +439,49 @@ export function getClipboardTextNative(bind: Win32Bindings, maxBytes: number): s
     try { bind.CloseClipboard(); } catch { /* ignore */ }
   }
 }
+
+/**
+ * No-op Win32Bindings stub used on non-Windows platforms (Linux Phase 1)
+ * so the Companion server starts cleanly and runs Nuvio Bridge / pairing / WS
+ * without loading user32.dll / gdi32.dll.
+ */
+export function createStubWin32Bindings(): Win32Bindings {
+  const noopZero: W32Fn = () => 0;
+  const noopLib: KoffiLib = { func: () => noopZero };
+  return {
+    user32: noopLib,
+    gdi32: noopLib,
+    kernel32: noopLib,
+    OpenDesktopW: noopZero,
+    OpenInputDesktop: noopZero,
+    SetThreadDesktop: noopZero,
+    CloseDesktop: noopZero,
+    FindWindowW: noopZero,
+    GetForegroundWindow: noopZero,
+    GetTopWindow: noopZero,
+    GetWindow: noopZero,
+    GetWindowTextW: noopZero,
+    GetWindowThreadProcessId: noopZero,
+    GetCurrentThreadId: noopZero,
+    AttachThreadInput: noopZero,
+    GetFocus: noopZero,
+    SetFocus: noopZero,
+    SetActiveWindow: noopZero,
+    IsWindowVisible: noopZero,
+    IsIconic: noopZero,
+    IsWindow: noopZero,
+    ShowWindow: noopZero,
+    SetForegroundWindow: noopZero,
+    BringWindowToTop: noopZero,
+    SendInput: noopZero,
+    SetCursorPos: noopZero,
+    GetCursorPos: noopZero,
+    GetCursorInfo: noopZero,
+    MapVirtualKeyW: noopZero,
+    GetSystemMetrics: noopZero,
+    SendMessageW: noopZero,
+    PostMessageW: noopZero,
+    MessageBeep: noopZero,
+    mouse_event: noopZero,
+  };
+}

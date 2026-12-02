@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Readable } from 'node:stream';
@@ -33,20 +33,83 @@ export class AudioLoopbackStreamer {
     return path.resolve(process.cwd(), 'bin', 'nuvio-audio-capture.exe');
   }
 
+  private static hasLinuxBinary(name: string): boolean {
+    try {
+      execFileSync('which', [name], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  public static buildLinuxLoopbackSpawnSpec(
+    hasBin: (name: string) => boolean = AudioLoopbackStreamer.hasLinuxBinary,
+  ): { cmd: string; args: string[] } | null {
+    if (hasBin('parec')) {
+      return {
+        cmd: 'parec',
+        args: [
+          '--format=s16le',
+          '--rate=24000',
+          '--channels=2',
+          '--device=@DEFAULT_MONITOR@',
+          '--latency-msec=20',
+        ],
+      };
+    }
+    if (hasBin('ffmpeg')) {
+      return {
+        cmd: 'ffmpeg',
+        args: [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-f',
+          'pulse',
+          '-i',
+          'default.monitor',
+          '-ac',
+          '2',
+          '-ar',
+          '24000',
+          '-f',
+          's16le',
+          'pipe:1',
+        ],
+      };
+    }
+    return null;
+  }
+
   public start(): void {
     if (this.running) return;
-    const binPath = AudioLoopbackStreamer.resolveHelperPath();
-    if (!fs.existsSync(binPath)) {
-      // eslint-disable-next-line no-console
-      console.warn(`[nuvio-remote] Audio capture helper not found at ${binPath}`);
-      return;
+    let spawnCmd: string;
+    let spawnArgs: string[] = [];
+
+    if (process.platform === 'linux') {
+      const spec = AudioLoopbackStreamer.buildLinuxLoopbackSpawnSpec();
+      if (!spec) {
+        // eslint-disable-next-line no-console
+        console.warn('[nuvio-remote] Linux audio loopback requires "parec" or "ffmpeg" (PulseAudio/PipeWire).');
+        return;
+      }
+      spawnCmd = spec.cmd;
+      spawnArgs = spec.args;
+    } else {
+      const binPath = AudioLoopbackStreamer.resolveHelperPath();
+      if (!fs.existsSync(binPath)) {
+        // eslint-disable-next-line no-console
+        console.warn(`[nuvio-remote] Audio capture helper not found at ${binPath}`);
+        return;
+      }
+      spawnCmd = binPath;
     }
 
     this.running = true;
     this.remainder = Buffer.alloc(0);
 
     try {
-      const child = spawn(binPath, [], {
+      const child = spawn(spawnCmd, spawnArgs, {
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
       });
@@ -91,7 +154,7 @@ export class AudioLoopbackStreamer {
         // ignore
       }
     }
-    if (!wasActive) return;
+    if (!wasActive || process.platform === 'linux') return;
     // Restore PC speaker audio only if capture was active (helper preserves user pre-mute state)
     const binPath = AudioLoopbackStreamer.resolveHelperPath();
     if (fs.existsSync(binPath)) {

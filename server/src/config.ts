@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 export type ScreenProfile = '720p30' | '720p60' | '1080p30' | '1080p60';
@@ -38,13 +39,23 @@ export interface Config {
 const DEFAULT_PORT = 8787;
 
 export function defaultLogPath(): string {
-  const base = process.env.LOCALAPPDATA ?? '';
+  if (process.platform === 'win32') {
+    const base = process.env.LOCALAPPDATA ?? '';
+    return path.join(base, 'NuvioHTPC', 'logs', 'nuvio.log');
+  }
+  const xdgData = process.env.XDG_DATA_HOME?.trim();
+  const base = xdgData || path.join(os.homedir(), '.local', 'share');
   return path.join(base, 'NuvioHTPC', 'logs', 'nuvio.log');
 }
 
 export function userConfigDir(): string {
-  const appData = process.env.APPDATA;
-  return appData ? path.join(appData, 'NuvioDeskRemote') : path.resolve(__dirname, '..');
+  if (process.platform === 'win32') {
+    const appData = process.env.APPDATA;
+    return appData ? path.join(appData, 'NuvioDeskRemote') : path.resolve(__dirname, '..');
+  }
+  const xdgConfig = process.env.XDG_CONFIG_HOME?.trim();
+  const base = xdgConfig || path.join(os.homedir(), '.config');
+  return path.join(base, 'nuvio-deskremote');
 }
 
 const defaults: Config = {

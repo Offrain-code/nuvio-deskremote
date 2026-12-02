@@ -1,12 +1,12 @@
 {
   "en": [
-    "Fixed bottom dock tab selection bouncing back to the previous tab when tapping directly on Settings or another tab.",
-    "Improved off-LAN remote tunnel connection reliability over 4G/5G with a dedicated 10s tunnel connect timeout, foreground tunnel target preservation, and live connection/error feedback in Settings.",
-    "Added persistent Windows Companion profile saving (companion-profile.json) and NSIS upgrade protection so Start with Windows stays enabled across Companion updates."
+    "Added Linux Desktop Companion support with official .AppImage and .deb packages, XDG config/autostart integration, and Linux auto-updates.",
+    "Added Linux PC control for X11 (xdotool) and Wayland (ydotool) covering trackpad, keyboard shortcuts, text input, power actions, and clipboard sync (wl-clipboard / xclip / xsel).",
+    "Added Linux multi-monitor screen sharing (xrandr + FFmpeg x11grab H.264) and PipeWire/PulseAudio system audio loopback + per-app volume mixer (parec / pactl)."
   ],
   "pt-BR": [
-    "Corrigido o bug no dock inferior em que tocar direto em Ajustes ou outra aba fazia a seleção ir e voltar para a aba anterior.",
-    "Melhorada a conexão fora de casa (4G/5G) com timeout dedicado de 10s para túnel remoto, preservação da rota remota ao voltar do segundo plano e feedback ao vivo de conexão/erro em Ajustes.",
-    "Adicionado salvamento persistente de perfil do Companion no Windows (companion-profile.json) e proteção no atualizador NSIS para manter 'Iniciar com o Windows' ativo após atualizações."
+    "Adicionado suporte ao Companion para Linux com pacotes oficiais .AppImage e .deb, integração XDG (config/autostart) e atualização automática no Linux.",
+    "Adicionado controle de PC no Linux para X11 (xdotool) e Wayland (ydotool) cobrindo trackpad, atalhos de teclado, digitação, ações de energia e sincronização de área de transferência (wl-clipboard / xclip / xsel).",
+    "Adicionado espelhamento de tela multi-monitor no Linux (xrandr + FFmpeg x11grab H.264) e áudio do sistema + mixer de volume por app via PipeWire/PulseAudio (parec / pactl)."
   ]
 }

@@ -98,9 +98,8 @@ jobs:
           npx --yes @tauri-apps/cli@^2 build --bundles appimage,deb 2>&1 | tee tauri-linux-build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
-            tail -n 20 tauri-linux-build.log | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+            summary=$(tail -n 15 tauri-linux-build.log | tr '\n' ' ' | sed 's/  */ /g')
+            echo "::error::$summary"
             exit "$code"
           fi
       - uses: actions/upload-artifact@v4

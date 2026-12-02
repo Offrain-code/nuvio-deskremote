@@ -129,8 +129,8 @@ jobs:
         run: |
           mkdir -p release-assets/checksums
           (
-            shopt -s nullglob
-            for f in release-assets/nuvio-deskremote-android/*.apk release-assets/nuvio-deskremote-windows/*.exe release-assets/nuvio-deskremote-linux/*.AppImage release-assets/nuvio-deskremote-linux/*.deb; do
+            shopt -s nullglob globstar
+            for f in release-assets/nuvio-deskremote-android/*.apk release-assets/nuvio-deskremote-windows/*.exe release-assets/nuvio-deskremote-linux/**/*.AppImage release-assets/nuvio-deskremote-linux/**/*.deb; do
               hash=$(sha256sum "$f" | awk '{print $1}')
               base=$(basename "$f")
               printf "%s  %s\n" "$hash" "$base"
@@ -166,6 +166,6 @@ jobs:
           files: |
             release-assets/nuvio-deskremote-android/*.apk
             release-assets/nuvio-deskremote-windows/*.exe
-            release-assets/nuvio-deskremote-linux/*.AppImage
-            release-assets/nuvio-deskremote-linux/*.deb
+            release-assets/nuvio-deskremote-linux/**/*.AppImage
+            release-assets/nuvio-deskremote-linux/**/*.deb
             release-assets/checksums/*

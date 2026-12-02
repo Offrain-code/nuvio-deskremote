@@ -1,4 +1,450 @@
-// Nuvio DeskRemote — Entregas em Foco (Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+// Nuvio DeskRemote — Entregas em Foco (Liquid Glass v3, Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+
+function renderLiquidDockV3(lensPos = 2.52) {
+  const tabs = [
+    { id: 'remote', label: 'Remote', icon: 'remote' },
+    { id: 'trackpad', label: 'Trackpad', icon: 'trackpad' },
+    { id: 'tela', label: 'Tela', icon: 'screen' },
+    { id: 'apps', label: 'Apps', icon: 'apps' },
+    { id: 'ajustes', label: 'Ajustes', icon: 'settings' }
+  ];
+  const slotW = 64.4;
+  const centerX = 5 + (lensPos + 0.5) * slotW;
+  const lensW = 92;
+  const lensH = 74;
+  const lensLeft = Math.max(0, Math.min(332 - lensW, centerX - lensW / 2));
+  const isLight = state.theme === 'light';
+  const lensFg = isLight ? '#0b1120' : '#ffffff';
+  const scale = 1.28;
+
+  return `
+    <div class="bottom-dock-wrap lg3-dock-wrap" style="overflow:visible;">
+      <nav class="bottom-dock" aria-label="Navegação principal com Lupa Liquid Glass v3" style="overflow:visible;">
+        <!-- Cápsula principal em vidro v3 refratando os pôsteres abaixo -->
+        <div class="dock-glass-bg lg3-glass-bar lg3-chromatic-rim" style="overflow:hidden;"></div>
+
+        <!-- 5 botões reais >= 48dp sem sobreposição -->
+        ${tabs.map((t, idx) => {
+          const underLens = Math.abs(idx - lensPos) < 0.72;
+          return `
+            <button class="dock-btn" onclick="setDockLensPos(${idx})" aria-label="Aba ${t.label} (mover lupa)">
+              <span class="dock-btn-vis" style="${underLens ? 'opacity:0.16;' : ''}">
+                ${ico(t.icon, 17)}
+                <span>${t.label}</span>
+              </span>
+            </button>
+          `;
+        }).join('')}
+
+        <!-- Bolha / Lupa Cristalina LiquidDockLens (1.28x, blur 0dp, dispersão R/G/B e réplica vetorial ampliada) -->
+        <div class="lg3-dock-lens lg3-chromatic-rim" aria-hidden="true" style="left:${lensLeft.toFixed(1)}px;">
+          <!-- Refração nítida das cores vivas dos pôsteres sob a lente cristalina -->
+          <div style="position:absolute;inset:0;background:radial-gradient(circle at 26% 74%, rgba(236,72,153,0.52), transparent 60%), radial-gradient(circle at 78% 70%, rgba(16,185,129,0.48), transparent 62%), radial-gradient(circle at 54% 30%, rgba(56,189,248,0.36), transparent 66%);opacity:${isLight ? '0.62' : '0.88'};"></div>
+          <svg class="lg3-lens-replica" width="${lensW}" height="${lensH}" viewBox="0 0 ${lensW} ${lensH}" style="position:absolute;inset:0;z-index:3;display:block;color:${lensFg};">
+            <g transform="translate(${(lensW / 2).toFixed(1)}, ${(lensH / 2).toFixed(1)}) scale(${scale}) translate(${(-centerX).toFixed(1)}, -28)">
+              ${tabs.map((t, idx) => {
+                const tx = 5 + (idx + 0.5) * slotW;
+                return `
+                  <g transform="translate(${(tx - 9).toFixed(1)}, 10) scale(0.75)">
+                    ${ICONS[t.icon] || ''}
+                  </g>
+                  <text x="${tx.toFixed(1)}" y="41" text-anchor="middle" fill="${lensFg}" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10.2" font-weight="800">${t.label}</text>
+                `;
+              }).join('')}
+            </g>
+          </svg>
+          <div class="lg3-finger-glow" style="left:24px;top:15px;"></div>
+        </div>
+      </nav>
+    </div>
+  `;
+}
+
+function renderGlassV3AppsLens(opts = {}) {
+  const lensPos = opts.lensPos !== undefined ? opts.lensPos : state.dockLensPos;
+  return `
+    <!-- Camada Base Gravada (NuvioLivePageBackdrop) preenchendo de ponta a ponta sob TopBar e Dock -->
+    <div class="lg3-live-page-canvas morph-in" style="position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;" aria-hidden="true">
+      <!-- Pôsteres superiores passando fisicamente POR TRÁS da NuvioGlassTopBar -->
+      <div style="height:86px;padding:4px 12px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;opacity:0.95;">
+        <div style="border-radius:16px;background:linear-gradient(135deg,#f97316 0%,#dc2626 52%,#7c2d12 100%);position:relative;overflow:hidden;">
+          <div style="position:absolute;right:-10px;top:-8px;width:68px;height:68px;border-radius:50%;background:rgba(253,224,71,0.55);"></div>
+        </div>
+        <div style="border-radius:16px;background:linear-gradient(135deg,#06b6d4 0%,#3b82f6 54%,#312e81 100%);position:relative;overflow:hidden;">
+          <div style="position:absolute;left:12px;top:6px;width:74px;height:54px;border-radius:50%;background:rgba(167,139,250,0.58);"></div>
+        </div>
+      </div>
+
+      <!-- Pôsteres inferiores passando fisicamente POR TRÁS do NuvioGlassDock e da Lupa -->
+      <div style="height:98px;padding:0 12px 4px;display:grid;grid-template-columns:1fr 1fr;gap:8px;opacity:0.96;">
+        <div style="border-radius:16px;background:linear-gradient(135deg,#ec4899 0%,#8b5cf6 54%,#3b0764 100%);position:relative;overflow:hidden;">
+          <div style="position:absolute;right:8px;bottom:8px;width:82px;height:64px;border-radius:50%;background:rgba(244,114,182,0.65);"></div>
+        </div>
+        <div style="border-radius:16px;background:linear-gradient(135deg,#10b981 0%,#0284c7 55%,#0f172a 100%);position:relative;overflow:hidden;">
+          <div style="position:absolute;left:8px;bottom:10px;width:78px;height:62px;border-radius:50%;background:rgba(56,189,248,0.65);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conteúdo interativo visível (100% Opaco • Zero vidro em cards, pôsteres e Mini-Player) -->
+    <div class="tab-body morph-in" style="position:relative;z-index:5;padding:60px 12px 74px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;">
+      <!-- Selo explicativo opaco -->
+      <div class="content-card" style="padding:5px 10px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;white-space:nowrap;">
+        <span style="font-size:8.7px;font-weight:800;color:var(--ctx-player);">NUVIO LIVE PAGE BACKDROP</span>
+        <span style="font-size:8.4px;font-weight:700;color:var(--text-2);">Pôsteres refratados sob topo e dock</span>
+      </div>
+
+      <!-- Seção 1: Continuar Assistindo (100% Opaco ContentCardSurface) -->
+      <section class="content-card" aria-label="Continuar Assistindo no Nuvio HTPC" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:7px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:9px;font-weight:800;letter-spacing:0.04em;color:var(--text-1);">CONTINUAR ASSISTINDO • NUVIO HTPC</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--status-on);">100% Opaco</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="action-btn-48" style="height:106px;padding:0;" onclick="goScenario('glass-v3-remote-press')" aria-label="Retomar Duna Parte 2 no Nuvio">
+            <span style="width:100%;height:106px;border-radius:14px;background:linear-gradient(155deg,#ea580c 0%,#9a3412 52%,#1c1917 100%);border:1px solid rgba(255,255,255,0.18);padding:8px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;position:relative;overflow:hidden;">
+              <span style="font-size:8px;font-weight:800;color:#ffffff;background-color:#090d16;padding:2px 6px;border-radius:999px;">4K HDR • 68%</span>
+              <span style="width:100%;background-color:#090d16;padding:5px 7px;border-radius:9px;">
+                <span style="display:block;font-size:10px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Duna: Parte 2</span>
+                <span style="display:block;font-size:8.2px;color:#cbd5e1;white-space:nowrap;">Restam 46 min</span>
+              </span>
+            </span>
+          </button>
+
+          <button class="action-btn-48" style="height:106px;padding:0;" onclick="goScenario('glass-v3-remote-press')" aria-label="Retomar Ruptura T2E04 no Nuvio">
+            <span style="width:100%;height:106px;border-radius:14px;background:linear-gradient(155deg,#0284c7 0%,#1d4ed8 52%,#0f172a 100%);border:1px solid rgba(255,255,255,0.18);padding:8px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;position:relative;overflow:hidden;">
+              <span style="font-size:8px;font-weight:800;color:#ffffff;background-color:#090d16;padding:2px 6px;border-radius:999px;">T2 • EP 04</span>
+              <span style="width:100%;background-color:#090d16;padding:5px 7px;border-radius:9px;">
+                <span style="display:block;font-size:10px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ruptura</span>
+                <span style="display:block;font-size:8.2px;color:#cbd5e1;white-space:nowrap;">Restam 19 min</span>
+              </span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Seção 2: Sua Biblioteca Nuvio (Pôsteres Opacos) -->
+      <section class="content-card" aria-label="Sua Biblioteca Nuvio" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:7px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:9px;font-weight:800;letter-spacing:0.04em;color:var(--text-1);">SUA BIBLIOTECA • FILMES &amp; SÉRIES</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--text-2);">Toque nas abas p/ mover lupa</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
+          <button class="action-btn-48" style="height:92px;padding:0;" aria-label="Abrir Blade Runner 2049">
+            <span style="width:100%;height:92px;border-radius:12px;background:linear-gradient(160deg,#db2777 0%,#6d28d9 62%,#1e1b4b 100%);padding:6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;">
+              <span style="background-color:#090d16;padding:4px 5px;border-radius:7px;font-size:8.6px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Blade Runner</span>
+            </span>
+          </button>
+          <button class="action-btn-48" style="height:92px;padding:0;" aria-label="Abrir Shogun">
+            <span style="width:100%;height:92px;border-radius:12px;background:linear-gradient(160deg,#d97706 0%,#991b1b 62%,#1c1917 100%);padding:6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;">
+              <span style="background-color:#090d16;padding:4px 5px;border-radius:7px;font-size:8.6px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Shōgun</span>
+            </span>
+          </button>
+          <button class="action-btn-48" style="height:92px;padding:0;" aria-label="Abrir Andor">
+            <span style="width:100%;height:92px;border-radius:12px;background:linear-gradient(160deg,#059669 0%,#0369a1 62%,#0f172a 100%);padding:6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;">
+              <span style="background-color:#090d16;padding:4px 5px;border-radius:7px;font-size:8.6px;font-weight:800;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Andor</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Mini-Player Persistente 100% Opaco (Zero Vidro • Acima da Lupa do Dock) -->
+      <div class="content-card" role="region" aria-label="Mini-Player Nuvio Opaco" style="padding:6px 8px 6px 10px;border-radius:18px;border:1.5px solid var(--ctx-player);display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 10px 24px rgba(0,0,0,0.32);flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+          <div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#ec4899,#f59e0b);border:1px solid rgba(255,255,255,0.28);flex-shrink:0;"></div>
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:10.2px;font-weight:800;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Interestelar • Sala HTPC</div>
+            <div style="font-size:8.5px;font-weight:600;color:var(--text-2);white-space:nowrap;">01:18:42 / 02:49:00 • Card 100% opaco</div>
+            <div style="margin-top:3px;height:3px;border-radius:99px;background:var(--content-cell);overflow:hidden;">
+              <div style="width:48%;height:100%;background:var(--ctx-player);"></div>
+            </div>
+          </div>
+        </div>
+        <button class="action-btn-48" style="width:48px;height:48px;flex-shrink:0;" onclick="goScenario('glass-v3-remote-press')" aria-label="Pausar ou reproduzir no Nuvio">
+          <span class="vis-pill primary" style="width:36px;height:36px;border-radius:50%;padding:0;">${ico('playPause', 16)}</span>
+        </button>
+      </div>
+
+      <!-- Legenda da Lupa LiquidDockLens logo abaixo -->
+      <div class="content-card" style="padding:5px 10px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;flex-shrink:0;">
+        <span style="font-size:8.6px;font-weight:800;color:var(--text-1);">▼ Lupa LiquidDockLens (1.28x • blur 0dp)</span>
+        <span style="font-size:8.3px;font-weight:700;color:var(--ctx-player);">Dispersão R/G/B + Fresnel</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderGlassV3RemotePress() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 4px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+      <!-- Cabeçalho Opaco de Demonstração da Física NuvioGlassPress -->
+      <div class="content-card" style="padding:5px 10px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;flex-shrink:0;">
+        <span style="font-size:8.6px;font-weight:800;color:var(--ctx-player);">PRESS +17DP • VOLUME SCALE • RIM GLINT</span>
+        <span style="font-size:8.3px;font-weight:700;color:var(--status-on);">Modo Nuvio</span>
+      </div>
+
+      <!-- Cockpit com Satélite "Início" Pressionado (+14dp + FingerGlow + TouchRimGlint) & D-Pad Micro-Tilt -->
+      <div class="cockpit-wrap" style="gap:5px;flex:1;">
+        <div class="sat-row" style="align-items:center;">
+          <button class="glass-circle" aria-label="Voltar">
+            <span class="glass-circle-vis lg3-glass-bar" style="width:38px;height:38px;">${ico('back', 18)}</span>
+          </button>
+
+          <span class="content-cell" style="padding:3px 8px;border-radius:999px;font-size:8.2px;font-weight:700;color:var(--text-2);white-space:nowrap;">Satélite segurado (+14dp + Glint) →</span>
+
+          <!-- Satélite Direita em estado segurado (NuvioGlassPress) -->
+          <button class="glass-circle" aria-label="Início (pressionado com NuvioGlassPress)">
+            <span class="glass-circle-vis lg3-glass-bar lg3-chromatic-rim lg3-pressed-inflate" style="width:38px;height:38px;position:relative;overflow:hidden;">
+              <span style="position:absolute;inset:0;background:rgba(255,255,255,0.14);pointer-events:none;"></span>
+              <span class="lg3-finger-glow" style="right:-8px;bottom:-8px;"></span>
+              ${ico('home', 18)}
+            </span>
+          </button>
+        </div>
+
+        <div class="cockpit-mid">
+          <div class="glass-rocker lg3-glass-bar" style="width:50px;height:152px;">
+            <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Aumentar volume">${ico('plus', 18)}</button>
+            <div class="rocker-sep"></div>
+            <button class="rocker-mid-btn glass-btn" style="width:50px;height:48px;" aria-label="Mudo"><span class="rocker-mid-pill" style="width:32px;height:32px;">${ico('mute', 15)}</span></button>
+            <div class="rocker-sep"></div>
+            <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Diminuir volume">${ico('minus', 18)}</button>
+          </div>
+
+          <!-- D-Pad com Micro-Tilt 3D + TouchRimGlint acendendo a borda direita pressionada -->
+          <div class="glass-dpad lg3-glass-bar lg3-chromatic-rim" style="width:164px;height:164px;box-shadow:var(--glass-shadow), inset -3px 0 0 rgba(255,255,255,0.88), inset -16px 0 24px rgba(196,181,253,0.28);">
+            <div class="dpad-inner-ring" style="width:152px;height:152px;position:relative;">
+              <span class="lg3-finger-glow" style="right:2px;top:54px;" aria-hidden="true"></span>
+              <button class="dpad-arrow up" aria-label="Cima">${ico('chevUp', 20)}</button>
+              <button class="dpad-arrow down" aria-label="Baixo">${ico('chevDown', 20)}</button>
+              <button class="dpad-arrow left" aria-label="Esquerda">${ico('chevLeft', 20)}</button>
+              <button class="dpad-arrow right" aria-label="Direita (pressionada)">${ico('chevRight', 20)}</button>
+              <button class="glass-dpad-ok glass-btn" style="width:54px;height:54px;font-size:13px;">OK</button>
+            </div>
+          </div>
+
+          <div class="glass-rocker lg3-glass-bar" style="width:50px;height:152px;">
+            <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Canal anterior">${ico('chevUp', 19)}</button>
+            <div class="rocker-sep"></div>
+            <span class="rocker-label">CH</span>
+            <div class="rocker-sep"></div>
+            <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Próximo canal">${ico('chevDown', 19)}</button>
+          </div>
+        </div>
+
+        <div class="sat-row">
+          <button class="glass-circle" aria-label="Detalhes"><span class="glass-circle-vis lg3-glass-bar" style="width:38px;height:38px;">${ico('info', 18)}</span></button>
+          <button class="glass-circle" aria-label="Tela Cheia"><span class="glass-circle-vis lg3-glass-bar" style="width:38px;height:38px;">${ico('fullscreen', 18)}</span></button>
+        </div>
+      </div>
+
+      <!-- DynamicContextDock Flutuante em Vidro v3 + Card Interno Opaco + Fusão GlassBlendGroup no Transporte -->
+      <section class="lg3-glass-bar lg3-chromatic-rim" aria-label="Controles do Player Nuvio com Fusão Líquida" style="border-radius:24px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden;flex-shrink:0;">
+        <!-- Glow cromático refratado da capa sob o dock -->
+        <div aria-hidden="true" style="position:absolute;left:-20px;bottom:-24px;width:180px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(168,85,247,0.34) 0%,transparent 70%);pointer-events:none;"></div>
+
+        <!-- Card Now Playing 100% Opaco (Zero vidro em card de mídia) -->
+        <div class="content-card" style="position:relative;z-index:2;padding:7px 9px;border-radius:15px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <div style="width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#ea580c,#7c3aed);flex-shrink:0;"></div>
+            <div style="min-width:0;">
+              <div style="font-size:10px;font-weight:800;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Duna: Parte 2 • 4K HDR</div>
+              <div style="font-size:8.4px;color:var(--text-2);white-space:nowrap;">Termina às 22:34 • Card mídia opaco</div>
+            </div>
+          </div>
+          <span style="font-size:8.2px;font-weight:800;color:var(--ctx-player);white-space:nowrap;">Blend SDF ▼</span>
+        </div>
+
+        <!-- Grupo de Fusão Líquida (NuvioGlassBlendGroup: -5s + Play/Pause derretendo ao inflar +17dp) -->
+        <div style="position:relative;height:52px;display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:6px;align-items:center;z-index:2;">
+          <!-- Silhueta metaball gooey unindo -5s (col 1) e Play/Pause inflado (col 2) -->
+          <div class="lg3-gooey-layer" aria-hidden="true" style="position:absolute;inset:0;z-index:1;">
+            <div style="position:absolute;left:2px;top:6px;width:68px;height:40px;border-radius:999px;background:var(--pill-active-bg);opacity:0.92;"></div>
+            <div style="position:absolute;left:64px;top:2px;width:96px;height:48px;border-radius:999px;background:var(--pill-active-bg);"></div>
+          </div>
+
+          <button class="action-btn-48" style="position:relative;z-index:3;" aria-label="Voltar 5 segundos">
+            <span style="font-size:10px;font-weight:800;color:var(--pill-active-fg);display:inline-flex;align-items:center;gap:3px;">${ico('replay5', 15)} -5s</span>
+          </button>
+          <button class="action-btn-48" style="position:relative;z-index:3;" aria-label="Reproduzir ou Pausar (inflado +17dp fundindo com vizinho)">
+            <span style="font-size:10.5px;font-weight:800;color:var(--pill-active-fg);display:inline-flex;align-items:center;gap:4px;">${ico('playPause', 16)} Pausar</span>
+          </button>
+          <button class="action-btn-48" style="position:relative;z-index:3;" aria-label="Avançar 5 segundos (separado em repouso)">
+            <span class="content-cell" style="width:100%;height:38px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:9.8px;font-weight:700;color:var(--text-1);">${ico('forward5', 15)} +5s</span>
+          </button>
+          <button class="action-btn-48" style="position:relative;z-index:3;" onclick="setPlayerSheet('subtitles');goScenario('remote-player')" aria-label="Legendas">
+            <span class="content-cell" style="width:100%;height:38px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:9.5px;font-weight:700;color:var(--text-1);">${ico('subtitles', 14)} Leg.</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderGlassV3PcBlend() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+      <!-- 1. DEMONSTRAÇÃO EM ESCALA AMPLIADA DO GLASSBLENDGROUP NO MODO PC (Alt+Tab + Cortina) -->
+      <section class="content-card" aria-label="Fusão Líquida no Modo PC" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.03em;color:var(--ctx-player);">MODO PC • GLASS BLEND GROUP</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--status-on);">Zero botão Nuvio</span>
+        </div>
+        <div style="font-size:8.5px;color:var(--text-2);line-height:1.28;">
+          Em repouso, <b style="color:var(--text-1);">Alt+Tab</b> e <b style="color:var(--text-1);">Cortina</b> ficam separados; ao segurar <b style="color:var(--text-1);">Cortina (+17dp)</b>, o vão fecha e as duas gotas fundem o contorno:
+        </div>
+
+        <div style="position:relative;height:52px;border-radius:16px;background:linear-gradient(135deg,#1e1b4b 0%,#0f172a 55%,#042f2e 100%);padding:0 10px;display:grid;grid-template-columns:1fr 1.15fr;gap:8px;align-items:center;overflow:hidden;">
+          <div class="lg3-gooey-layer" aria-hidden="true" style="position:absolute;inset:0;z-index:1;">
+            <div style="position:absolute;left:12px;top:8px;width:136px;height:36px;border-radius:999px;background-color:#ffffff;opacity:0.92;"></div>
+            <div style="position:absolute;left:140px;top:4px;width:162px;height:44px;border-radius:999px;background-color:#ffffff;"></div>
+          </div>
+          <button class="action-btn-48" style="position:relative;z-index:3;" aria-label="Alternar janela Alt+Tab no PC">
+            <span style="font-size:10px;font-weight:800;color:#090a0d;display:inline-flex;align-items:center;gap:5px;">${ico('altTab', 14)} Alt+Tab</span>
+          </button>
+          <button class="action-btn-48" style="position:relative;z-index:3;" onclick="toggleCurtainState()" aria-label="Cortina ativa fundida ao toque">
+            <span style="font-size:10.2px;font-weight:800;color:#090a0d;display:inline-flex;align-items:center;gap:5px;">${ico('curtain', 14)} Cortina • ON</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. SUPERFÍCIE DO TRACKPAD 100% OPACA (Zero Vidro em Área Tátil) -->
+      <section class="content-card" aria-label="Superfície Opaca do Trackpad PC" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.8px;font-weight:800;color:var(--text-1);">TRACKPAD WINDOWS • SUPERFÍCIE 100% OPACA</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--text-2);">192.0.2.10 • 2 ms</span>
+        </div>
+
+        <div style="flex:1;min-height:118px;display:grid;grid-template-columns:1fr 48px;gap:7px;">
+          <div style="border-radius:14px;background:var(--trackpad-bg);border:1px solid var(--content-border);background-image:radial-gradient(var(--trackpad-dots) 1px, transparent 1px);background-size:14px 14px;display:flex;align-items:flex-end;justify-content:space-between;padding:8px 10px;">
+            <span style="font-size:8.5px;font-weight:700;color:var(--text-2);">Toque = Clique • 2 dedos = Direito</span>
+            <span style="font-size:8.2px;font-weight:700;color:var(--status-on);">Zero vidro aqui</span>
+          </div>
+          <button class="action-btn-48" style="height:100%;border-radius:14px;background:var(--content-cell);border:1px solid var(--content-border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;" aria-label="Trilha dedicada de rolagem vertical">
+            ${ico('chevUp', 14)}
+            <span style="font-size:8px;font-weight:800;color:var(--text-2);writing-mode:vertical-rl;">ROLAR</span>
+            ${ico('chevDown', 14)}
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;height:48px;">
+          <button class="action-btn-48" aria-label="Botão Esquerdo do Mouse">
+            <span class="content-cell" style="width:100%;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--text-1);">Clique Esquerdo</span>
+          </button>
+          <button class="action-btn-48" aria-label="Botão Direito do Mouse">
+            <span class="content-cell" style="width:100%;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--text-1);">Clique Direito</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. ABA TELA: GLASSVARIANT.CLEAR V3 SOBRE FUNDO CLARO (+35% SCRIM + DISPERSÃO, SEM PAGEBACKDROP OPACO) -->
+      <section aria-label="Aba Tela GlassVariant.CLEAR sobre Janela Clara do Windows" style="border-radius:18px;padding:8px 9px;background:linear-gradient(135deg,#f8fafc 0%,#dbeafe 52%,#e0e7ff 100%);border:1px solid rgba(15,23,42,0.18);display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;">
+          <span style="font-size:8.4px;font-weight:800;color:#ffffff;background-color:#0f172a;padding:3px 8px;border-radius:999px;">ABA TELA • CLEAR + SCRIM 35%</span>
+          <span style="font-size:8.3px;font-weight:800;color:#0f172a;">Sem underlay opaco • Contraste AA</span>
+        </div>
+
+        <div class="lg3-chromatic-rim" style="position:relative;height:48px;border-radius:999px;background-color:rgba(10,14,22,0.72);border:1px solid rgba(255,255,255,0.42);padding:0 5px;display:grid;grid-template-columns:1fr 1.05fr 1fr;gap:4px;align-items:center;box-shadow:0 8px 20px rgba(15,23,42,0.28);">
+          <button class="action-btn-48" aria-label="Monitor ativo PC 1 1080p">
+            <span style="font-size:9px;font-weight:700;color:#ffffff;white-space:nowrap;"><b style="color:#34d399;">●</b> PC 1 • 60fps</span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')" aria-label="Transmitir para TV">
+            <span style="height:32px;padding:0 9px;border-radius:999px;background-color:#ffffff;color:#090a0d;display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:800;white-space:nowrap;">${ico('castConnected', 13)} TV Cast</span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('v070-audio-mixer')" aria-label="Abrir Mixer do Windows">
+            <span style="font-size:9px;font-weight:700;color:#ffffff;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${ico('sliders', 13)} Mixer</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderGlassV3AnatomyPerf() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 12px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;">
+      <!-- 1. PIPELINE ÓPTICO DE 4 CAMADAS (AGSL iOS 27 ADAPTADO, ZERO MATERIAL 3) -->
+      <section class="content-card" aria-label="Pipeline Óptico AGSL de 4 Camadas" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">1. PIPELINE AGSL 3D (ZERO MATERIAL 3)</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--status-on);">NuvioGlassTheme</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div class="content-cell" style="padding:6px 8px;border-radius:12px;">
+            <div style="font-size:9.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">A. LivePageBackdrop</div>
+            <div style="font-size:8.1px;color:var(--text-2);line-height:1.26;">Captura palco + rota em Box flutuante (TileMode.MIRROR).</div>
+          </div>
+          <div class="content-cell" style="padding:6px 8px;border-radius:12px;">
+            <div style="font-size:9.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">B. Frost cloud + ghost</div>
+            <div style="font-size:8.1px;color:var(--text-2);line-height:1.26;">Blur 14dp + ghost 0.3x (PLUS) + saturate 1.50x sem vazar texto.</div>
+          </div>
+          <div class="content-cell" style="padding:6px 8px;border-radius:12px;">
+            <div style="font-size:9.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">C. Bisel 3D + Dispersão</div>
+            <div style="font-size:8.1px;color:var(--text-2);line-height:1.26;">Normais SDF, refração 1.12 e prisma R/G/B só na curvatura.</div>
+          </div>
+          <div class="content-cell" style="padding:6px 8px;border-radius:12px;">
+            <div style="font-size:9.3px;font-weight:800;color:var(--text-1);white-space:nowrap;">D. Fresnel + Rim Glint</div>
+            <div style="font-size:8.1px;color:var(--text-2);line-height:1.26;">uTouchPosition acende o arco mais próximo do polegar.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. ORÇAMENTO DE GPU 60-120FPS (SCALING + FREEZE + WARM-UP) -->
+      <section class="content-card" aria-label="Orçamento de GPU 60 a 120fps" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">2. TRAVAS DE PERFORMANCE (60–120FPS REAIS)</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--text-2);">0 Relayout</span>
+        </div>
+
+        <div class="content-cell" style="padding:6px 9px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span style="font-size:9px;font-weight:800;color:var(--text-1);white-space:nowrap;">backdropScale dinâmico</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--status-on);white-space:nowrap;">0.40x botões • 0.32x sheets (−84% px)</span>
+        </div>
+        <div class="content-cell" style="padding:6px 9px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span style="font-size:9px;font-weight:800;color:var(--text-1);white-space:nowrap;">BackdropTransitionFreeze</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--ctx-player);white-space:nowrap;">330ms rotas • 280ms scroll</span>
+        </div>
+        <div class="content-cell" style="padding:6px 9px;border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span style="font-size:9px;font-weight:800;color:var(--text-1);white-space:nowrap;">GlassShaderWarmUp + Low-RAM</span>
+          <span style="font-size:8.3px;font-weight:700;color:var(--text-2);white-space:nowrap;">Pré-compila 1×1px no boot</span>
+        </div>
+      </section>
+
+      <!-- 3. SIMULADOR INTERATIVO DE TIER DE API ANDROID E ?RM=1 (ALVOS >= 48DP) -->
+      <section class="content-card" aria-label="Matriz de Fallbacks de API Android" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--text-1);">3. FALLBACKS SEGUROS DE API &amp; ?RM=1</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--ctx-player);">Ativo: API ${state.api}${state.reducedMotion ? ' • RM' : ''}</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;height:48px;align-items:center;padding:0 3px;border-radius:13px;background:var(--content-cell);border:1px solid var(--content-border);" role="group" aria-label="Testar nível de API Android">
+          <button class="action-btn-48" onclick="setApi('33')" aria-label="Simular API 33 ou superior">
+            <span class="vis-pill ${state.api === '33' ? 'primary' : ''}" style="width:100%;height:32px;border-radius:9px;font-size:9px;font-weight:800;${state.api === '33' ? '' : 'color:var(--text-2);'}">API 33+ AGSL</span>
+          </button>
+          <button class="action-btn-48" onclick="setApi('31')" aria-label="Simular API 31 a 32">
+            <span class="vis-pill ${state.api === '31' ? 'primary' : ''}" style="width:100%;height:32px;border-radius:9px;font-size:9px;font-weight:800;${state.api === '31' ? '' : 'color:var(--text-2);'}">API 31 Blur</span>
+          </button>
+          <button class="action-btn-48" onclick="setApi('29')" aria-label="Simular API menor que 31">
+            <span class="vis-pill ${state.api === '29' ? 'primary' : ''}" style="width:100%;height:32px;border-radius:9px;font-size:9px;font-weight:800;${state.api === '29' ? '' : 'color:var(--text-2);'}">API &lt;31 Sólido</span>
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;height:48px;align-items:center;">
+          <button class="action-btn-48" onclick="toggleReducedMotion()" aria-label="Alternar redução de movimento">
+            <span class="content-cell" style="width:100%;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:var(--text-1);">?rm=1: ${state.reducedMotion ? 'Ligado' : 'Desligado'}</span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('glass-v3-apps-lens')" aria-label="Ver Lupa LiquidDockLens na aba Apps">
+            <span class="vis-pill primary" style="width:100%;height:36px;border-radius:10px;font-size:9px;font-weight:800;">Ver Lupa no Dock →</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
 function renderThemesSettings(opts = {}) {
   const activePal = opts.palette || state.palette || 'ultraviolet';
   const isLight = (opts.theme || state.theme) === 'light';

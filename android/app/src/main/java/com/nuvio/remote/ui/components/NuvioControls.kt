@@ -48,9 +48,12 @@ import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioGlassInteractionSpec
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioGlassPress
+import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
 import kotlin.math.max
 import kotlin.math.min
 
@@ -270,14 +273,9 @@ fun LiquidCircleButton(
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
-    val reducedMotion = LocalReducedMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) 0.92f else 1f,
-        animationSpec = NuvioMotion.snappyPressSpring(reducedMotion),
-        label = "liquid_circle_scale",
-    )
+    val pressState = rememberNuvioGlassPressState(growthDp = 14.dp)
     val touchSize = size.coerceAtLeast(48.dp)
 
     Column(
@@ -299,15 +297,17 @@ fun LiquidCircleButton(
         ) {
             Box(
                 Modifier
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }
                     .size(size)
+                    .nuvioGlassPress(state = pressState, inflate = true)
                     .nuvioGlass(
                         shape = CircleShape,
                         elevated = active,
-                        pressed = isPressed,
+                        pressed = isPressed || pressState.isPressed,
+                        interaction = NuvioGlassInteractionSpec(
+                            sheet = false,
+                            isButton = true,
+                            pressState = pressState,
+                        ),
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -349,30 +349,27 @@ fun NuvioKey(
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
-    val reducedMotion = LocalReducedMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val pressState = rememberNuvioGlassPressState(growthDp = 17.dp)
     val resolvedFg = if (contentColor != Color.Unspecified) contentColor else scheme.textPrimary
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) 0.94f else 1f,
-        animationSpec = NuvioMotion.snappyPressSpring(reducedMotion),
-        label = "key_scale",
-    )
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .heightIn(min = 48.dp)
             .defaultMinSize(minWidth = 48.dp, minHeight = height.coerceAtLeast(48.dp))
+            .nuvioGlassPress(state = pressState, inflate = true)
             .nuvioGlass(
                 shape = RoundedCornerShape(14.dp),
                 elevated = elevated,
-                pressed = isPressed,
+                pressed = isPressed || pressState.isPressed,
                 accentTint = accent,
+                interaction = NuvioGlassInteractionSpec(
+                    sheet = false,
+                    isButton = true,
+                    pressState = pressState,
+                ),
             )
             .clickable(
                 interactionSource = interactionSource,

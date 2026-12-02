@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
@@ -49,6 +48,8 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
+import com.nuvio.remote.ui.theme.nuvioScrollFreeze
+import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
 
 /**
  * Music sub-tab inside Apps (DESIGN-SPEC.md section 5.5.2).
@@ -60,12 +61,13 @@ fun AppsMusicTab(
     musicLibrary: NuvioMusicLibrary,
     onOpenAlbum: (NuvioMusicAlbum) -> Unit,
     onArtistAction: (artistId: String, action: String) -> Unit,
+    extraBottom: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val scheme = LocalNuvioColors.current
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        modifier = Modifier.fillMaxSize().nuvioScrollFreeze(),
+        contentPadding = nuvioScrollableContentPadding(extraBottom = 16.dp + extraBottom),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (!bridgeConnected) {

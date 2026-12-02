@@ -74,10 +74,13 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioGlassInteractionSpec
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioGlassPress
+import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -698,6 +701,7 @@ private fun PrecisionDPadRing(
     val scheme = LocalNuvioColors.current
     val reducedMotion = LocalReducedMotion.current
     var activeDir by remember { mutableStateOf<String?>(null) }
+    val dpadPressState = rememberNuvioGlassPressState(growthDp = 0.dp)
 
     val (targetTiltX, targetTiltY) = dpadTiltAngles(activeDir, reducedMotion)
     val tiltX by animateFloatAsState(
@@ -731,10 +735,15 @@ private fun PrecisionDPadRing(
                 scaleY = ringScale
                 cameraDistance = 14f * density
             }
+            .nuvioGlassPress(state = dpadPressState, inflate = false)
             .nuvioGlass(
                 shape = CircleShape,
                 variant = GlassVariant.REGULAR,
                 accentTint = accentSurface,
+                interaction = NuvioGlassInteractionSpec(
+                    sheet = false,
+                    pressState = dpadPressState,
+                ),
             )
             .padding(2.dp),
         contentAlignment = Alignment.Center,

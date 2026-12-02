@@ -3153,3 +3153,198 @@
     font-size: 11px;
     color: var(--stage-sub);
   }
+
+  /* ==================== 14. LIQUID GLASS V3 — ÓPTICA REAL AGSL, LUPA DOCK, PRESS +17DP & FUSÃO ==================== */
+  .app-shell.lg3-floating {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .app-shell.lg3-floating > .top-hud-wrap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 12;
+  }
+
+  .app-shell.lg3-floating > .bottom-dock-wrap,
+  .app-shell.lg3-floating > .lg3-dock-wrap {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 14;
+    overflow: visible;
+  }
+
+  /* Vidro v3 com Frost Duplo (cloud + ghost), saturação alta e bisel Fresnel */
+  .lg3-glass-bar {
+    background: linear-gradient(168deg, rgba(30, 34, 46, 0.46) 0%, rgba(16, 19, 27, 0.54) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.44),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.18);
+    backdrop-filter: blur(15px) saturate(190%) contrast(106%);
+    -webkit-backdrop-filter: blur(15px) saturate(190%) contrast(106%);
+  }
+
+  html[data-theme="light"] .lg3-glass-bar {
+    background: linear-gradient(168deg, rgba(255, 255, 255, 0.58) 0%, rgba(242, 246, 252, 0.66) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.15);
+    box-shadow:
+      0 12px 28px rgba(15, 23, 42, 0.14),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+      inset 0 -1px 0 rgba(99, 102, 241, 0.14);
+    backdrop-filter: blur(15px) saturate(175%) contrast(103%);
+    -webkit-backdrop-filter: blur(15px) saturate(175%) contrast(103%);
+  }
+
+  html[data-api="29"] .lg3-glass-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--glass-reg-fallback) !important;
+  }
+
+  /* Dispersão cromática periférica controlada (API 33+) */
+  html[data-api="33"] .lg3-chromatic-rim::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.4px;
+    background: conic-gradient(
+      from 130deg at 50% 50%,
+      rgba(255, 255, 255, 0.72) 0deg,
+      rgba(56, 189, 248, 0.52) 55deg,
+      rgba(255, 255, 255, 0.16) 115deg,
+      rgba(251, 113, 133, 0.48) 175deg,
+      rgba(250, 204, 21, 0.42) 215deg,
+      rgba(168, 85, 247, 0.50) 275deg,
+      rgba(255, 255, 255, 0.72) 360deg
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Bolha / Lupa Cristalina Interativa no Dock (LiquidDockLens) */
+  .bottom-dock > .lg3-dock-lens,
+  .lg3-dock-lens {
+    position: absolute !important;
+    top: -9px;
+    width: 92px;
+    height: 74px;
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 8 !important;
+    overflow: hidden;
+    background: radial-gradient(
+      ellipse 82% 76% at 50% 38%,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0.02) 58%,
+      rgba(56, 189, 248, 0.12) 86%,
+      rgba(255, 255, 255, 0.26) 100%
+    );
+    border: 1.2px solid rgba(255, 255, 255, 0.62);
+    box-shadow:
+      0 12px 26px rgba(0, 0, 0, 0.52),
+      0 2px 6px rgba(0, 0, 0, 0.32),
+      inset 0 2.5px 3px rgba(255, 255, 255, 0.85),
+      inset 0 -2.5px 4px rgba(56, 189, 248, 0.36),
+      inset 3px 0 5px rgba(251, 113, 133, 0.24),
+      inset -3px 0 5px rgba(168, 85, 247, 0.26);
+    backdrop-filter: blur(0.6px) saturate(210%) contrast(112%);
+    -webkit-backdrop-filter: blur(0.6px) saturate(210%) contrast(112%);
+  }
+
+  html[data-theme="light"] .lg3-dock-lens {
+    background: radial-gradient(
+      ellipse 82% 76% at 50% 38%,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.14) 58%,
+      rgba(56, 189, 248, 0.16) 86%,
+      rgba(255, 255, 255, 0.72) 100%
+    );
+    border: 1.2px solid rgba(15, 23, 42, 0.24);
+    box-shadow:
+      0 10px 24px rgba(15, 23, 42, 0.22),
+      inset 0 2.5px 3px rgba(255, 255, 255, 0.98),
+      inset 0 -2px 4px rgba(99, 102, 241, 0.26),
+      inset 3px 0 5px rgba(244, 63, 94, 0.18),
+      inset -3px 0 5px rgba(14, 165, 233, 0.20);
+  }
+
+  /* Em API < 33 ou Redução de movimento (?rm=1), a lupa cristalina vira pílula padrão sem distorção */
+  html[data-api="31"] .lg3-dock-lens,
+  html[data-api="29"] .lg3-dock-lens,
+  html.reduced-motion .lg3-dock-lens {
+    top: 6px;
+    height: 44px;
+    width: 64px;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--pill-active-bg);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.20);
+  }
+
+  html[data-api="31"] .lg3-dock-lens .lg3-lens-replica,
+  html[data-api="29"] .lg3-dock-lens .lg3-lens-replica,
+  html.reduced-motion .lg3-dock-lens .lg3-lens-replica,
+  html[data-api="31"] .lg3-dock-lens::before,
+  html[data-api="29"] .lg3-dock-lens::before,
+  html.reduced-motion .lg3-dock-lens::before {
+    display: none !important;
+  }
+
+  /* Reflexo especular curvo de lente (topo e base) */
+  .lg3-dock-lens::before {
+    content: "";
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    top: 3px;
+    height: 11px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* TouchRimGlint + FingerGlow + Inflação +17dp (NuvioGlassPress) */
+  .lg3-pressed-inflate {
+    position: relative;
+    transform: scale(1.24, 1.18);
+    box-shadow:
+      0 10px 24px rgba(0, 0, 0, 0.42),
+      inset -2px -2px 0 rgba(255, 255, 255, 0.85),
+      inset 0 0 14px rgba(255, 255, 255, 0.28) !important;
+  }
+
+  html.reduced-motion .lg3-pressed-inflate {
+    transform: none !important;
+  }
+
+  .lg3-finger-glow {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.52) 0%, rgba(196, 181, 253, 0.22) 48%, rgba(255, 255, 255, 0) 74%);
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* Camada de fusão líquida (NuvioGlassBlendGroup / Modifier.gooey) */
+  .lg3-gooey-layer {
+    filter: url(#lg3-gooey-filter);
+    pointer-events: none;
+  }
+
+  html[data-api="29"] .lg3-gooey-layer,
+  html.reduced-motion .lg3-gooey-layer {
+    filter: none !important;
+  }

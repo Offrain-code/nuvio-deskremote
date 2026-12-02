@@ -10,12 +10,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,10 +68,13 @@ import com.nuvio.remote.ui.components.NuvioText
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
+import com.nuvio.remote.ui.theme.LocalNuvioChromeInsets
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
+import com.nuvio.remote.ui.theme.nuvioScrollFreeze
+import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
 import kotlinx.coroutines.delay
 
 private data class AppModuleItem(
@@ -153,64 +158,66 @@ fun AppsScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when (subTab) {
-                    AppsSubTab.WATCH -> AppsWatchTab(
-                        bridgeConnected = bridgeConnected,
-                        searchQuery = searchQuery,
-                        onSearchQueryChange = { searchQuery = it },
-                        onSubmitSearch = { q -> if (q.isNotBlank()) catalog.search(q) },
-                        selectedFilter = selectedFilter,
-                        onSelectFilter = { selectedFilter = it },
-                        continueItems = continueItems,
-                        videoLibrary = videoLibrary,
-                        searchResults = searchResults,
-                        onRefresh = {
-                            catalog.requestContinue()
-                            catalog.requestLibrary("video")
-                        },
-                        onResume = { item -> catalog.resume(item.parentId, item.videoId) },
-                        onOpenTitle = { title ->
-                            if (title.contentType.equals("series", ignoreCase = true)) {
-                                selectedSeries = title
-                                catalog.requestEpisodes(title.contentType, title.id)
-                            } else {
-                                catalog.openTitle(title.contentType, title.id)
-                            }
-                        },
-                        onOpenMenuForTitle = { title ->
-                            catalog.requestMenu("title", title.contentType, title.id)
-                        },
-                        onOpenMenuForContinue = { item ->
-                            catalog.requestMenu("continue", item.contentType, item.parentId, item.videoId)
-                        },
-                    )
-                    AppsSubTab.MUSIC -> AppsMusicTab(
-                        bridgeConnected = bridgeConnected,
-                        musicLibrary = musicLibrary,
-                        onOpenAlbum = { album ->
-                            selectedAlbum = album
-                            catalog.requestAlbumTracks(album.browseId)
-                        },
-                        onArtistAction = { artistId, action -> catalog.artistAction(artistId, action) },
-                    )
-                    AppsSubTab.MODULES -> AppsModulesTab(
-                        onKey = onKey,
-                        onWindowAction = onWindowAction,
-                        onTogglePlayerMode = onTogglePlayerMode,
-                        onOpenRemoteTab = onOpenRemoteTab,
-                    )
-                }
-            }
+    val miniPlayerExtraBottom = resolveMiniPlayerExtraBottom(nowPlaying != null)
 
-            AppsMiniPlayerDockSlot(
-                nowPlaying = nowPlaying,
-                onPlayPause = { onKey("Space") },
-                onOpenPlayer = onOpenRemoteTab,
+    Box(modifier = modifier.fillMaxSize()) {
+        when (subTab) {
+            AppsSubTab.WATCH -> AppsWatchTab(
+                bridgeConnected = bridgeConnected,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                onSubmitSearch = { q -> if (q.isNotBlank()) catalog.search(q) },
+                selectedFilter = selectedFilter,
+                onSelectFilter = { selectedFilter = it },
+                continueItems = continueItems,
+                videoLibrary = videoLibrary,
+                searchResults = searchResults,
+                onRefresh = {
+                    catalog.requestContinue()
+                    catalog.requestLibrary("video")
+                },
+                onResume = { item -> catalog.resume(item.parentId, item.videoId) },
+                onOpenTitle = { title ->
+                    if (title.contentType.equals("series", ignoreCase = true)) {
+                        selectedSeries = title
+                        catalog.requestEpisodes(title.contentType, title.id)
+                    } else {
+                        catalog.openTitle(title.contentType, title.id)
+                    }
+                },
+                onOpenMenuForTitle = { title ->
+                    catalog.requestMenu("title", title.contentType, title.id)
+                },
+                onOpenMenuForContinue = { item ->
+                    catalog.requestMenu("continue", item.contentType, item.parentId, item.videoId)
+                },
+                extraBottom = miniPlayerExtraBottom,
+            )
+            AppsSubTab.MUSIC -> AppsMusicTab(
+                bridgeConnected = bridgeConnected,
+                musicLibrary = musicLibrary,
+                onOpenAlbum = { album ->
+                    selectedAlbum = album
+                    catalog.requestAlbumTracks(album.browseId)
+                },
+                onArtistAction = { artistId, action -> catalog.artistAction(artistId, action) },
+                extraBottom = miniPlayerExtraBottom,
+            )
+            AppsSubTab.MODULES -> AppsModulesTab(
+                onKey = onKey,
+                onWindowAction = onWindowAction,
+                onTogglePlayerMode = onTogglePlayerMode,
+                onOpenRemoteTab = onOpenRemoteTab,
+                extraBottom = miniPlayerExtraBottom,
             )
         }
+
+        AppsMiniPlayerDockSlot(
+            nowPlaying = nowPlaying,
+            onPlayPause = { onKey("Space") },
+            onOpenPlayer = onOpenRemoteTab,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
 
         AppsCatalogOverlayHost(
             selectedSeries = selectedSeries,
@@ -282,6 +289,9 @@ fun AppsScreen(
     }
 }
 
+private fun resolveMiniPlayerExtraBottom(hasNowPlaying: Boolean): androidx.compose.ui.unit.Dp =
+    if (hasNowPlaying) 78.dp else 0.dp
+
 private fun requestSubTabCatalogData(
     catalog: com.nuvio.remote.connection.NuvioCatalogStateHolder,
     subTab: AppsSubTab,
@@ -301,13 +311,21 @@ private fun AppsMiniPlayerDockSlot(
     nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
     onPlayPause: () -> Unit,
     onOpenPlayer: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (nowPlaying == null) return
+    val chrome = LocalNuvioChromeInsets.current
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     AppsPersistentMiniPlayer(
         nowPlaying = nowPlaying,
         onPlayPause = onPlayPause,
         onOpenPlayer = onOpenPlayer,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = modifier.padding(
+            start = 16.dp,
+            end = 16.dp,
+            top = 6.dp,
+            bottom = navBottom + chrome.bottomDockHeight + 6.dp,
+        ),
     )
 }
 
@@ -317,13 +335,14 @@ private fun AppsModulesTab(
     onWindowAction: (String) -> Unit,
     onTogglePlayerMode: () -> Unit,
     onOpenRemoteTab: () -> Unit,
+    extraBottom: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val scheme = LocalNuvioColors.current
     val lang = LocalAppLanguage.current
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        modifier = Modifier.fillMaxSize().nuvioScrollFreeze(),
+        contentPadding = nuvioScrollableContentPadding(extraBottom = 16.dp + extraBottom),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {

@@ -59,6 +59,7 @@ import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioGooey
 
 /**
  * Floating real-time remote keyboard bar in Liquid Glass (zero Material 3, >= 48dp targets).
@@ -250,10 +251,16 @@ private fun SpecialKeysSection(isClear: Boolean, onSpecialKey: (String) -> Unit)
                 showExtraKeys = !showExtraKeys
             }
         }
+        val extraKeysGooey by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (showExtraKeys) 1f else 0f,
+            animationSpec = NuvioMotion.spatialStandard(reducedMotion),
+            label = "extra_keys_gooey",
+        )
         AnimatedVisibility(
             visible = showExtraKeys,
             enter = NuvioMotion.morphEnter(reducedMotion),
             exit = NuvioMotion.morphExit(reducedMotion),
+            modifier = Modifier.nuvioGooey(progress = extraKeysGooey),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Row(

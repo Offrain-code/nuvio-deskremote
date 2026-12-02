@@ -123,10 +123,31 @@ const state = {
   appsSearchActive: false,  // true mostra resultados de busca na biblioteca e addons
   appsFilter: 'Todos',
   cinemaDim: 'mid',         // 'low' | 'mid' | 'high'
-  wolOffline: false         // true simula PC desligado/em suspensão com destaque para Acordar PC
+  wolOffline: false,        // true simula PC desligado/em suspensão com destaque para Acordar PC
+  dockLensPos: 2.52         // posição contínua (0..4) da lupa LiquidDockLens entre Tela (2) e Apps (3)
 };
 
 const SCENARIO_META = {
+  'glass-v3-apps-lens': {
+    title: 'Liquid Glass v3 (Modo Nuvio • Aba Apps) — Refração Real de Pôsteres + Lupa LiquidDockLens',
+    sub: 'Pôsteres e Mini-Player 100% opacos fluindo sob topo/dock em Box sobreposto + lupa cristalina (blur 0dp, dispersão R/G/B e ampliação 1.22x dos ícones).',
+    tab: 'apps', seg: -1
+  },
+  'glass-v3-remote-press': {
+    title: 'Liquid Glass v3 (Modo Nuvio • Aba Remote) — NuvioGlassPress (+17dp, FingerGlow, TouchRimGlint) & Fusão',
+    sub: 'Inflação física em dp com conservação de volume, brilho aditivo sob o polegar, aro especular direcional e GlassBlendGroup fundindo o transporte.',
+    tab: 'remote', seg: 1
+  },
+  'glass-v3-pc-blend': {
+    title: 'Liquid Glass v3 (Modo PC • Trackpad & Tela) — GlassBlendGroup (Alt+Tab + Cortina) & CLEAR (+35% Scrim)',
+    sub: 'Escopo estrito do Modo PC: fusão líquida entre Alt+Tab e Cortina no topo + lente GlassVariant.CLEAR sobre Desktop Windows claro sem capturar fundo opaco.',
+    tab: 'trackpad', seg: -1
+  },
+  'glass-v3-anatomy-perf': {
+    title: 'Liquid Glass v3 — Anatomia Óptica AGSL iOS 27, Orçamento 60–120fps & Fallbacks (API 33+ / 31 / <31)',
+    sub: 'Camadas do shader 3D (NuvioLivePageBackdrop 0.4x, Frost cloud+ghost, Refração + Dispersão, Fresnel + TouchRimGlint), BackdropTransitionFreeze (330ms) e ?rm=1.',
+    tab: 'ajustes', seg: -1
+  },
   'themes-settings': {
     title: 'Configurações — Seletor de Temas de Cor Orgânicos (2×3) + Modo de Luz Independente',
     sub: 'Card opaco APARÊNCIA E TEMA DE COR: [ Sistema | Escuro | Claro ] elástico + 6 paletas (@heyyashd) com orbe duplo e transição themeCrossfade (~360ms).',

@@ -74,10 +74,17 @@ import com.nuvio.remote.ui.components.rememberRemoteBitmap
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
+import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioGlassBlendGroup
+import com.nuvio.remote.ui.theme.NuvioGlassInteractionSpec
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
+import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioGlassPress
+import com.nuvio.remote.ui.theme.registerInGlassBlendGroup
+import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
 import kotlinx.coroutines.delay
 import java.util.Date
 import java.util.Locale
@@ -347,51 +354,56 @@ private fun PlayerTransportRow(
     onSeekTo: (Long) -> Unit,
     onPlayPauseHaptic: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PlayerActionPill(
-            label = if (isMusic) l10n("Previous", "Anterior") else "−10s",
-            icon = if (isMusic) Icons.Rounded.SkipPrevious else Icons.Rounded.Replay10,
-            primary = false,
-            onClick = {
-                if (isMusic) {
-                    onKey("PageUp")
-                } else if (bridgeConnected && durationMs > 0L) {
-                    onSeekTo((currentPositionMs - 10_000L).coerceAtLeast(0L))
-                } else {
-                    onKey("Left")
-                }
-            },
-            modifier = Modifier.weight(1f),
-        )
-        PlayerActionPill(
-            label = if (isPlaying) l10n("Pause", "Pausar") else "Play / Pause",
-            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            primary = true,
-            onClick = {
-                onPlayPauseHaptic()
-                onKey("Space")
-            },
-            modifier = Modifier.weight(1.45f),
-        )
-        PlayerActionPill(
-            label = if (isMusic) l10n("Next", "Próxima") else "+10s",
-            icon = if (isMusic) Icons.Rounded.SkipNext else Icons.Rounded.Forward10,
-            primary = false,
-            onClick = {
-                if (isMusic) {
-                    onKey("PageDown")
-                } else if (bridgeConnected && durationMs > 0L) {
-                    onSeekTo((currentPositionMs + 10_000L).coerceAtMost(durationMs))
-                } else {
-                    onKey("Right")
-                }
-            },
-            modifier = Modifier.weight(1f),
-        )
+    NuvioGlassBlendGroup(blendRadius = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlayerActionPill(
+                label = if (isMusic) l10n("Previous", "Anterior") else "−10s",
+                icon = if (isMusic) Icons.Rounded.SkipPrevious else Icons.Rounded.Replay10,
+                primary = false,
+                blendShapeId = "player_prev",
+                onClick = {
+                    if (isMusic) {
+                        onKey("PageUp")
+                    } else if (bridgeConnected && durationMs > 0L) {
+                        onSeekTo((currentPositionMs - 10_000L).coerceAtLeast(0L))
+                    } else {
+                        onKey("Left")
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            )
+            PlayerActionPill(
+                label = if (isPlaying) l10n("Pause", "Pausar") else "Play / Pause",
+                icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                primary = true,
+                blendShapeId = "player_play",
+                onClick = {
+                    onPlayPauseHaptic()
+                    onKey("Space")
+                },
+                modifier = Modifier.weight(1.45f),
+            )
+            PlayerActionPill(
+                label = if (isMusic) l10n("Next", "Próxima") else "+10s",
+                icon = if (isMusic) Icons.Rounded.SkipNext else Icons.Rounded.Forward10,
+                primary = false,
+                blendShapeId = "player_next",
+                onClick = {
+                    if (isMusic) {
+                        onKey("PageDown")
+                    } else if (bridgeConnected && durationMs > 0L) {
+                        onSeekTo((currentPositionMs + 10_000L).coerceAtMost(durationMs))
+                    } else {
+                        onKey("Right")
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -602,22 +614,46 @@ private fun PlayerActionPill(
     primary: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    blendShapeId: String? = null,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
+    val pressState = rememberNuvioGlassPressState(growthDp = 14.dp)
     val fg = if (primary) scheme.pillActiveFg else scheme.textPrimary
+    val pillShape = RoundedCornerShape(14.dp)
     val bg = if (primary) {
-        Modifier.background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+        Modifier
+            .registerInGlassBlendGroup(
+                blendShapeId = blendShapeId,
+                pressed = pressState.isPressed,
+                pressState = pressState,
+            )
+            .clip(pillShape)
+            .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+    } else if (blendShapeId != null) {
+        Modifier.nuvioGlass(
+            shape = pillShape,
+            variant = GlassVariant.REGULAR,
+            pressed = pressState.isPressed,
+            interaction = NuvioGlassInteractionSpec(
+                sheet = false,
+                isButton = true,
+                pressState = pressState,
+                blendShapeId = blendShapeId,
+            ),
+        )
     } else {
         Modifier
+            .clip(pillShape)
             .background(scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, scheme.contentBorder, pillShape)
     }
 
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
+            .nuvioGlassPress(state = pressState, inflate = true)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -631,7 +667,6 @@ private fun PlayerActionPill(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(38.dp)
-                .clip(RoundedCornerShape(14.dp))
                 .then(bg)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

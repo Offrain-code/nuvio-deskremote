@@ -10,7 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -78,6 +77,8 @@ import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioScrollFreeze
+import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
 import com.nuvio.remote.update.ManualUpdateCheckStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -133,8 +134,8 @@ fun SettingsScreen(
     val showOnboarding = !isPaired && savedHost.isBlank()
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        modifier = modifier.fillMaxSize().nuvioScrollFreeze(),
+        contentPadding = nuvioScrollableContentPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {

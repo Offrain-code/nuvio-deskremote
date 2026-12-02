@@ -40,7 +40,28 @@ function renderPhoneHtml(scen, opts = {}) {
   if (scen === 'themes-remote' && opts.remoteMode === 'home') hudOpts.segIdx = 0;
 
   let innerBody = '';
-  if (scen === 'themes-settings') {
+  if (scen === 'glass-v3-apps-lens') {
+    return `
+      <div class="device-frame" id="device-frame-${scen}"${framePaletteAttr}>
+        <div class="sys-bar">
+          <span>21:42</span>
+          <div class="punch-hole"></div>
+          <span>Wi-Fi • 94%</span>
+        </div>
+        <div class="app-shell lg3-floating">
+          ${renderTopHud(scen, hudOpts)}
+          ${renderGlassV3AppsLens(opts)}
+          ${renderLiquidDockV3(opts.lensPos !== undefined ? opts.lensPos : state.dockLensPos)}
+        </div>
+      </div>
+    `;
+  } else if (scen === 'glass-v3-remote-press') {
+    innerBody = renderGlassV3RemotePress(opts);
+  } else if (scen === 'glass-v3-pc-blend') {
+    innerBody = renderGlassV3PcBlend(opts);
+  } else if (scen === 'glass-v3-anatomy-perf') {
+    innerBody = renderGlassV3AnatomyPerf(opts);
+  } else if (scen === 'themes-settings') {
     innerBody = renderThemesSettings(opts);
   } else if (scen === 'themes-remote') {
     innerBody = renderThemesRemoteShowcase(opts);
@@ -132,6 +153,31 @@ function renderPhoneHtml(scen, opts = {}) {
 function renderOverviewHtml() {
   const isLight = state.theme === 'light';
   return `
+    <section class="overview-section" id="overviewGlassV3Section" style="width:1580px;max-width:none;margin-left:calc(50% - 790px);padding:0 10px;">
+      <div class="overview-section-head">
+        <h2>Liquid Glass v3 — Captura Real (NuvioLivePageBackdrop), Lupa LiquidDockLens, Press +17dp &amp; Fusão SDF (60–120fps)</h2>
+        <span>Zero Material 3 • Vidro só na camada flutuante • Dispersão cromática AGSL • TouchRimGlint • BackdropTransitionFreeze (330ms)</span>
+      </div>
+      <div class="overview-row" style="flex-wrap:nowrap;gap:18px;">
+        <div class="ov-item">
+          <div class="ov-label">1. Modo Nuvio (Apps) • Refração de Pôsteres + Lupa LiquidDockLens</div>
+          ${renderPhoneHtml('glass-v3-apps-lens', { palette: isLight ? 'champagne-haze' : 'obsidian', lensPos: 2.52 })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">2. Modo Nuvio (Remote) • Press +17dp, Rim Glint &amp; Fusão Transporte</div>
+          ${renderPhoneHtml('glass-v3-remote-press', { palette: isLight ? 'champagne-haze' : 'ultraviolet' })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">3. Modo PC (Trackpad &amp; Tela) • Blend Alt+Tab/Cortina &amp; CLEAR (+35%)</div>
+          ${renderPhoneHtml('glass-v3-pc-blend', { palette: isLight ? 'glacier-sky' : 'sea-glass' })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">4. Engenharia AGSL • 4 Camadas, Freeze 330ms &amp; Fallbacks API</div>
+          ${renderPhoneHtml('glass-v3-anatomy-perf', { palette: isLight ? 'obsidian' : 'glacier-sky' })}
+        </div>
+      </div>
+    </section>
+
     <section class="overview-section" id="overviewThemesSection" style="width:1580px;max-width:none;margin-left:calc(50% - 790px);padding:0 10px;">
       <div class="overview-section-head">
         <h2>Temas de Cor Orgânicos (AppColorTheme) &amp; Coreografia NuvioMotion 2.0 (60–120fps)</h2>
@@ -511,6 +557,7 @@ function toggleTrackpadKb() { state.trackpadKbOpen = !state.trackpadKbOpen; rend
 function toggleCurtainState() { state.curtainOn = !state.curtainOn; renderApp(); }
 function setDefaultProfile(p) { state.defaultProfile = p; renderApp(); }
 function setMonitor(m) { state.monitorIdx = m; renderApp(); }
+function setDockLensPos(idx) { state.dockLensPos = Number(idx); renderApp(); }
 
 // Permite capturar telas isoladas via query string (uso na geração dos PNGs oficiais)
 (function initFromQuery() {
@@ -519,6 +566,7 @@ function setMonitor(m) { state.monitorIdx = m; renderApp(); }
   if (q.get('scen') && SCENARIO_META[q.get('scen')]) state.scenario = q.get('scen');
   if (q.get('theme') === 'light' || q.get('theme') === 'dark') state.theme = q.get('theme');
   if (q.get('palette')) state.palette = q.get('palette');
+  if (q.get('lensPos') !== null) state.dockLensPos = Number(q.get('lensPos'));
   if (q.get('remoteMode')) state.remoteModeOverride = q.get('remoteMode');
   if (q.get('api')) state.api = q.get('api');
   if (q.get('telaBg') === 'light' || q.get('telaBg') === 'dark') state.telaBg = q.get('telaBg');

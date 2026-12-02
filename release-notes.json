@@ -1,12 +1,12 @@
 {
   "en": [
-    "Introduced Liquid Glass v3 real-time optics on Android: floating top bar and bottom dock now refract live posters, album covers, and cards gliding underneath, backed by dual-layer frost (API 31+) and 3D AGSL bevel refraction with chromatic dispersion and TouchRimGlint (API 33+).",
-    "Added the interactive LiquidDockLens magnifying droplet when pressing or dragging across the 5 dock tabs, plus continuous horizontal drag on top-bar segmented switches.",
-    "Added tactile Liquid Glass press physics (+14-17dp proportional inflation, volume-conserving drag tilt, FingerGlow), smooth-union liquid fusion on adjacent control pairs, quantized gooey transitions, and a 60-120fps performance budget with full Reduced Motion and legacy API fallbacks."
+    "Fixed bottom dock tab selection bouncing back to the previous tab when tapping directly on Settings or another tab.",
+    "Improved off-LAN remote tunnel connection reliability over 4G/5G with a dedicated 10s tunnel connect timeout, foreground tunnel target preservation, and live connection/error feedback in Settings.",
+    "Added persistent Windows Companion profile saving (companion-profile.json) and NSIS upgrade protection so Start with Windows stays enabled across Companion updates."
   ],
   "pt-BR": [
-    "Introduzido o Liquid Glass v3 com óptica em tempo real no Android: barra superior e dock flutuantes agora refratam ao vivo pôsteres, capas de álbuns e cartões deslizando por baixo, com frost duplo (API 31+) e shader AGSL 3D com refração, dispersão cromática e TouchRimGlint (API 33+).",
-    "Adicionada a lupa interativa LiquidDockLens ao pressionar ou arrastar entre as 5 abas do dock inferior, além de arraste horizontal contínuo nas chaves segmentadas da barra superior.",
-    "Adicionada física tátil de pressão (+14–17dp com conservação de volume e FingerGlow), fusão líquida entre pares de botões adjacentes, transições gooey quantizadas e orçamento 60–120fps com respeito total à Redução de Movimento e fallbacks por API."
+    "Corrigido o bug no dock inferior em que tocar direto em Ajustes ou outra aba fazia a seleção ir e voltar para a aba anterior.",
+    "Melhorada a conexão fora de casa (4G/5G) com timeout dedicado de 10s para túnel remoto, preservação da rota remota ao voltar do segundo plano e feedback ao vivo de conexão/erro em Ajustes.",
+    "Adicionado salvamento persistente de perfil do Companion no Windows (companion-profile.json) e proteção no atualizador NSIS para manter 'Iniciar com o Windows' ativo após atualizações."
   ]
 }

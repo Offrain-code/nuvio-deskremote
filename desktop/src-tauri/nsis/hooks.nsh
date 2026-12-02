@@ -32,14 +32,17 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ; Remove Windows autostart entry, default marker, and Firewall rules on uninstall
-  nsExec::ExecToLog 'reg.exe delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "NuvioDeskRemoteCompanion" /f'
-  Delete "$APPDATA\NuvioDeskRemote\autostart-default.v1"
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Server TCP)"'
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Server UDP)"'
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (WS 8787)"'
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Pair 8765)"'
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (UDP Discovery 8766)"'
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (UDP Mouse 8768)"'
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (WebRTC UDP 60000-60100)"'
+  ; Preserve autostart, saved Companion profile, and Firewall rules during in-place updates ($UpdateMode == 1)
+  ${If} $UpdateMode != 1
+    nsExec::ExecToLog 'reg.exe delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "NuvioDeskRemoteCompanion" /f'
+    Delete "$APPDATA\NuvioDeskRemote\autostart-default.v1"
+    Delete "$APPDATA\NuvioDeskRemote\companion-profile.json"
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Server TCP)"'
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Server UDP)"'
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (WS 8787)"'
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (Pair 8765)"'
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (UDP Discovery 8766)"'
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (UDP Mouse 8768)"'
+    nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Nuvio DeskRemote Companion (WebRTC UDP 60000-60100)"'
+  ${EndIf}
 !macroend

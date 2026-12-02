@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -98,6 +99,7 @@ fun SettingsScreen(
     tunnelUrl: String?,
     tunnelStatus: String = "off",
     tunnelError: String? = null,
+    isTunnelActive: Boolean = false,
     onConnect: (host: String, port: Int) -> Unit,
     onDisconnect: () -> Unit = {},
     appLanguage: AppLanguage,
@@ -242,7 +244,12 @@ fun SettingsScreen(
                 tunnelUrl = tunnelUrl,
                 tunnelStatus = tunnelStatus,
                 tunnelError = tunnelError,
-                onConnectRemote = { url -> onConnect(url, 443) },
+                connState = connState,
+                isTunnelActive = isTunnelActive,
+                onConnectRemote = { url ->
+                    hostInput = url
+                    onConnect(url, 443)
+                },
             )
         }
 
@@ -854,11 +861,80 @@ private fun remoteAccessDetail(
     )
 }
 
+private data class RemoteAccessVisualState(
+    val dotColor: Color,
+    val headlineColor: Color,
+    val detailColor: Color,
+    val headline: String,
+    val detail: String,
+    val connectLabel: String,
+)
+
+private fun resolveRemoteAccessDotColor(
+    scheme: com.nuvio.remote.ui.theme.NuvioColorScheme,
+    hasTunnel: Boolean,
+    tunnelStatus: String,
+    connState: ConnState,
+    isTunnelActive: Boolean,
+): Color = when {
+    isTunnelActive && connState is ConnState.Connected -> scheme.statusOnline
+    isTunnelActive && connState is ConnState.Connecting -> scheme.statusWarning
+    isTunnelActive && connState is ConnState.Failed -> scheme.statusError
+    hasTunnel -> scheme.statusOnline
+    tunnelStatus == "error" -> scheme.statusError
+    tunnelStatus == "downloading" || tunnelStatus == "starting" -> scheme.statusWarning
+    else -> scheme.textMuted
+}
+
+@Composable
+private fun resolveRemoteAccessVisualState(
+    scheme: com.nuvio.remote.ui.theme.NuvioColorScheme,
+    hasTunnel: Boolean,
+    tunnelStatus: String,
+    tunnelError: String?,
+    connState: ConnState,
+    isTunnelActive: Boolean,
+    copiedNotice: Boolean,
+): RemoteAccessVisualState {
+    val dotColor = resolveRemoteAccessDotColor(scheme, hasTunnel, tunnelStatus, connState, isTunnelActive)
+    val failed = isTunnelActive && connState is ConnState.Failed
+    val connecting = isTunnelActive && connState is ConnState.Connecting
+    val headline = when {
+        isTunnelActive && connState is ConnState.Connected -> l10n(
+            "Connected via remote tunnel",
+            "Conectado fora de casa",
+        )
+        connecting -> l10n("Connecting via remote tunnel…", "Conectando fora de casa…")
+        failed -> l10n("Remote connection failed", "Falha ao conectar fora de casa")
+        else -> remoteAccessHeadline(hasTunnel, tunnelStatus)
+    }
+    val detail = if (failed) {
+        l10n(
+            "Could not reach your PC through the saved tunnel. " +
+                "Check if the Companion is online and Remote Access is enabled on the PC.",
+            "Não foi possível alcançar o PC pelo túnel salvo. " +
+                "Verifique se o Companion está ligado com o Acesso Remoto ativo no PC.",
+        )
+    } else {
+        remoteAccessDetail(copiedNotice, hasTunnel, tunnelStatus, tunnelError)
+    }
+    val headlineColor = if (hasTunnel || tunnelStatus == "error" || failed) dotColor else scheme.textSecondary
+    val detailColor = when {
+        failed -> scheme.statusError
+        copiedNotice -> scheme.statusOnline
+        else -> scheme.textMuted
+    }
+    val connectLabel = if (connecting) l10n("Connecting…", "Conectando…") else l10n("Connect remote", "Conectar remoto")
+    return RemoteAccessVisualState(dotColor, headlineColor, detailColor, headline, detail, connectLabel)
+}
+
 @Composable
 private fun RemoteAccessCard(
     tunnelUrl: String?,
     tunnelStatus: String,
     tunnelError: String?,
+    connState: ConnState,
+    isTunnelActive: Boolean,
     onConnectRemote: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -866,14 +942,15 @@ private fun RemoteAccessCard(
     val scheme = LocalNuvioColors.current
     var copiedNotice by remember(tunnelUrl) { mutableStateOf(false) }
     val hasTunnel = !tunnelUrl.isNullOrBlank()
-    val dotColor = when {
-        hasTunnel -> scheme.statusOnline
-        tunnelStatus == "error" -> scheme.statusError
-        tunnelStatus == "downloading" || tunnelStatus == "starting" -> scheme.statusWarning
-        else -> scheme.textMuted
-    }
-    val statusHeadline = remoteAccessHeadline(hasTunnel, tunnelStatus)
-    val statusDetail = remoteAccessDetail(copiedNotice, hasTunnel, tunnelStatus, tunnelError)
+    val visual = resolveRemoteAccessVisualState(
+        scheme = scheme,
+        hasTunnel = hasTunnel,
+        tunnelStatus = tunnelStatus,
+        tunnelError = tunnelError,
+        connState = connState,
+        isTunnelActive = isTunnelActive,
+        copiedNotice = copiedNotice,
+    )
 
     SettingsSectionCard(title = l10n("REMOTE ACCESS", "ACESSO FORA DE CASA")) {
         Row(
@@ -884,21 +961,21 @@ private fun RemoteAccessCard(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(dotColor),
+                    .background(visual.dotColor),
             )
             NuvioText(
-                text = statusHeadline,
+                text = visual.headline,
                 style = NuvioTypography.KeyLabelCompact,
-                color = if (hasTunnel || tunnelStatus == "error") dotColor else scheme.textSecondary,
+                color = visual.headlineColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
         NuvioText(
-            text = statusDetail,
+            text = visual.detail,
             style = NuvioTypography.KeyShortcutBadge,
-            color = if (copiedNotice) scheme.statusOnline else scheme.textMuted,
+            color = visual.detailColor,
         )
 
         if (hasTunnel) {
@@ -907,9 +984,12 @@ private fun RemoteAccessCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SettingsButton(
-                    label = l10n("Connect remote", "Conectar remoto"),
+                    label = visual.connectLabel,
                     highlighted = true,
-                    onClick = { onConnectRemote(tunnelUrl!!) },
+                    onClick = {
+                        if (hapticsEnabled) Haptics.action(context)
+                        onConnectRemote(tunnelUrl!!)
+                    },
                     modifier = Modifier.weight(1.25f),
                 )
                 SettingsButton(

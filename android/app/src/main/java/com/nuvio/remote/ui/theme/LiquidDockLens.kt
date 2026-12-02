@@ -50,6 +50,14 @@ private const val MAX_VELOCITY_STRETCH = 0.18f
 private const val RESTING_PILL_FADE_THRESHOLD = 0.15f
 
 /**
+ * Maps a horizontal pointer coordinate inside the dock row to a continuous tab index `[0, tabCount - 1]`.
+ */
+fun computeDockFraction(xPx: Float, slotWidthPx: Float, tabCount: Int): Float {
+    if (slotWidthPx <= 1f || tabCount <= 1) return 0f
+    return ((xPx / slotWidthPx) - 0.5f).coerceIn(0f, (tabCount - 1).toFloat())
+}
+
+/**
  * Interactive drag & press physics state for `LiquidDockLens` (`DESIGN-SPEC §5.18.4`).
  */
 @Stable
@@ -60,6 +68,7 @@ class DampedDockDragState(
 ) {
     private val indexAnim = Animatable(initialIndex.toFloat())
     private val pressAnim = Animatable(0f)
+    private var lastDragFraction: Float = initialIndex.toFloat()
 
     var isDragging by mutableStateOf(false)
         private set
@@ -78,6 +87,7 @@ class DampedDockDragState(
     fun syncSelectedIndex(index: Int, reducedMotion: Boolean) {
         if (isDragging) return
         val target = index.coerceIn(0, tabCount - 1).toFloat()
+        lastDragFraction = target
         if (abs(indexAnim.targetValue - target) < 0.001f) return
         scope.launch {
             indexAnim.animateTo(target, NuvioMotion.spatialStandard(reducedMotion))
@@ -88,10 +98,11 @@ class DampedDockDragState(
         isDragging = true
         touchLocal = Offset(xPx, yPx)
         val frac = if (slotWidthPx > 1f) {
-            ((xPx / slotWidthPx) - 0.5f).coerceIn(0f, (tabCount - 1).toFloat())
+            computeDockFraction(xPx, slotWidthPx, tabCount)
         } else {
-            indexAnim.value
+            lastDragFraction
         }
+        lastDragFraction = frac
         scope.launch { indexAnim.snapTo(frac) }
         scope.launch {
             pressAnim.animateTo(
@@ -104,7 +115,8 @@ class DampedDockDragState(
     fun updateDrag(xPx: Float, yPx: Float, deltaX: Float, slotWidthPx: Float) {
         touchLocal = Offset(xPx, yPx)
         if (slotWidthPx > 1f) {
-            val frac = ((xPx / slotWidthPx) - 0.5f).coerceIn(0f, (tabCount - 1).toFloat())
+            val frac = computeDockFraction(xPx, slotWidthPx, tabCount)
+            lastDragFraction = frac
             scope.launch { indexAnim.snapTo(frac) }
             velocityStretch = (abs(deltaX) / (slotWidthPx * 0.65f)).coerceIn(0f, MAX_VELOCITY_STRETCH)
         }
@@ -113,7 +125,8 @@ class DampedDockDragState(
     fun endDrag(reducedMotion: Boolean): Int {
         isDragging = false
         velocityStretch = 0f
-        val targetIdx = indexAnim.value.roundToInt().coerceIn(0, tabCount - 1)
+        val targetIdx = lastDragFraction.roundToInt().coerceIn(0, tabCount - 1)
+        lastDragFraction = targetIdx.toFloat()
         scope.launch {
             indexAnim.animateTo(targetIdx.toFloat(), NuvioMotion.spatialStandard(reducedMotion))
         }

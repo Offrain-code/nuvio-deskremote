@@ -2,6 +2,7 @@ mod updater;
 
 use qrcode::render::svg;
 use qrcode::QrCode;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
@@ -234,6 +235,52 @@ async fn pick_nuvio_exe(app: AppHandle) -> Option<String> {
     .flatten()
 }
 
+fn default_autostart_enabled() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct CompanionProfile {
+    #[serde(default = "default_autostart_enabled")]
+    autostart: bool,
+}
+
+impl Default for CompanionProfile {
+    fn default() -> Self {
+        Self { autostart: true }
+    }
+}
+
+fn companion_profile_path() -> Option<PathBuf> {
+    let app_data = std::env::var("APPDATA").ok()?;
+    let trimmed = app_data.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(
+        PathBuf::from(trimmed)
+            .join("NuvioDeskRemote")
+            .join("companion-profile.json"),
+    )
+}
+
+fn load_companion_profile() -> Option<CompanionProfile> {
+    let path = companion_profile_path()?;
+    let raw = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str::<CompanionProfile>(&raw).ok()
+}
+
+fn save_companion_profile(profile: &CompanionProfile) {
+    if let Some(path) = companion_profile_path() {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(profile) {
+            let _ = std::fs::write(path, json);
+        }
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn autostart_marker_path() -> Option<PathBuf> {
     let app_data = std::env::var("APPDATA").ok()?;
@@ -259,13 +306,45 @@ fn mark_autostart_initialized() {
 }
 
 #[cfg(target_os = "windows")]
-fn ensure_default_autostart() {
-    let Some(marker) = autostart_marker_path() else {
-        return;
-    };
-    if marker.exists() {
-        return;
+fn apply_autostart_registry(enabled: bool) -> Result<(), String> {
+    if enabled {
+        let exe = strip_verbatim_prefix(std::env::current_exe().map_err(|e| e.to_string())?);
+        let val = format!("\"{}\" --minimized", exe.to_string_lossy());
+        let status = Command::new("reg.exe")
+            .args([
+                "add",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "NuvioDeskRemoteCompanion",
+                "/t",
+                "REG_SZ",
+                "/d",
+                &val,
+                "/f",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err("Failed to register Windows autostart entry".to_string());
+        }
+    } else {
+        let _ = Command::new("reg.exe")
+            .args([
+                "delete",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "NuvioDeskRemoteCompanion",
+                "/f",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
     }
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn sync_autostart_from_profile() {
     let is_dev_debug_exe = std::env::current_exe()
         .ok()
         .map(|p| {
@@ -276,13 +355,21 @@ fn ensure_default_autostart() {
     if is_dev_debug_exe {
         return;
     }
-    if set_autostart(true).is_ok() {
+    if let Some(profile) = load_companion_profile() {
+        let _ = apply_autostart_registry(profile.autostart);
+        return;
+    }
+    // First run or migration from <= v0.10.0: preserve user's existing registry choice or default to enabled
+    let marker_exists = autostart_marker_path().map(|p| p.exists()).unwrap_or(false);
+    let desired = if marker_exists { get_autostart() } else { true };
+    if apply_autostart_registry(desired).is_ok() {
         mark_autostart_initialized();
+        save_companion_profile(&CompanionProfile { autostart: desired });
     }
 }
 
 #[cfg(not(target_os = "windows"))]
-fn ensure_default_autostart() {}
+fn sync_autostart_from_profile() {}
 
 #[tauri::command]
 fn get_autostart() -> bool {
@@ -310,40 +397,9 @@ fn get_autostart() -> bool {
 fn set_autostart(enabled: bool) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        if enabled {
-            let exe = strip_verbatim_prefix(std::env::current_exe().map_err(|e| e.to_string())?);
-            let val = format!("\"{}\" --minimized", exe.to_string_lossy());
-            let status = Command::new("reg.exe")
-                .args([
-                    "add",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v",
-                    "NuvioDeskRemoteCompanion",
-                    "/t",
-                    "REG_SZ",
-                    "/d",
-                    &val,
-                    "/f",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .status()
-                .map_err(|e| e.to_string())?;
-            if !status.success() {
-                return Err("Failed to register Windows autostart entry".to_string());
-            }
-        } else {
-            let _ = Command::new("reg.exe")
-                .args([
-                    "delete",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v",
-                    "NuvioDeskRemoteCompanion",
-                    "/f",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .status();
-        }
+        apply_autostart_registry(enabled)?;
         mark_autostart_initialized();
+        save_companion_profile(&CompanionProfile { autostart: enabled });
     }
     Ok(())
 }
@@ -376,7 +432,7 @@ pub fn run() {
         .manage(updater::UpdateState::new())
         .setup(move |app| {
             let handle = app.handle().clone();
-            ensure_default_autostart();
+            sync_autostart_from_profile();
 
             // Launch the bundled Node.js Companion server hidden alongside the desktop app
             let companion_state = app.state::<CompanionProcess>();
@@ -488,4 +544,24 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn companion_profile_defaults_to_autostart_enabled() {
+        let profile: CompanionProfile = serde_json::from_str("{}").expect("valid empty profile json");
+        assert!(profile.autostart);
+        assert_eq!(CompanionProfile::default(), profile);
+    }
+
+    #[test]
+    fn companion_profile_round_trips_autostart_preference() {
+        let disabled = CompanionProfile { autostart: false };
+        let json = serde_json::to_string(&disabled).expect("serialize profile");
+        let parsed: CompanionProfile = serde_json::from_str(&json).expect("deserialize profile");
+        assert!(!parsed.autostart);
+    }
 }

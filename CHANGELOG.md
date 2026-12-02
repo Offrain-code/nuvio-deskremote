@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.10.1] - 2026-12-02
+
+### Added
+- **Persistent Windows Companion Profile (`desktop/src-tauri/src/lib.rs`, `nsis/hooks.nsh`):** Saved Windows Companion preferences (`autostart`) in `%APPDATA%\NuvioDeskRemote\companion-profile.json` and added `sync_autostart_from_profile()` on startup alongside an `$UpdateMode != 1` guard in `NSIS_HOOK_POSTUNINSTALL`, preserving "Start with Windows" automatically across in-place Companion updates.
+
+### Fixed
+- **Bottom Dock Tab Bounce on Direct Tap (`LiquidDockLens.kt`, `NuvioRemoteRoot.kt`):** Tracked `lastDragFraction` synchronously in `DampedDockDragState` and removed the duplicate `clickable` modifier from `DockTabButton` (preserving TalkBack `Role.Tab` semantics), fixing the bug where tapping directly on Settings or distant tabs bounced back to the previous tab.
+- **Off-LAN Remote Tunnel Connection Reliability (`NuvioConnection.kt`, `SettingsScreen.kt`):** Added a dedicated `10s` `tunnelClient` connect timeout for Cloudflare Quick Tunnel `wss://` routes over 4G/5G (keeping `3s` for LAN), preserved the active tunnel target when returning to foreground, and added live connecting/connected/error feedback inside the Remote Access card.
+
 ## [0.10.0] - 2026-12-02
 
 ### Added

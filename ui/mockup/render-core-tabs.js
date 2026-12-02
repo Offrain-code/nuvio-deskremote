@@ -87,10 +87,11 @@ function renderTopHud(scen, opts = {}) {
     `;
   }
 
+  const isLg3 = scen && scen.startsWith('glass-v3-');
   return `
     <div class="top-hud-wrap">
       <div class="top-pill">
-        <div class="top-pill-bg glass-regular elevated"></div>
+        <div class="top-pill-bg ${isLg3 ? 'lg3-glass-bar lg3-chromatic-rim' : 'glass-regular elevated'}"></div>
         <div class="hud-conn" onclick="goScenario('${scen === 'v060-multi-pc' ? 'ajustes' : 'v060-multi-pc'}')">
           <span class="status-dot" style="background:${(isOffline && meta.tab === 'ajustes') || scen === 'onboarding' ? 'var(--status-warn)' : 'var(--status-on)'};"></span>
           <span class="hud-conn-text">${

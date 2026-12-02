@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,9 +23,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,16 +55,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.nuvio.remote.connection.AppsSubTab
 import com.nuvio.remote.connection.ConnState
@@ -101,16 +110,29 @@ import com.nuvio.remote.ui.screens.TrackpadScreen
 import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
+import com.nuvio.remote.ui.theme.LiquidDockLensOverlay
+import com.nuvio.remote.ui.theme.LocalBackdropFreeze
+import com.nuvio.remote.ui.theme.LocalGlassBackdrop
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
+import com.nuvio.remote.ui.theme.LocalNuvioChromeInsets
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioAmbientBackdropStage
+import com.nuvio.remote.ui.theme.NuvioChromeInsets
+import com.nuvio.remote.ui.theme.NuvioGlassBlendGroup
+import com.nuvio.remote.ui.theme.NuvioGlassInteractionSpec
 import com.nuvio.remote.ui.theme.NuvioGlassTheme
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioGlassPress
+import com.nuvio.remote.ui.theme.recordNuvioBackdrop
+import com.nuvio.remote.ui.theme.registerInGlassBlendGroup
+import com.nuvio.remote.ui.theme.rememberDampedDockDragState
 import com.nuvio.remote.ui.theme.rememberGlassBackdropState
+import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
+import com.nuvio.remote.ui.theme.segmentedHorizontalDrag
 import com.nuvio.remote.update.AppUpdateController
 import com.nuvio.remote.update.ManualUpdateCheckStatus
 import com.nuvio.remote.webrtc.ScreenStreamController
@@ -144,7 +166,8 @@ fun NuvioRemoteRoot(
     }
     val updateUiState by updateController.uiState.collectAsState()
     val manualUpdateStatus by updateController.manualCheckStatus.collectAsState()
-    val backdropState = rememberGlassBackdropState()
+    val stageBackdropState = rememberGlassBackdropState()
+    val pageBackdropState = rememberGlassBackdropState()
 
     DisposableEffect(updateController) {
         onDispose { updateController.dispose() }
@@ -234,12 +257,25 @@ fun NuvioRemoteRoot(
         hapticsEnabled = hapticsEnabled,
         darkTheme = resolvedDarkTheme,
         colorTheme = appColorTheme,
-        backdropState = backdropState,
+        backdropState = stageBackdropState,
         resolvedLanguage = resolvedLanguage,
     ) {
         val reducedMotion = LocalReducedMotion.current
+        val freeze = LocalBackdropFreeze.current
         val ambientState = if (currentRoute is NuvioRoute.Remote) serverState else NuvioScreenState.HOME
         val enableAmbientDrift = !isCinemaMode && currentRoute !is NuvioRoute.Screen
+        var topChromeHeightPx by remember { mutableIntStateOf(0) }
+        var bottomDockHeightPx by remember { mutableIntStateOf(0) }
+
+        LaunchedEffect(currentRoute) {
+            freeze?.freezeForTransition()
+        }
+
+        val chromeInsets = rememberNuvioChromeInsets(
+            isScreenImmersive = isScreenImmersive,
+            topChromeHeightPx = topChromeHeightPx,
+            bottomDockHeightPx = bottomDockHeightPx,
+        )
 
         if (isCinemaMode) {
             CinemaDarkScreen(
@@ -250,125 +286,131 @@ fun NuvioRemoteRoot(
                 onExit = { isCinemaMode = false },
             )
         } else {
-            NuvioAmbientBackdropStage(
-                backdropState = backdropState,
-                activeContext = ambientState,
-                enableAmbientDrift = enableAmbientDrift,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (isScreenImmersive) {
-                                Modifier
-                            } else {
-                                Modifier.windowInsetsPadding(WindowInsets.systemBars)
-                            },
-                        ),
-                ) {
-                    if (!isScreenImmersive) {
-                        NuvioTopChromeSection(
-                            currentRoute = currentRoute,
-                            connState = connState,
-                            serverState = serverState,
-                            appsSubTab = activeAppsSubTab,
-                            pingMs = pingMs,
-                            isTunnelActive = isTunnelActive,
-                            curtainActive = curtainActive,
-                            activeMonitor = activeMonitor,
-                            lastError = lastError,
-                            hasSavedProfiles = savedProfiles.isNotEmpty(),
-                            privateListeningState = privateListeningState,
-                            activePcName = activePcName,
-                            hapticsEnabled = hapticsEnabled,
-                            onClearError = { conn.clearError() },
-                            onOpenMultiPc = { showMultiPcSheet = true },
-                            onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
-                            onSelectNuvioState = { conn.sendSetState(it) },
-                            onSelectAppsSubTab = { activeAppsSubTab = it },
-                            onAltTab = { conn.sendKey("AltTab") },
-                            onToggleCurtain = {
-                                val next = !curtainActive
-                                curtainActive = next
-                                conn.sendWindow(if (next) "curtain_on" else "curtain_off")
-                            },
-                            onSelectMonitor = { monitor ->
-                                activeMonitor = monitor
-                                appPrefs.screenMonitor = monitor
-                            },
-                            onOpenPrivateListening = { showPrivateListeningSheet = true },
-                            onStopPrivateListening = {
-                                conn.stopPrivateListening()
-                                showPrivateListeningSheet = false
-                            },
-                        )
+            CompositionLocalProvider(LocalNuvioChromeInsets provides chromeInsets) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Base recorded live page layer (ambient stage + route content) refracted by floating glass chrome
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .recordNuvioBackdrop(backdropState = pageBackdropState, freeze = freeze),
+                    ) {
+                        NuvioAmbientBackdropStage(
+                            backdropState = stageBackdropState,
+                            activeContext = ambientState,
+                            enableAmbientDrift = enableAmbientDrift,
+                            recordStageOnly = true,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            AnimatedContent(
+                                targetState = currentRoute,
+                                transitionSpec = {
+                                    val pair = NuvioMotion.morphEnter(reducedMotion) togetherWith
+                                        NuvioMotion.morphExit(reducedMotion)
+                                    pair.using(SizeTransform(clip = false))
+                                },
+                                label = "nuvio_route_transition",
+                                modifier = Modifier.fillMaxSize(),
+                            ) { route ->
+                                NuvioRouteHost(
+                                    route = route,
+                                    isScreenImmersive = isScreenImmersive,
+                                    conn = conn,
+                                    pairing = pairing,
+                                    appPrefs = appPrefs,
+                                    controller = controller,
+                                    connState = connState,
+                                    serverState = serverState,
+                                    appsSubTab = activeAppsSubTab,
+                                    wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
+                                    activeMonitor = activeMonitor,
+                                    onMonitorChange = { monitor ->
+                                        activeMonitor = monitor
+                                        appPrefs.screenMonitor = monitor
+                                    },
+                                    curtainActive = curtainActive,
+                                    onCurtainChange = { curtainActive = it },
+                                    textInputFocusTick = textInputFocusTick,
+                                    appLanguage = appLanguage,
+                                    onAppLanguageChange = onAppLanguageChange,
+                                    appThemeMode = appThemeMode,
+                                    onAppThemeModeChange = { nextTheme ->
+                                        appThemeMode = nextTheme
+                                        appPrefs.appThemeMode = nextTheme.wire
+                                    },
+                                    appColorTheme = appColorTheme,
+                                    onAppColorThemeChange = { nextColor ->
+                                        appColorTheme = nextColor
+                                        appPrefs.appColorTheme = nextColor.wire
+                                    },
+                                    trackpadLeftHanded = trackpadLeftHanded,
+                                    onTrackpadLeftHandedChange = { left ->
+                                        trackpadLeftHanded = left
+                                        appPrefs.trackpadLeftHanded = left
+                                    },
+                                    remoteSwipeMode = remoteSwipeMode,
+                                    onRemoteSwipeModeChange = { swipe ->
+                                        remoteSwipeMode = swipe
+                                        appPrefs.remoteSwipeMode = swipe
+                                    },
+                                    hapticsEnabled = hapticsEnabled,
+                                    onHapticsChange = onHapticsChange,
+                                    defaultProfile = defaultProfile,
+                                    onDefaultProfileChange = onDefaultProfileChange,
+                                    discovered = discovered,
+                                    onRefreshDiscovery = onRefreshDiscovery,
+                                    onConnect = onConnect,
+                                    onImmersiveChange = { isScreenImmersive = it },
+                                    onOpenPrivateListening = { showPrivateListeningSheet = true },
+                                    onOpenCinemaMode = { isCinemaMode = true },
+                                    onNavigateTab = ::navigateToTab,
+                                    installedVersion = updateController.installedVersion,
+                                    manualUpdateStatus = manualUpdateStatus,
+                                    onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
+                                )
+                            }
+                        }
                     }
 
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                        AnimatedContent(
-                            targetState = currentRoute,
-                            transitionSpec = {
-                                val pair = NuvioMotion.morphEnter(reducedMotion) togetherWith
-                                    NuvioMotion.morphExit(reducedMotion)
-                                pair.using(SizeTransform(clip = false))
-                            },
-                            label = "nuvio_route_transition",
-                        ) { route ->
-                            NuvioRouteHost(
-                                route = route,
-                                conn = conn,
-                                pairing = pairing,
-                                appPrefs = appPrefs,
-                                controller = controller,
+                    // Floating glass chrome and dialogs sit outside recordNuvioBackdrop and refract pageBackdropState
+                    CompositionLocalProvider(LocalGlassBackdrop provides pageBackdropState) {
+                        NuvioFloatingTopChrome(
+                            visible = !isScreenImmersive,
+                            onHeightChange = { topChromeHeightPx = it },
+                        ) {
+                            NuvioTopChromeSection(
+                                currentRoute = currentRoute,
                                 connState = connState,
                                 serverState = serverState,
                                 appsSubTab = activeAppsSubTab,
-                                wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
+                                pingMs = pingMs,
+                                isTunnelActive = isTunnelActive,
+                                curtainActive = curtainActive,
                                 activeMonitor = activeMonitor,
-                                onMonitorChange = { monitor ->
+                                lastError = lastError,
+                                hasSavedProfiles = savedProfiles.isNotEmpty(),
+                                privateListeningState = privateListeningState,
+                                activePcName = activePcName,
+                                hapticsEnabled = hapticsEnabled,
+                                onClearError = { conn.clearError() },
+                                onOpenMultiPc = { showMultiPcSheet = true },
+                                onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
+                                onSelectNuvioState = { conn.sendSetState(it) },
+                                onSelectAppsSubTab = { activeAppsSubTab = it },
+                                onAltTab = { conn.sendKey("AltTab") },
+                                onToggleCurtain = {
+                                    val next = !curtainActive
+                                    curtainActive = next
+                                    conn.sendWindow(if (next) "curtain_on" else "curtain_off")
+                                },
+                                onSelectMonitor = { monitor ->
                                     activeMonitor = monitor
                                     appPrefs.screenMonitor = monitor
                                 },
-                                curtainActive = curtainActive,
-                                onCurtainChange = { curtainActive = it },
-                                textInputFocusTick = textInputFocusTick,
-                                appLanguage = appLanguage,
-                                onAppLanguageChange = onAppLanguageChange,
-                                appThemeMode = appThemeMode,
-                                onAppThemeModeChange = { nextTheme ->
-                                    appThemeMode = nextTheme
-                                    appPrefs.appThemeMode = nextTheme.wire
-                                },
-                                appColorTheme = appColorTheme,
-                                onAppColorThemeChange = { nextColor ->
-                                    appColorTheme = nextColor
-                                    appPrefs.appColorTheme = nextColor.wire
-                                },
-                                trackpadLeftHanded = trackpadLeftHanded,
-                                onTrackpadLeftHandedChange = { left ->
-                                    trackpadLeftHanded = left
-                                    appPrefs.trackpadLeftHanded = left
-                                },
-                                remoteSwipeMode = remoteSwipeMode,
-                                onRemoteSwipeModeChange = { swipe ->
-                                    remoteSwipeMode = swipe
-                                    appPrefs.remoteSwipeMode = swipe
-                                },
-                                hapticsEnabled = hapticsEnabled,
-                                onHapticsChange = onHapticsChange,
-                                defaultProfile = defaultProfile,
-                                onDefaultProfileChange = onDefaultProfileChange,
-                                discovered = discovered,
-                                onRefreshDiscovery = onRefreshDiscovery,
-                                onConnect = onConnect,
-                                onImmersiveChange = { isScreenImmersive = it },
                                 onOpenPrivateListening = { showPrivateListeningSheet = true },
-                                onOpenCinemaMode = { isCinemaMode = true },
-                                onNavigateTab = ::navigateToTab,
-                                installedVersion = updateController.installedVersion,
-                                manualUpdateStatus = manualUpdateStatus,
-                                onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
+                                onStopPrivateListening = {
+                                    conn.stopPrivateListening()
+                                    showPrivateListeningSheet = false
+                                },
                             )
                         }
 
@@ -376,44 +418,48 @@ fun NuvioRemoteRoot(
                             currentRoute = currentRoute,
                             conn = conn,
                         )
-                    }
 
-                    if (!isScreenImmersive) {
-                        NuvioGlassDock(
-                            selectedTab = currentRoute.tab,
-                            onSelectTab = ::navigateToTab,
+                        // Floating bottom glass dock with LiquidDockLens
+                        NuvioFloatingBottomDock(
+                            visible = !isScreenImmersive,
+                            onHeightChange = { bottomDockHeightPx = it },
+                        ) {
+                            NuvioGlassDock(
+                                selectedTab = currentRoute.tab,
+                                onSelectTab = ::navigateToTab,
+                            )
+                        }
+
+                        AutoUpdateDialog(
+                            state = updateUiState,
+                            onUpdateNow = { updateController.startDownload() },
+                            onLater = { updateController.dismissLater() },
+                            onCancelDownload = { updateController.cancelDownload() },
+                            onInstallNow = { updateController.installReadyApk() },
+                            onRetry = { updateController.retry() },
+                            onCloseError = { updateController.closeModal() },
+                        )
+
+                        Phase3EcosystemDialogsHost(
+                            showMultiPcSheet = showMultiPcSheet,
+                            showPrivateListeningSheet = showPrivateListeningSheet,
+                            profiles = savedProfiles,
+                            activeProfileId = activeProfileId,
+                            activePcName = activePcName,
+                            conn = conn,
+                            connState = connState,
+                            pingMs = pingMs,
+                            privateListeningState = privateListeningState,
+                            pairing = pairing,
+                            appPrefs = appPrefs,
+                            onProfilesChanged = { profilesRevision += 1 },
+                            onConnect = onConnect,
+                            onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
+                            onDismissMultiPc = { showMultiPcSheet = false },
+                            onDismissPrivateListening = { showPrivateListeningSheet = false },
                         )
                     }
                 }
-
-                AutoUpdateDialog(
-                    state = updateUiState,
-                    onUpdateNow = { updateController.startDownload() },
-                    onLater = { updateController.dismissLater() },
-                    onCancelDownload = { updateController.cancelDownload() },
-                    onInstallNow = { updateController.installReadyApk() },
-                    onRetry = { updateController.retry() },
-                    onCloseError = { updateController.closeModal() },
-                )
-
-                Phase3EcosystemDialogsHost(
-                    showMultiPcSheet = showMultiPcSheet,
-                    showPrivateListeningSheet = showPrivateListeningSheet,
-                    profiles = savedProfiles,
-                    activeProfileId = activeProfileId,
-                    activePcName = activePcName,
-                    conn = conn,
-                    connState = connState,
-                    pingMs = pingMs,
-                    privateListeningState = privateListeningState,
-                    pairing = pairing,
-                    appPrefs = appPrefs,
-                    onProfilesChanged = { profilesRevision += 1 },
-                    onConnect = onConnect,
-                    onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
-                    onDismissMultiPc = { showMultiPcSheet = false },
-                    onDismissPrivateListening = { showPrivateListeningSheet = false },
-                )
             }
         }
     }
@@ -658,6 +704,7 @@ private fun Phase3NuvioOverlaysHost(currentRoute: NuvioRoute, conn: NuvioConnect
 @Composable
 private fun NuvioRouteHost(
     route: NuvioRoute,
+    isScreenImmersive: Boolean,
     conn: NuvioConnection,
     pairing: PairingManager,
     appPrefs: AppPrefs,
@@ -696,7 +743,20 @@ private fun NuvioRouteHost(
     manualUpdateStatus: ManualUpdateCheckStatus,
     onCheckForUpdates: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    val chromeInsets = LocalNuvioChromeInsets.current
+    val isCockpitRoute = route is NuvioRoute.Remote ||
+        route is NuvioRoute.Trackpad ||
+        (route is NuvioRoute.Screen && !isScreenImmersive)
+    val routeModifier = if (isCockpitRoute) {
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(top = chromeInsets.topBarHeight, bottom = chromeInsets.bottomDockHeight)
+    } else {
+        Modifier.fillMaxSize()
+    }
+    Box(modifier = routeModifier) {
         when (route) {
             NuvioRoute.Remote -> RemoteScreen(
                 serverState = serverState,
@@ -899,45 +959,53 @@ private fun TopBarContextSlot(
                 onSelectAppsSubTab(target)
             },
         )
-        NuvioRoute.Trackpad -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TopActionPill(
-                label = "Alt+Tab",
-                icon = Icons.Rounded.SwapHoriz,
-                active = false,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onAltTab()
-                },
-            )
-            TopActionPill(
-                label = l10n("Curtain", "Cortina"),
-                icon = Icons.Rounded.VisibilityOff,
-                active = curtainActive,
-                onClick = {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    onToggleCurtain()
-                },
-            )
+        NuvioRoute.Trackpad -> NuvioGlassBlendGroup(blendRadius = 12.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TopActionPill(
+                    label = "Alt+Tab",
+                    icon = Icons.Rounded.SwapHoriz,
+                    active = false,
+                    blendShapeId = "pc_alttab",
+                    onClick = {
+                        if (hapticsEnabled) Haptics.action(context)
+                        onAltTab()
+                    },
+                )
+                TopActionPill(
+                    label = l10n("Curtain", "Cortina"),
+                    icon = Icons.Rounded.VisibilityOff,
+                    active = curtainActive,
+                    blendShapeId = "pc_curtain",
+                    onClick = {
+                        if (hapticsEnabled) Haptics.toggle(context)
+                        onToggleCurtain()
+                    },
+                )
+            }
         }
-        NuvioRoute.Screen -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TopActionPill(
-                label = "PC 1",
-                icon = null,
-                active = activeMonitor == 1,
-                onClick = {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    onSelectMonitor(1)
-                },
-            )
-            TopActionPill(
-                label = "TV 2",
-                icon = null,
-                active = activeMonitor == 2,
-                onClick = {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    onSelectMonitor(2)
-                },
-            )
+        NuvioRoute.Screen -> NuvioGlassBlendGroup(blendRadius = 12.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TopActionPill(
+                    label = "PC 1",
+                    icon = null,
+                    active = activeMonitor == 1,
+                    blendShapeId = "pc_mon1",
+                    onClick = {
+                        if (hapticsEnabled) Haptics.toggle(context)
+                        onSelectMonitor(1)
+                    },
+                )
+                TopActionPill(
+                    label = "TV 2",
+                    icon = null,
+                    active = activeMonitor == 2,
+                    blendShapeId = "pc_mon2",
+                    onClick = {
+                        if (hapticsEnabled) Haptics.toggle(context)
+                        onSelectMonitor(2)
+                    },
+                )
+            }
         }
         NuvioRoute.Settings -> Box(
             modifier = Modifier
@@ -1001,7 +1069,11 @@ private fun NuvioModeSegmentedControl(serverState: NuvioScreenState, onSelectSta
     Box(
         modifier = Modifier
             .height(48.dp)
-            .wrapContentWidth(),
+            .wrapContentWidth()
+            .segmentedHorizontalDrag(items.size) { idx ->
+                val target = items.getOrNull(idx)?.second ?: return@segmentedHorizontalDrag
+                if (target != serverState) onSelectState(target)
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -1073,7 +1145,11 @@ private fun AppsSubTabSegmentedControl(selectedTab: AppsSubTab, onSelect: (AppsS
     Box(
         modifier = Modifier
             .height(48.dp)
-            .wrapContentWidth(),
+            .wrapContentWidth()
+            .segmentedHorizontalDrag(tabs.size) { idx ->
+                val target = tabs.getOrNull(idx) ?: return@segmentedHorizontalDrag
+                if (target != selectedTab) onSelect(target)
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
@@ -1136,12 +1212,20 @@ private fun AppsSubTabSegmentedControl(selectedTab: AppsSubTab, onSelect: (AppsS
 }
 
 @Composable
-private fun TopActionPill(label: String, icon: ImageVector?, active: Boolean, onClick: () -> Unit) {
+private fun TopActionPill(
+    label: String,
+    icon: ImageVector?,
+    active: Boolean,
+    blendShapeId: String? = null,
+    onClick: () -> Unit,
+) {
     val scheme = LocalNuvioColors.current
     val fgColor = if (active) scheme.pillActiveFg else scheme.textPrimary
+    val pressState = rememberNuvioGlassPressState(growthDp = 14.dp)
     Box(
         modifier = Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .nuvioGlassPress(state = pressState, inflate = true)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1152,18 +1236,30 @@ private fun TopActionPill(label: String, icon: ImageVector?, active: Boolean, on
         Row(
             modifier = Modifier
                 .height(34.dp)
-                .clip(CircleShape)
                 .then(
                     if (active) {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
+                        Modifier
+                            .registerInGlassBlendGroup(
+                                blendShapeId = blendShapeId,
+                                pressed = pressState.isPressed,
+                                pressState = pressState,
+                            )
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
+                                ),
+                            )
+                    } else {
+                        Modifier.nuvioGlass(
+                            shape = CircleShape,
+                            variant = GlassVariant.REGULAR,
+                            interaction = NuvioGlassInteractionSpec(
+                                isButton = true,
+                                pressState = pressState,
+                                blendShapeId = blendShapeId,
                             ),
                         )
-                    } else {
-                        Modifier
-                            .background(scheme.contentCellSurface)
-                            .border(1.dp, scheme.contentBorder, CircleShape)
                     },
                 )
                 .padding(horizontal = 10.dp),
@@ -1224,36 +1320,47 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
     val hapticsEnabled = LocalHapticsEnabled.current
     val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
+    val density = LocalDensity.current
     val tabs = NuvioTab.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    val dragState = rememberDampedDockDragState(selectedIndex = selectedIndex, tabCount = tabs.size)
+    val tabsReplicaLayer = rememberGraphicsLayer()
+
+    LaunchedEffect(selectedIndex, reducedMotion) {
+        dragState.syncSelectedIndex(selectedIndex, reducedMotion)
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { clip = false }
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
+                .graphicsLayer { clip = false }
                 .nuvioGlass(
                     shape = CircleShape,
                     variant = GlassVariant.REGULAR,
                     elevated = true,
+                    interaction = NuvioGlassInteractionSpec(sheet = false),
                 )
                 .padding(horizontal = 5.dp),
         ) {
             val slotWidth = maxWidth / tabs.size
-            val slotWidthPx = with(LocalDensity.current) { slotWidth.toPx() }
-            val pillIndexAnim by animateFloatAsState(
-                targetValue = selectedIndex.toFloat(),
-                animationSpec = NuvioMotion.smoothSpring(reducedMotion),
-                label = "dock_pill_offset",
-            )
+            val slotWidthPx = with(density) { slotWidth.toPx() }
+            val dockHeightPx = with(density) { 56.dp.toPx() }
+
+            // Resting high-contrast pill (fades out cleanly during first 15% of pressProgress)
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .graphicsLayer { translationX = pillIndexAnim * slotWidthPx }
+                    .graphicsLayer {
+                        translationX = dragState.currentPosition * slotWidthPx
+                        alpha = if (reducedMotion) 1f else dragState.restingPillAlpha
+                    }
                     .width(slotWidth)
                     .height(44.dp)
                     .clip(CircleShape)
@@ -1263,17 +1370,56 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
                         ),
                     ),
             )
+
+            // Interactive tab row recorded into tabsReplicaLayer for LiquidDockLens optical magnification
             Row(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth()
-                    .height(48.dp),
+                    .height(48.dp)
+                    .pointerInput(tabs, slotWidthPx, reducedMotion) {
+                        awaitPointerEventScope {
+                            var activeDrag = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: continue
+                                if (change.pressed) {
+                                    val dx = change.position.x - change.previousPosition.x
+                                    if (!activeDrag) {
+                                        activeDrag = true
+                                        dragState.startDrag(
+                                            change.position.x,
+                                            change.position.y,
+                                            slotWidthPx,
+                                            reducedMotion,
+                                        )
+                                    } else {
+                                        dragState.updateDrag(change.position.x, change.position.y, dx, slotWidthPx)
+                                    }
+                                } else if (activeDrag) {
+                                    activeDrag = false
+                                    val targetIdx = dragState.endDrag(reducedMotion)
+                                    val targetTab = tabs.getOrNull(targetIdx) ?: selectedTab
+                                    if (hapticsEnabled) Haptics.tab(context)
+                                    onSelectTab(targetTab)
+                                }
+                            }
+                        }
+                    }
+                    .drawWithContent {
+                        val w = size.width.toInt().coerceAtLeast(1)
+                        val h = size.height.toInt().coerceAtLeast(1)
+                        tabsReplicaLayer.record(size = IntSize(w, h)) {
+                            this@drawWithContent.drawContent()
+                        }
+                        drawLayer(tabsReplicaLayer)
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { item ->
                     DockTabButton(
                         tab = item,
-                        selected = item == selectedTab,
+                        selected = item == selectedTab && dragState.pressProgress < 0.25f,
                         reducedMotion = reducedMotion,
                         modifier = Modifier.weight(1f).height(48.dp),
                         onClick = {
@@ -1283,6 +1429,16 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
                     )
                 }
             }
+
+            // Crystalline LiquidDockLens droplet (1.34x, blur 8dp->0dp,
+            // chromatic dispersion + 1.18x icon magnification)
+            LiquidDockLensOverlay(
+                dragState = dragState,
+                slotWidthPx = slotWidthPx,
+                dockHeightPx = dockHeightPx,
+                tabsReplicaLayer = tabsReplicaLayer,
+                modifier = Modifier.align(Alignment.TopStart),
+            )
         }
     }
 }
@@ -1369,4 +1525,50 @@ private fun formatConnectionStatus(
     is ConnState.Connecting -> l10n(lang, "Connecting…", "Conectando…")
     is ConnState.Failed -> l10n(lang, "Offline", "Sem conexão")
     is ConnState.Disconnected -> l10n(lang, "Pair PC", "Parear PC")
+}
+
+@Composable
+private fun rememberNuvioChromeInsets(
+    isScreenImmersive: Boolean,
+    topChromeHeightPx: Int,
+    bottomDockHeightPx: Int,
+): NuvioChromeInsets {
+    if (isScreenImmersive) return NuvioChromeInsets()
+    val density = LocalDensity.current
+    return NuvioChromeInsets(
+        topBarHeight = with(density) { topChromeHeightPx.toDp() }.coerceAtLeast(68.dp),
+        bottomDockHeight = with(density) { bottomDockHeightPx.toDp() }.coerceAtLeast(72.dp),
+    )
+}
+
+@Composable
+private fun BoxScope.NuvioFloatingTopChrome(
+    visible: Boolean,
+    onHeightChange: (Int) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (!visible) return
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .onSizeChanged { onHeightChange(it.height) },
+    ) { content() }
+}
+
+@Composable
+private fun BoxScope.NuvioFloatingBottomDock(
+    visible: Boolean,
+    onHeightChange: (Int) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (!visible) return
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .onSizeChanged { onHeightChange(it.height) },
+    ) { content() }
 }

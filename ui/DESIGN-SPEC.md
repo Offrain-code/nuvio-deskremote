@@ -158,6 +158,7 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
 | [specs/06-v070-fase4-mixer-zoom-polimento.md](specs/06-v070-fase4-mixer-zoom-polimento.md) | 5.15 | Modo PC, Modo Nuvio & Sistema | `v0.7.0` Fase 4: Mixer de Áudio do Windows + Troca de Saída (`PcAudioMixerSheet`), Pausa Automática em Ligação + Sleep Timer com Fade-Out (`60s`), Zoom com `Seguir cursor` na aba `Tela` e polimento Liquid Glass 60fps. |
 | [specs/08-tv-cast-aba-tela.md](specs/08-tv-cast-aba-tela.md) | 5.16 | Modo PC Exclusivo (Aba `Tela`) | **TV Cast na LAN** (DLNA, Chromecast e Navegador da TV `/tv`): botão `Cast` (inativo/transmitindo) em retrato e barra `CLEAR` de tela cheia, `TvCastSheetDialog` (`REGULAR` + alça `36×4.dp`), `TvCastActiveBanner` opaco, estados buscando/vazio/erro e textos PT-BR/EN. |
 | [specs/09-temas-de-cor-e-motion-v2.md](specs/09-temas-de-cor-e-motion-v2.md) | 5.17 | Sistema, Modo Nuvio & Modo PC | **Temas de Cor Orgânicos (`AppColorTheme`) & `NuvioMotion 2.0` (60–120fps):** 6 paletas Dark/Light (`Obsidian`, `Ultraviolet`, `Sea Glass`, `Glacier Sky`, `Peach Sunset`, `Champagne Haze`) no palco ambiente com vidro 100% neutro, seletor `2×3` em `Configurações` e coreografia física (Springs Espaciais vs Efeito, Micro-Tilt 3D D-Pad, `SharedTransitionLayout` e `Silk Ambient Drift`). |
+| [specs/10-liquid-glass-v3-optica-e-interacao.md](specs/10-liquid-glass-v3-optica-e-interacao.md) | 5.18 | Sistema, Modo Nuvio & Modo PC | **Liquid Glass v3 (Óptica Real AGSL, Lupa `LiquidDockLens`, Press `+17dp` & 60–120fps):** captura ao vivo da página (`NuvioLivePageBackdrop` em `Box` sobreposto), shader 3D com refração/dispersão cromática/Fresnel/`TouchRimGlint`, lupa cristalina interativa no dock, conservação de volume + `GlassBlendGroup` e orçamento `backdropScale` + `BackdropTransitionFreeze`. |
 
 ### 5.16 TV Cast na Aba `Tela` — Anatomia, Estados, Banner Ativo e Tokens (Resumo Direto)
 
@@ -200,6 +201,20 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
    - **Springs de Efeito (sem overshoot, `damping = 1.0f`):** `effectFast = spring(1.0f, 500f)` (opacidade/brilho especular) e `themeCrossfade = spring(1.0f, 220f)` (`animateColorAsState` ao trocar tema).
    - **Micro-Tilt 3D no D-Pad & Rockers:** `graphicsLayer { rotationX/Y = ±3.5°; scale = 0.988f; cameraDistance = 14f * density }` + arco especular direcional na borda pressionada (`OK` comprime concêntrico a `0.93f`).
    - **Morphing `SharedTransitionLayout` & `Silk Ambient Drift`:** continuidade espacial `AppsPersistentMiniPlayer` ↔ `PlayerNowPlayingDock` e pílulas ↔ `Sheets`; deriva orgânica lenta (`18s`, `±6%`) dos glows no palco, **pausada obrigatoriamente** em `?rm=1`, `Modo Cinema OLED`, `ScreenShare` ativo e segundo plano.
+
+### 5.18 Liquid Glass v3 — Captura Real de Página, Motor Óptico AGSL, Lupa `LiquidDockLens` & Fusão Tátil (Resumo Direto)
+
+> Especificação óptica completa, parâmetros AGSL (`SOURCE_SINGLE_ONE` e `SOURCE_BLEND_GROUP`), estados da lupa interativa do dock, física `NuvioGlassPress` (`+14..17.dp`, `volumeScale`, `FingerGlow`, `TouchRimGlint`), `NuvioGlassBlendGroup`, `BackdropTransitionFreeze` e mapeamento de arquivos em **[specs/10-liquid-glass-v3-optica-e-interacao.md](specs/10-liquid-glass-v3-optica-e-interacao.md)**.
+
+1. **Captura Real da Árvore (`NuvioLivePageBackdrop` em `Box` Sobreposto — Zero Material 3):**
+   - `NuvioRemoteRoot.kt` substitui a `Column` rígida por um `Box` onde `NuvioAmbientBackdropStage` + `NuvioRouteHost` são gravados ao vivo em `pageBackdrop` (`Shader.TileMode.MIRROR`), permitindo que pôsteres de `Apps`, capas de álbuns e cartões deslizem fisicamente por trás da `NuvioGlassTopBar` e do `NuvioGlassDock` (com `contentPadding` seguro nas extremidades). Em `Tela` (`SurfaceViewRenderer`), mantém a proibição de `pageBackdrop` sobre o vídeo WebRTC (`GlassVariant.CLEAR` com `+35%` scrim em cena clara).
+2. **Motor Óptico AGSL 3D + Frost Duplo (`cloud` + `ghost`):**
+   - Combina desfoque `cloud` + `ghost` (`0.30x` sigma) em `API 31+` com shader AGSL 3D em `API 33+`: SDF contínuo, bisel curvo (`thickness = 14..20.dp`), refração (`1.10f–1.14f`), dispersão cromática periférica controlada (`0.20f–0.40f` nas curvas), anel de Fresnel, `hairline` adaptativa à luminância de fundo e `TouchRimGlint` iluminando apenas o trecho de borda mais próximo do dedo.
+3. **Lupa Cristalina Interativa no Dock (`LiquidDockLens`) & Física de Botões (`NuvioGlassPress` + `GlassBlendGroup`):**
+   - Tocar ou arrastar no `NuvioGlassDock` expande a pílula em `1.34x` (`Modifier.layout` + `graphicsLayer`, zero recomposição), zera o blur até lente cristalina (`0.dp`), refrata o fundo + amplia os ícones das abas (`1.18x`) com dispersão sutil nas bordas e pousa na aba alvo com `spatialStandard`.
+   - Satélites, `NuvioKey` e chips inflam `+14..17.dp` no maior eixo com conservação de volume (`volumeScale`), `AmbientLift (+12%)`, `FingerGlow` aditivo e fusão líquida (`NuvioGlassBlendGroup` / `Modifier.gooey`) quando botões vizinhos se tocam sob pressão; D-Pad e rockers mantêm Micro-Tilt 3D `±3.5°` somado a `TouchRimGlint`.
+4. **Orçamento de GPU 60–120fps, Fallbacks (`API < 31 / 31–32 / 33+`) & `?rm=1`:**
+   - `glassResolutionScale` (`0.40f` em botões, rampa até `0.32f` em folhas), `BackdropTransitionFreeze` (`330ms` em trocas de rota e `280ms` em scroll), `GlassShaderWarmUp`, desarme automático em `isLowRamDevice` e congelamento total de expansões/deformações quando `LocalReducedMotion == true` (`?rm=1`).
 
 ---
 

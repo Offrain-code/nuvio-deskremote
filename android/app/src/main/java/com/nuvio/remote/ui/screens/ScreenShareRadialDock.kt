@@ -66,6 +66,7 @@ import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.nuvioGooey
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -119,11 +120,18 @@ internal fun ScreenShareRadialDock(
         val clampedX = orbX.coerceIn(edgeMarginPx, maxX)
         val clampedY = orbY.coerceIn(edgeMarginPx, maxY)
 
+        val radialGooey by animateFloatAsState(
+            targetValue = if (expanded) 1f else 0f,
+            animationSpec = NuvioMotion.spatialStandard(reducedMotion),
+            label = "radial_dock_gooey",
+        )
+
         if (expanded) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.24f))
+                    .nuvioGooey(progress = radialGooey)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

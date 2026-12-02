@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.10.0] - 2026-12-02
+
+### Added
+- **Liquid Glass v3 Live Page Backdrop & Floating Chrome (`NuvioGlassTheme.kt`, `NuvioGlassOptics.kt`, `NuvioRemoteRoot.kt`):** Migrated the root shell from a rigid `Column` to an overlaid `Box` with separated `stageBackdropState` (for internal route controls, preventing HWUI `RenderNode` cycles) and `pageBackdropState` (`recordNuvioBackdrop` for floating top chrome, bottom dock, and dialogs). Scrollable tabs (`AppsScreen`, `AppsWatchTab`, `AppsMusicTab`, `SettingsScreen`) now glide posters, album art, and cards physically underneath the floating glass bars, with the opaque `AppsPersistentMiniPlayer` overlaid above the dock.
+- **3D AGSL Optical Engine & Dual-Layer Frost (`NuvioLiquidShader.kt`):** Added dual-layer `cloud` + `ghost` (`0.30x` via `BlendMode.PLUS`) frost with `1.50x` saturation on API 31+, and 3D AGSL shaders (`SOURCE_SINGLE_ONE` and `SOURCE_BLEND_GROUP`) on API 33+ featuring exact rounded-box/capsule SDFs, curved bevel normals, refraction, peripheral chromatic dispersion, Fresnel rims, luminance-adaptive hairlines, and directional `TouchRimGlint`.
+- **Interactive `LiquidDockLens` & Segmented Drag (`LiquidDockLens.kt`):** Added a crystalline magnifying droplet (`1.34x` layout/GPU expansion, `8dp -> 0dp` blur clearing, `1.18x` icon magnification, velocity stretch) when pressing or dragging across the 5 bottom dock tabs, plus continuous horizontal drag selection on top-bar segmented switches.
+- **Tactile Press Physics, Smooth-Union Fusion & Gooey Transitions (`NuvioGlassInteraction.kt`, `NuvioGlassBlendGroup.kt`):** Added raw-stream `NuvioGlassPressState` (`+14..17dp` proportional inflation, volume-conserving drag tilt, `+12%` `AmbientLift`, additive `FingerGlow`, and `TouchRimGlint`), reactive `NuvioGlassBlendGroup` (`smin` smooth union across adjacent controls in PC Mode top pairs and Nuvio Player transport pills), and quantized `Modifier.nuvioGooey` (`>= 1px`) on `RemoteTextInputBar` (`More`) and `ScreenShareRadialDock`.
+- **60–120fps Performance Budget & Safe Fallbacks (`NuvioBackdropFreeze.kt`, `LiquidGlassV3Test.kt`):** Added lock-free `BackdropTransitionFreeze` (`330ms` route transition / `280ms` scroll hold), `glassResolutionScale` (`0.40x` buttons, `1.0x -> 0.32x` bars/sheets, `1.0x` pressed lens), `GlassShaderWarmUp` (`1×1px`), `GlassPerformanceGuard` (`isLowRamDevice` + session shader disarm on GPU driver exceptions), API 31–32 / API < 31 fallbacks, full `LocalReducedMotion` compliance, and unit tests (`LiquidGlassV3Test.kt`).
+
 ## [0.9.0] - 2026-11-30
 
 ### Added

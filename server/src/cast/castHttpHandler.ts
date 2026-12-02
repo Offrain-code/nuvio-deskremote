@@ -3,16 +3,39 @@ import * as http from 'node:http';
 import * as path from 'node:path';
 import type { CastStreamMuxer } from './castMuxer';
 import type { CastManager } from './castManager';
+import { isPrivateLanIpv4 } from './castDiscovery';
 import { renderTvWebReceiverHtml } from './tvWebReceiver';
 
 const HLS_ROUTE_RE = /^\/api\/v1\/cast\/hls\/([a-f0-9]{48})\/(index\.m3u8|seg_\d{5}\.ts)$/;
 const MPEGTS_ROUTE_RE = /^\/api\/v1\/cast\/ts\/([a-f0-9]{48})\/stream\.ts$/;
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-  'Access-Control-Allow-Headers': 'Range, Content-Type, Accept',
-};
+const ALLOWED_CAST_ORIGIN_HOSTS = new Set(['www.gstatic.com', 'localhost', '127.0.0.1']);
+
+export function isAllowedCastCorsOrigin(origin: string | undefined): boolean {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (ALLOWED_CAST_ORIGIN_HOSTS.has(host)) return true;
+    return parsed.protocol === 'http:' && isPrivateLanIpv4(host);
+  } catch {
+    return false;
+  }
+}
+
+function buildCastCorsHeaders(req: http.IncomingMessage): Record<string, string> {
+  const rawOrigin = Array.isArray(req.headers.origin) ? req.headers.origin[0] : req.headers.origin;
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Range, Content-Type, Accept',
+    Vary: 'Origin',
+  };
+  if (rawOrigin && isAllowedCastCorsOrigin(rawOrigin)) {
+    headers['Access-Control-Allow-Origin'] = rawOrigin;
+  }
+  return headers;
+}
 
 /**
  * Handles LAN-only TV cast stream HTTP routes:
@@ -109,9 +132,10 @@ export function handleCastStreamHttpRequest(
     return false;
   }
 
+  const corsHeaders = buildCastCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      ...CORS_HEADERS,
+      ...corsHeaders,
       'Access-Control-Max-Age': '600',
     });
     res.end();
@@ -119,7 +143,7 @@ export function handleCastStreamHttpRequest(
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+    res.writeHead(405, { ...corsHeaders, 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }));
     return true;
   }
@@ -128,14 +152,14 @@ export function handleCastStreamHttpRequest(
   if (hlsMatch) {
     const [, token, filename] = hlsMatch;
     if (!muxer.validateToken(token)) {
-      res.writeHead(403, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.writeHead(403, { ...corsHeaders, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'INVALID_CAST_TOKEN' }));
       return true;
     }
 
     const hlsDir = muxer.getHlsDir();
     if (!hlsDir) {
-      res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.writeHead(404, { ...corsHeaders, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'HLS_NOT_ACTIVE' }));
       return true;
     }
@@ -143,7 +167,7 @@ export function handleCastStreamHttpRequest(
     const filePath = path.join(hlsDir, filename);
     const resolved = path.resolve(filePath);
     if (!resolved.startsWith(path.resolve(hlsDir) + path.sep)) {
-      res.writeHead(403, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.writeHead(403, { ...corsHeaders, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'FORBIDDEN_PATH' }));
       return true;
     }
@@ -151,14 +175,14 @@ export function handleCastStreamHttpRequest(
     try {
       const stat = fs.statSync(resolved);
       if (!stat.isFile()) {
-        res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+        res.writeHead(404, { ...corsHeaders, 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'NOT_FOUND' }));
         return true;
       }
 
       const isPlaylist = filename.endsWith('.m3u8');
       res.writeHead(200, {
-        ...CORS_HEADERS,
+        ...corsHeaders,
         'Content-Type': isPlaylist ? 'application/vnd.apple.mpegurl' : 'video/mp2t',
         'Content-Length': String(stat.size),
         'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -170,7 +194,7 @@ export function handleCastStreamHttpRequest(
       const stream = fs.createReadStream(resolved);
       stream.on('error', () => {
         if (!res.headersSent) {
-          res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+          res.writeHead(404, { ...corsHeaders, 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'SEGMENT_EXPIRED' }));
         } else {
           res.destroy();
@@ -182,7 +206,7 @@ export function handleCastStreamHttpRequest(
       stream.pipe(res);
       return true;
     } catch {
-      res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.writeHead(404, { ...corsHeaders, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'NOT_FOUND' }));
       return true;
     }
@@ -192,19 +216,19 @@ export function handleCastStreamHttpRequest(
   if (tsMatch) {
     const [, token] = tsMatch;
     if (!muxer.validateToken(token)) {
-      res.writeHead(403, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.writeHead(403, { ...corsHeaders, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'INVALID_CAST_TOKEN' }));
       return true;
     }
 
     if (!muxer.isRunning()) {
-      res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.writeHead(404, { ...corsHeaders, 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'CAST_NOT_ACTIVE' }));
       return true;
     }
 
     const dlnaHeaders: Record<string, string> = {
-      ...CORS_HEADERS,
+      ...corsHeaders,
       'Content-Type': 'video/mpeg',
       'Cache-Control': 'no-store, no-cache, must-revalidate',
       'Connection': 'keep-alive',
@@ -227,7 +251,7 @@ export function handleCastStreamHttpRequest(
     return true;
   }
 
-  res.writeHead(404, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+  res.writeHead(404, { ...corsHeaders, 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ error: 'NOT_FOUND' }));
   return true;
 }

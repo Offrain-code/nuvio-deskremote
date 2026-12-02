@@ -84,7 +84,15 @@ async function run() {
       headers: { Origin: 'https://www.gstatic.com' },
     });
     assert.equal(optRes.status, 204);
-    assert.equal(optRes.headers['access-control-allow-origin'], '*');
+    assert.equal(optRes.headers['access-control-allow-origin'], 'https://www.gstatic.com');
+
+    // 5b. Untrusted external origin must NOT receive Access-Control-Allow-Origin
+    const evilOptRes = await requestHttp(boundPort, `/api/v1/cast/hls/${badToken}/index.m3u8`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(evilOptRes.status, 204);
+    assert.equal(evilOptRes.headers['access-control-allow-origin'], undefined);
 
     // 6. Start real FFmpeg muxer in `both` mode (HLS + MPEG-TS from single H.264+AAC encode)
     const snap = await muxer.start({ profile: '720p30', format: 'both', audio: false, videoSource: 'synthetic' });
@@ -117,7 +125,7 @@ async function run() {
       headers: { Origin: 'https://www.gstatic.com' },
     });
     assert.equal(m3u8Res.status, 200);
-    assert.equal(m3u8Res.headers['access-control-allow-origin'], '*');
+    assert.equal(m3u8Res.headers['access-control-allow-origin'], 'https://www.gstatic.com');
     const m3u8Text = m3u8Res.body.toString('utf8');
     assert.ok(m3u8Text.includes('#EXTM3U'), 'playlist must contain #EXTM3U');
     const segMatch = m3u8Text.match(/(seg_\d{5}\.ts)/);

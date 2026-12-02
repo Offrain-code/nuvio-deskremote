@@ -127,6 +127,7 @@ class ShareToPcActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(Intent.EXTRA_STREAM)
         } ?: return null
+        if (uri.scheme != "content") return null
         var name = "shared-file"
         var size = -1L
         runCatching {

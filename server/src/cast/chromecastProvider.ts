@@ -236,12 +236,15 @@ export class ChromecastSession {
   }
 
   private connectTls(host: string, port: number): Promise<void> {
+    if (!isPrivateLanIpv4(host)) {
+      return Promise.reject(new Error('Chromecast TLS connection refused: non-LAN host'));
+    }
     return new Promise((resolve, reject) => {
       const sock = tls.connect(
         {
           host,
           port,
-          // Chromecast devices use self-signed device certificates on LAN port 8009.
+          // Chromecast devices use self-signed device certificates on LAN port 8009 (LAN-only verified above).
           rejectUnauthorized: false,
         },
         () => {

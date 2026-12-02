@@ -97,6 +97,11 @@ class NuvioConnection(
         .retryOnConnectionFailure(true)
         .build()
 
+    // Cloudflare Quick Tunnel over 4G/5G needs a wider DNS + TLS + Upgrade window than LAN
+    private val tunnelClient = client.newBuilder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .build()
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val socketGen = AtomicInteger(0)
 
@@ -469,7 +474,11 @@ class NuvioConnection(
                 screenStop()
             }
         } else if (autoReconnect && (targetHost.isNotBlank() || preferredLanHost.isNotBlank())) {
-            val preferred = preferredLanHost.ifBlank { targetHost }
+            val preferred = if (isRemoteTunnelHost(targetHost)) {
+                targetHost
+            } else {
+                preferredLanHost.ifBlank { targetHost }
+            }
             if (_connState.value is ConnState.Connected) {
                 probeForegroundSocket(preferred)
             } else {
@@ -669,13 +678,20 @@ class NuvioConnection(
                 _connState.value = ConnState.Failed(
                     t.message ?: l10nCurrent("connection failed", "falha de conexão"),
                 )
+                if (isTunnel) {
+                    _lastError.value = l10nCurrent(
+                        "Remote tunnel failed. Check if Remote Access is active on your PC.",
+                        "Falha no túnel remoto. Verifique se o Acesso Remoto está ativo no PC.",
+                    )
+                }
                 if (autoReconnect) {
                     scheduleReconnect()
                 }
             }
         }
 
-        ws = client.newWebSocket(request, listener)
+        val activeClient = if (isTunnel) tunnelClient else client
+        ws = activeClient.newWebSocket(request, listener)
     }
 
     private fun startFrameDecoderLoop() {

@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -809,6 +815,7 @@ private fun NuvioRouteHost(
                 val tunnelUrl by conn.tunnelUrl.collectAsState()
                 val tunnelStatus by conn.tunnelStatus.collectAsState()
                 val tunnelError by conn.tunnelError.collectAsState()
+                val tunnelActive by conn.isTunnelActive.collectAsState()
                 SettingsScreen(
                     pairing = pairing,
                     bridge = conn.bridge,
@@ -818,6 +825,7 @@ private fun NuvioRouteHost(
                     tunnelUrl = tunnelUrl,
                     tunnelStatus = tunnelStatus,
                     tunnelError = tunnelError,
+                    isTunnelActive = tunnelActive,
                     onConnect = onConnect,
                     onDisconnect = { conn.disconnect() },
                     appLanguage = appLanguage,
@@ -1325,6 +1333,9 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
     val dragState = rememberDampedDockDragState(selectedIndex = selectedIndex, tabCount = tabs.size)
     val tabsReplicaLayer = rememberGraphicsLayer()
+    val latestOnSelectTab by rememberUpdatedState(onSelectTab)
+    val latestSelectedTab by rememberUpdatedState(selectedTab)
+    val latestHapticsEnabled by rememberUpdatedState(hapticsEnabled)
 
     LaunchedEffect(selectedIndex, reducedMotion) {
         dragState.syncSelectedIndex(selectedIndex, reducedMotion)
@@ -1399,9 +1410,9 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
                                 } else if (activeDrag) {
                                     activeDrag = false
                                     val targetIdx = dragState.endDrag(reducedMotion)
-                                    val targetTab = tabs.getOrNull(targetIdx) ?: selectedTab
-                                    if (hapticsEnabled) Haptics.tab(context)
-                                    onSelectTab(targetTab)
+                                    val targetTab = tabs.getOrNull(targetIdx) ?: latestSelectedTab
+                                    if (latestHapticsEnabled) Haptics.tab(context)
+                                    latestOnSelectTab(targetTab)
                                 }
                             }
                         }
@@ -1476,11 +1487,14 @@ private fun DockTabButton(
                 scaleY = scale
             }
             .clip(CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+                onClick(label = label) {
+                    onClick()
+                    true
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

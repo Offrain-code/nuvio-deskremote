@@ -106,4 +106,17 @@ class LiquidGlassV3Test {
         )
         assertEquals(base, reduced)
     }
+
+    @Test
+    fun dockFractionAndQuickTapResolveTargetTabSynchronously() {
+        val slotWidth = 100f
+        assertEquals(0f, computeDockFraction(xPx = 50f, slotWidthPx = slotWidth, tabCount = 5), 0.001f)
+        assertEquals(4f, computeDockFraction(xPx = 450f, slotWidthPx = slotWidth, tabCount = 5), 0.001f)
+
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        val dragState = DampedDockDragState(scope = scope, initialIndex = 0, tabCount = 5)
+        dragState.startDrag(xPx = 455f, yPx = 24f, slotWidthPx = slotWidth, reducedMotion = false)
+        val resolved = dragState.endDrag(reducedMotion = false)
+        assertEquals(4, resolved)
+    }
 }

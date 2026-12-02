@@ -2074,12 +2074,22 @@ export function validateNuvioExePath(rawPath: string | null): { ok: boolean; nor
   if (/[\r\n\0]/.test(clean) || clean.length > 512) {
     return { ok: false, normalized: null, error: 'Invalid executable path format.' };
   }
-  if (/^(\\\\|\/\/)/.test(clean) || !/^[a-zA-Z]:[\\/]/.test(clean)) {
-    return { ok: false, normalized: null, error: 'Path must be a local drive path to a Nuvio .exe executable.' };
-  }
-  const base = path.win32.basename(clean).toLowerCase();
-  if (!base.endsWith('.exe') || !base.includes('nuvio')) {
-    return { ok: false, normalized: null, error: 'Path must point to a Nuvio .exe executable.' };
+  if (process.platform === 'win32') {
+    if (/^(\\\\|\/\/)/.test(clean) || !/^[a-zA-Z]:[\\/]/.test(clean)) {
+      return { ok: false, normalized: null, error: 'Path must be a local drive path to a Nuvio .exe executable.' };
+    }
+    const base = path.win32.basename(clean).toLowerCase();
+    if (!base.endsWith('.exe') || !base.includes('nuvio')) {
+      return { ok: false, normalized: null, error: 'Path must point to a Nuvio .exe executable.' };
+    }
+  } else {
+    if (/^(\\\\|\/\/)/.test(clean) || !clean.startsWith('/')) {
+      return { ok: false, normalized: null, error: 'Path must be an absolute path to a Nuvio executable.' };
+    }
+    const base = path.posix.basename(clean).toLowerCase();
+    if (!base.includes('nuvio')) {
+      return { ok: false, normalized: null, error: 'Path must point to a Nuvio executable.' };
+    }
   }
   try {
     if (!fs.existsSync(clean) || !fs.statSync(clean).isFile()) {

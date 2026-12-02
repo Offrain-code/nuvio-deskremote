@@ -29,7 +29,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test test/nuvio-bridge.test.js test/webrtc-h264.test.js test/security.test.js test/win32-and-screen.test.js
+          node --test test/nuvio-bridge.test.js test/webrtc-h264.test.js test/security.test.js test/win32-and-screen.test.js test/linux-input.test.js test/linux-screen.test.js test/linux-audio.test.js
 
   android-gate:
     runs-on: ubuntu-latest
@@ -71,3 +71,35 @@ jobs:
             }
             exit $code
           }
+
+  server-test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install, build and test companion server (Linux)
+        working-directory: server
+        run: |
+          npm ci
+          npm run build
+          node --test test/nuvio-bridge.test.js test/webrtc-h264.test.js test/security.test.js test/linux-input.test.js test/linux-screen.test.js test/linux-audio.test.js
+
+  desktop-check-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux Tauri v2 system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Check Tauri v2 Rust crate (Linux)
+        working-directory: desktop/src-tauri
+        run: cargo test --lib --color never

@@ -56,18 +56,30 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
 }
 
+fn node_binary_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "node.exe"
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "node"
+    }
+}
+
 fn resolve_server_paths(app: &AppHandle) -> Option<(PathBuf, PathBuf, PathBuf)> {
+    let node_name = node_binary_name();
     // 1. Installed mode: bundled resources next to the executable (resources/server/)
     if let Ok(raw_res_dir) = app.path().resource_dir() {
         let res_dir = strip_verbatim_prefix(raw_res_dir);
         let srv_dir = res_dir.join("resources").join("server");
         let entry = srv_dir.join("dist").join("index.js");
         if entry.exists() {
-            let bundled_node = srv_dir.join("node.exe");
+            let bundled_node = srv_dir.join(node_name);
             let node = if bundled_node.exists() {
                 bundled_node
             } else {
-                PathBuf::from("node.exe")
+                PathBuf::from(node_name)
             };
             return Some((node, entry, srv_dir));
         }
@@ -80,7 +92,7 @@ fn resolve_server_paths(app: &AppHandle) -> Option<(PathBuf, PathBuf, PathBuf)> 
             let srv_dir = ancestor.join("server");
             let entry = srv_dir.join("dist").join("index.js");
             if entry.exists() {
-                return Some((PathBuf::from("node.exe"), entry, srv_dir));
+                return Some((PathBuf::from(node_name), entry, srv_dir));
             }
         }
     }
@@ -222,10 +234,20 @@ fn show_window_for_update(app: AppHandle) {
 #[tauri::command]
 async fn pick_nuvio_exe(app: AppHandle) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || {
-        app.dialog()
+        #[cfg(target_os = "windows")]
+        let picker = app
+            .dialog()
             .file()
             .set_title("Select Nuvio HTPC executable (Nuvio.exe)")
-            .add_filter("Windows Executable", &["exe"])
+            .add_filter("Windows Executable", &["exe"]);
+
+        #[cfg(not(target_os = "windows"))]
+        let picker = app
+            .dialog()
+            .file()
+            .set_title("Select Nuvio HTPC executable");
+
+        picker
             .blocking_pick_file()
             .and_then(|fp| fp.into_path().ok())
             .map(|p| strip_verbatim_prefix(p).to_string_lossy().to_string())
@@ -251,17 +273,35 @@ impl Default for CompanionProfile {
     }
 }
 
-fn companion_profile_path() -> Option<PathBuf> {
-    let app_data = std::env::var("APPDATA").ok()?;
-    let trimmed = app_data.trim();
-    if trimmed.is_empty() {
-        return None;
+fn companion_config_dir() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        let app_data = std::env::var("APPDATA").ok()?;
+        let trimmed = app_data.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        Some(PathBuf::from(trimmed).join("NuvioDeskRemote"))
     }
-    Some(
-        PathBuf::from(trimmed)
-            .join("NuvioDeskRemote")
-            .join("companion-profile.json"),
-    )
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+            let trimmed = xdg.trim();
+            if !trimmed.is_empty() {
+                return Some(PathBuf::from(trimmed).join("nuvio-deskremote"));
+            }
+        }
+        let home = std::env::var("HOME").ok()?;
+        let trimmed = home.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        Some(PathBuf::from(trimmed).join(".config").join("nuvio-deskremote"))
+    }
+}
+
+fn companion_profile_path() -> Option<PathBuf> {
+    Some(companion_config_dir()?.join("companion-profile.json"))
 }
 
 fn load_companion_profile() -> Option<CompanionProfile> {
@@ -368,7 +408,66 @@ fn sync_autostart_from_profile() {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+fn linux_autostart_desktop_path() -> Option<PathBuf> {
+    if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+        let trimmed = xdg.trim();
+        if !trimmed.is_empty() {
+            return Some(
+                PathBuf::from(trimmed)
+                    .join("autostart")
+                    .join("nuvio-deskremote.desktop"),
+            );
+        }
+    }
+    let home = std::env::var("HOME").ok()?;
+    let trimmed = home.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(
+        PathBuf::from(trimmed)
+            .join(".config")
+            .join("autostart")
+            .join("nuvio-deskremote.desktop"),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn apply_autostart_linux(enabled: bool) -> Result<(), String> {
+    let desktop_path = linux_autostart_desktop_path()
+        .ok_or_else(|| "Unable to resolve XDG autostart directory".to_string())?;
+    if enabled {
+        if let Some(parent) = desktop_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let content = format!(
+            "[Desktop Entry]\nType=Application\nName=Nuvio DeskRemote Companion\nExec=\"{}\" --minimized\nX-GNOME-Autostart-enabled=true\n",
+            exe.to_string_lossy()
+        );
+        std::fs::write(&desktop_path, content).map_err(|e| e.to_string())?;
+    } else if desktop_path.exists() {
+        let _ = std::fs::remove_file(&desktop_path);
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn sync_autostart_from_profile() {
+    let is_dev_debug_exe = std::env::current_exe()
+        .ok()
+        .map(|p| p.to_string_lossy().contains("/target/debug/"))
+        .unwrap_or(false);
+    if is_dev_debug_exe {
+        return;
+    }
+    if let Some(profile) = load_companion_profile() {
+        let _ = apply_autostart_linux(profile.autostart);
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn sync_autostart_from_profile() {}
 
 #[tauri::command]
@@ -386,19 +485,30 @@ fn get_autostart() -> bool {
             .output();
         return matches!(out, Ok(o) if o.status.success());
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    {
+        return linux_autostart_desktop_path()
+            .map(|p| p.exists())
+            .unwrap_or(false);
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         false
     }
 }
 
 #[tauri::command]
-#[cfg_attr(not(target_os = "windows"), allow(unused_variables))]
+#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(unused_variables))]
 fn set_autostart(enabled: bool) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
         apply_autostart_registry(enabled)?;
         mark_autostart_initialized();
+        save_companion_profile(&CompanionProfile { autostart: enabled });
+    }
+    #[cfg(target_os = "linux")]
+    {
+        apply_autostart_linux(enabled)?;
         save_companion_profile(&CompanionProfile { autostart: enabled });
     }
     Ok(())

@@ -40,6 +40,7 @@ export class H264Encoder {
         p.on('close', () => resolve(out));
         setTimeout(() => reject(new Error('encoder list probe timeout')), 10000);
       });
+      if (process.platform === 'linux') return 'libx264';
       return /h264_mf/.test(stdout) ? 'h264_mf' : 'libx264';
     } catch {
       return 'libx264';
@@ -138,15 +139,19 @@ function findSystemFfmpeg(): string | null {
   const envPath = process.env.FFMPEG_PATH?.trim();
   if (envPath && fs.existsSync(envPath)) return envPath;
 
-  const bundled = path.resolve(__dirname, '..', '..', 'bin', 'ffmpeg.exe');
+  const binName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  const bundled = path.resolve(__dirname, '..', '..', 'bin', binName);
   if (fs.existsSync(bundled)) return bundled;
 
-  const localAppData = process.env.LOCALAPPDATA ?? '';
-  const wingetLink = localAppData ? path.join(localAppData, 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe') : '';
-  if (wingetLink && fs.existsSync(wingetLink)) return wingetLink;
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA ?? '';
+    const wingetLink = localAppData ? path.join(localAppData, 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe') : '';
+    if (wingetLink && fs.existsSync(wingetLink)) return wingetLink;
+  }
 
   try {
-    const res = spawnSync('where.exe', ['ffmpeg.exe'], { encoding: 'utf8', windowsHide: true, timeout: 2000 });
+    const locator = process.platform === 'win32' ? 'where.exe' : 'which';
+    const res = spawnSync(locator, [binName], { encoding: 'utf8', windowsHide: true, timeout: 2000 });
     if (res.status === 0 && res.stdout) {
       const first = res.stdout.split(/\r?\n/).map((s) => s.trim()).find((s) => s.length > 0 && fs.existsSync(s));
       if (first) return first;
@@ -499,7 +504,41 @@ export interface H264StreamOpts {
   bitrateKbps: number;
 }
 
+export function buildLinuxX11GrabInputArgs(
+  opts: { width: number; height: number; fps: number; scaleTo: { width: number; height: number }; srcX?: number; srcY?: number },
+  pixFmt: 'nv12' | 'yuv420p',
+  displayEnv = process.env.DISPLAY,
+): { args: string[]; label: string; directCapture: boolean } {
+  const sw = Math.max(2, opts.scaleTo.width - (opts.scaleTo.width % 2));
+  const sh = Math.max(2, opts.scaleTo.height - (opts.scaleTo.height % 2));
+  const isUnscaled = sw === opts.width && sh === opts.height;
+  const vfChain = isUnscaled
+    ? `format=${pixFmt}`
+    : `scale=${sw}:${sh}:flags=fast_bilinear,format=${pixFmt}`;
+  const display = (displayEnv ?? ':0').trim() || ':0';
+  const sx = opts.srcX ?? 0;
+  const sy = opts.srcY ?? 0;
+  return {
+    directCapture: true,
+    label: `linux-x11grab(${display}+${sx},${sy})`,
+    args: [
+      '-hide_banner', '-loglevel', 'error',
+      '-probesize', '32', '-analyzeduration', '0', '-fpsprobesize', '0',
+      '-fflags', 'nobuffer', '-flags', 'low_delay',
+      '-f', 'x11grab',
+      '-draw_mouse', '0',
+      '-framerate', String(opts.fps),
+      '-video_size', `${opts.width}x${opts.height}`,
+      '-i', `${display}+${sx},${sy}`,
+      '-vf', vfChain,
+    ],
+  };
+}
+
 function buildH264CaptureInputArgs(opts: H264StreamOpts, pixFmt: 'nv12' | 'yuv420p'): { args: string[]; label: string; directCapture: boolean } {
+  if (process.platform === 'linux') {
+    return buildLinuxX11GrabInputArgs(opts, pixFmt);
+  }
   const sw = Math.max(2, opts.scaleTo.width - (opts.scaleTo.width % 2));
   const sh = Math.max(2, opts.scaleTo.height - (opts.scaleTo.height % 2));
   const isUnscaled = sw === opts.width && sh === opts.height;

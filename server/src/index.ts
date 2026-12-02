@@ -1,8 +1,9 @@
 import * as path from 'path';
 import { loadConfig, userConfigDir } from './config';
 import { error, info, initFileLog, warn } from './logger';
-import { Win32Bindings, loadWin32 } from './injection/win32';
+import { Win32Bindings, createStubWin32Bindings, loadWin32 } from './injection/win32';
 import { InputInjector } from './injection/input';
+import { LinuxInputInjector, detectLinuxSession } from './injection/linuxInput';
 import { ScreenStateMachine } from './state';
 import { NuvioLogTail } from './logtail';
 import { NuvioBridge } from './nuvioBridge';
@@ -11,6 +12,10 @@ import { CastManager } from './cast';
 import { CompanionServer, pickLanIp } from './wsServer';
 
 function loadBindings(): Win32Bindings {
+  if (process.platform !== 'win32') {
+    warn(`platform "${process.platform}": Win32 bindings disabled (Linux Phase 1 mode — Nuvio Bridge active)`);
+    return createStubWin32Bindings();
+  }
   try {
     return loadWin32();
   } catch (err) {
@@ -20,8 +25,8 @@ function loadBindings(): Win32Bindings {
 }
 
 function main(): void {
-  if (process.platform !== 'win32') {
-    error('Companion server is Windows-only (user32/koffi). Exiting.');
+  if (process.platform !== 'win32' && process.platform !== 'linux') {
+    error(`Unsupported platform "${process.platform}". Supported: win32, linux. Exiting.`);
     process.exit(1);
   }
 
@@ -36,7 +41,13 @@ function main(): void {
   const bind = loadBindings();
 
   const state = new ScreenStateMachine();
-  const injector = new InputInjector(bind, cfg.nuvioWindowTitle, cfg.nuvioExePath);
+  const injector =
+    process.platform === 'linux'
+      ? new LinuxInputInjector(bind, cfg.nuvioWindowTitle, cfg.nuvioExePath)
+      : new InputInjector(bind, cfg.nuvioWindowTitle, cfg.nuvioExePath);
+  if (process.platform === 'linux') {
+    info(`linux: input backend initialized (session=${detectLinuxSession()})`);
+  }
   const screen = new ScreenServer(cfg, bind);
   const castManager = new CastManager({
     bind,

@@ -68,7 +68,7 @@ jobs:
           path: desktop/src-tauri/target/release/bundle/nsis/*.exe
 
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Install Linux Tauri v2 system dependencies
@@ -89,10 +89,20 @@ jobs:
         run: bash ./desktop/scripts/prepare-bundle.sh
       - name: Build Linux AppImage and DEB packages
         working-directory: desktop
+        shell: bash
         env:
           NO_STRIP: "true"
           APPIMAGE_EXTRACT_AND_RUN: "1"
-        run: npx --yes @tauri-apps/cli@^2 build --bundles appimage,deb
+        run: |
+          set +e
+          npx --yes @tauri-apps/cli@^2 build --bundles appimage,deb 2>&1 | tee tauri-linux-build.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            tail -n 20 tauri-linux-build.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit "$code"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: nuvio-deskremote-linux

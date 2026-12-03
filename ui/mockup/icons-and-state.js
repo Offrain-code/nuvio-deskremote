@@ -128,6 +128,16 @@ const state = {
 };
 
 const SCENARIO_META = {
+  'glass-v31-player-swipe': {
+    title: 'Liquid Glass v3.1 (Aba Remote • Player + Gestos) — Sem Círculo nos Blocos, Seleção 24% & Slider Lente 3D',
+    sub: 'Correção exata da tela real: uCornerRadius extraído do Outline (zero círculo em Swipe Pad/Player), separador ativo translúcido (~24%, sem branco sólido) e seek com cápsula lente 3D.',
+    tab: 'remote', seg: 1
+  },
+  'glass-v31-bounce-lens': {
+    title: 'Liquid Glass v3.1 — Coreografia Bounce (damping 0.58), Separador 24% & Lentes 3D em Slider/Switch',
+    sub: 'Análise dos 3 vídeos aplicada: deslize contínuo com stretch + overshoot bounce nas abas/opções, cápsula cristalina refrativa no NuvioGlassSlider e no NuvioGlassSwitch.',
+    tab: 'remote', seg: 1
+  },
   'glass-v3-apps-lens': {
     title: 'Liquid Glass v3 (Modo Nuvio • Aba Apps) — Refração Real de Pôsteres + Lupa LiquidDockLens',
     sub: 'Pôsteres e Mini-Player 100% opacos fluindo sob topo/dock em Box sobreposto + lupa cristalina (blur 0dp, dispersão R/G/B e ampliação 1.22x dos ícones).',

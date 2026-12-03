@@ -874,7 +874,7 @@ function renderV054RemoteSwipePad() {
                 <span style="height:28px;width:100%;margin:0 3px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:var(--text-2);">D-Pad</span>
               </button>
               <button class="action-btn-48" role="tab" aria-selected="true" style="position:relative;z-index:2;">
-                <span style="height:28px;width:100%;margin:0 3px;border-radius:999px;background:var(--pill-active-bg);color:var(--pill-active-fg);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;">Gestos</span>
+                <span style="height:28px;width:100%;margin:0 3px;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);box-shadow:var(--pill-active-inset);color:var(--pill-active-fg);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;">Gestos</span>
               </button>
             </div>
 
@@ -899,8 +899,8 @@ function renderV054RemoteSwipePad() {
               <span aria-hidden="true" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--text-2);opacity:0.65;pointer-events:none;">${ico('chevLeft', 18)}</span>
               <span aria-hidden="true" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--text-2);opacity:0.65;pointer-events:none;">${ico('chevRight', 18)}</span>
 
-              <!-- Núcleo central informativo do Swipe Pad -->
-              <span style="width:124px;height:124px;border-radius:32px;border:1px dashed var(--glass-reg-border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;text-align:center;pointer-events:none;">
+              <!-- Núcleo central informativo do Swipe Pad (sem círculo ou moldura interna) -->
+              <span style="width:124px;height:124px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;text-align:center;pointer-events:none;">
                 <span style="color:var(--ctx-player);display:flex;">${ico('touch', 20)}</span>
                 <span style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;color:var(--text-1);">SWIPE PAD</span>
                 <span style="font-size:9px;font-weight:600;color:var(--text-2);line-height:1.28;">

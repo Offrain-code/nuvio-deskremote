@@ -55,6 +55,10 @@ function renderPhoneHtml(scen, opts = {}) {
         </div>
       </div>
     `;
+  } else if (scen === 'glass-v31-player-swipe') {
+    innerBody = renderGlassV31PlayerSwipe(opts);
+  } else if (scen === 'glass-v31-bounce-lens') {
+    innerBody = renderGlassV31BounceLens(opts);
   } else if (scen === 'glass-v3-remote-press') {
     innerBody = renderGlassV3RemotePress(opts);
   } else if (scen === 'glass-v3-pc-blend') {
@@ -155,25 +159,25 @@ function renderOverviewHtml() {
   return `
     <section class="overview-section" id="overviewGlassV3Section" style="width:1580px;max-width:none;margin-left:calc(50% - 790px);padding:0 10px;">
       <div class="overview-section-head">
-        <h2>Liquid Glass v3 — Captura Real (NuvioLivePageBackdrop), Lupa LiquidDockLens, Press +17dp &amp; Fusão SDF (60–120fps)</h2>
-        <span>Zero Material 3 • Vidro só na camada flutuante • Dispersão cromática AGSL • TouchRimGlint • BackdropTransitionFreeze (330ms)</span>
+        <h2>Liquid Glass v3.1 — Blocos Limpos sem Círculo, Seleção Translúcida (~24%), Bounce Elástico (0.58) &amp; Lentes 3D</h2>
+        <span>Zero círculo interno (Outline SDF real) • Zero branco chapado nas abas/opções • Cápsula lente 3D em Slider/Switch • Lupa LiquidDockLens c/ stretch</span>
       </div>
       <div class="overview-row" style="flex-wrap:nowrap;gap:18px;">
         <div class="ov-item">
-          <div class="ov-label">1. Modo Nuvio (Apps) • Refração de Pôsteres + Lupa LiquidDockLens</div>
-          ${renderPhoneHtml('glass-v3-apps-lens', { palette: isLight ? 'champagne-haze' : 'obsidian', lensPos: 2.52 })}
+          <div class="ov-label">1. Remote (Player + Swipe) • Sem Círculo, 24% Ativo &amp; Slider Lente</div>
+          ${renderPhoneHtml('glass-v31-player-swipe', { palette: isLight ? 'champagne-haze' : 'ultraviolet' })}
         </div>
         <div class="ov-item">
-          <div class="ov-label">2. Modo Nuvio (Remote) • Press +17dp, Rim Glint &amp; Fusão Transporte</div>
-          ${renderPhoneHtml('glass-v3-remote-press', { palette: isLight ? 'champagne-haze' : 'ultraviolet' })}
+          <div class="ov-label">2. Coreografia v3.1 • Bounce 0.58, Switch 3D &amp; Slider 3D</div>
+          ${renderPhoneHtml('glass-v31-bounce-lens', { palette: isLight ? 'champagne-haze' : 'ultraviolet' })}
         </div>
         <div class="ov-item">
-          <div class="ov-label">3. Modo PC (Trackpad &amp; Tela) • Blend Alt+Tab/Cortina &amp; CLEAR (+35%)</div>
-          ${renderPhoneHtml('glass-v3-pc-blend', { palette: isLight ? 'glacier-sky' : 'sea-glass' })}
+          <div class="ov-label">3. Modo Nuvio (Apps) • Refração de Pôsteres + Lupa LiquidDockLens</div>
+          ${renderPhoneHtml('glass-v3-apps-lens', { palette: isLight ? 'glacier-sky' : 'obsidian', lensPos: 2.52 })}
         </div>
         <div class="ov-item">
-          <div class="ov-label">4. Engenharia AGSL • 4 Camadas, Freeze 330ms &amp; Fallbacks API</div>
-          ${renderPhoneHtml('glass-v3-anatomy-perf', { palette: isLight ? 'obsidian' : 'glacier-sky' })}
+          <div class="ov-label">4. Modo PC (Trackpad &amp; Tela) • Blend Translúcido &amp; CLEAR (+35%)</div>
+          ${renderPhoneHtml('glass-v3-pc-blend', { palette: isLight ? 'sea-glass' : 'sea-glass' })}
         </div>
       </div>
     </section>

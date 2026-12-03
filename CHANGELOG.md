@@ -2,6 +2,14 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.12.0] - 2026-12-03
+
+### Added
+- **Liquid Glass v3.1 Optics & Tactile Controls (`NuvioGlassTheme.kt`, `NuvioGlassOptics.kt`, `NuvioLiquidShader.kt`, `NuvioPrimitives.kt`, `NuvioRemoteRoot.kt`, `PrecisionSwipePad.kt`, `LiquidDockLens.kt`):** Refined the Liquid Glass v3 surface geometry with an outer contour without inner circle artifacts, translucent `24%` active selection fills, bounce magnifying lenses on sliders and switches, and a sliding bounce/jelly indicator across segmented controls.
+
+### Security
+- **Cast CORS, LAN-Only Chromecast TLS & Android Share URI Hardening (`castHttpHandler.ts`, `chromecastProvider.ts`, `ShareToPcActivity.kt`):** Restricted `/tv` cast HTTP CORS origins to local/LAN origins, enforced LAN-only Chromecast TLS checks, and required `content://` URIs in `ShareToPcActivity`.
+
 ## [0.11.0] - 2026-12-02
 
 ### Added

@@ -1,12 +1,10 @@
 {
   "en": [
-    "Added Linux Desktop Companion support with official .AppImage and .deb packages, XDG config/autostart integration, and Linux auto-updates.",
-    "Added Linux PC control for X11 (xdotool) and Wayland (ydotool) covering trackpad, keyboard shortcuts, text input, power actions, and clipboard sync (wl-clipboard / xclip / xsel).",
-    "Added Linux multi-monitor screen sharing (xrandr + FFmpeg x11grab H.264) and PipeWire/PulseAudio system audio loopback + per-app volume mixer (parec / pactl)."
+    "Liquid Glass v3.1: refined outer glass contours without inner circle artifacts, translucent 24% active selections, bounce lenses on sliders/switches, and a sliding bounce/jelly indicator on segmented controls.",
+    "Security hardening: restricted cast HTTP CORS origins, enforced LAN-only Chromecast TLS checks, and required content:// URIs in ShareToPcActivity."
   ],
   "pt-BR": [
-    "Adicionado suporte ao Companion para Linux com pacotes oficiais .AppImage e .deb, integração XDG (config/autostart) e atualização automática no Linux.",
-    "Adicionado controle de PC no Linux para X11 (xdotool) e Wayland (ydotool) cobrindo trackpad, atalhos de teclado, digitação, ações de energia e sincronização de área de transferência (wl-clipboard / xclip / xsel).",
-    "Adicionado espelhamento de tela multi-monitor no Linux (xrandr + FFmpeg x11grab H.264) e áudio do sistema + mixer de volume por app via PipeWire/PulseAudio (parec / pactl)."
+    "Liquid Glass v3.1: contorno externo refinado sem círculo interno, seleção ativa translúcida (24%), lentes com bounce em sliders/switches e indicador deslizante com bounce e efeito jelly nos controles segmentados.",
+    "Endurecimento de segurança: origens CORS do cast restritas à rede local, verificação LAN-only no TLS do Chromecast e exigência de URIs content:// no ShareToPcActivity."
   ]
 }

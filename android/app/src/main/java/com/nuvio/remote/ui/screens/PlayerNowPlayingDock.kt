@@ -631,6 +631,8 @@ private fun PlayerActionPill(
             )
             .clip(pillShape)
             .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+            .background(scheme.ctxPlayer.copy(alpha = 0.10f))
+            .border(1.dp, scheme.pillActiveBorder, pillShape)
     } else if (blendShapeId != null) {
         Modifier.nuvioGlass(
             shape = pillShape,

@@ -2,14 +2,17 @@ package com.nuvio.remote.ui.theme
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -17,8 +20,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.min
 
 private const val SCRIM_FOR_LIGHT_BACKDROP_ALPHA = 0.35f
 private const val SCRIM_FOR_DARK_CLEAR_ALPHA = 0.18f
@@ -84,9 +90,35 @@ internal fun resolveGlassBlurDp(isSheet: Boolean, isButton: Boolean): Float = wh
 }
 
 internal fun resolveGlassBevelDp(isSheet: Boolean, isButton: Boolean): Float = when {
-    isSheet -> 20f
+    isSheet -> 12f
     isButton -> 14f
     else -> 18f
+}
+
+/**
+ * Extracts the exact scaled corner radius in pixels from [shape]'s real [Outline] (DESIGN-SPEC §5.18.9).
+ * Prevents rectangular / rounded-block surfaces from collapsing into an inscribed circle in AGSL.
+ */
+internal fun resolveScaledCornerRadiusPx(
+    shape: Shape,
+    boundsSize: IntSize,
+    layoutDirection: LayoutDirection,
+    density: Density,
+    resScale: Float,
+): Float {
+    if (boundsSize.width <= 0 || boundsSize.height <= 0) return 0f
+    val size = Size(boundsSize.width.toFloat(), boundsSize.height.toFloat())
+    return when (val outline = shape.createOutline(size, layoutDirection, density)) {
+        is Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x * resScale
+        is Outline.Rectangle -> 0f
+        is Outline.Generic -> {
+            if (shape == CircleShape) {
+                min(boundsSize.width * resScale, boundsSize.height * resScale) * 0.5f
+            } else {
+                0f
+            }
+        }
+    }
 }
 
 internal fun resolveGlassRefractiveIndex(isSheet: Boolean, isButton: Boolean): Float = when {

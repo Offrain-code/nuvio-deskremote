@@ -2,9 +2,6 @@ package com.nuvio.remote.ui.theme
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -90,7 +87,7 @@ class DampedDockDragState(
         lastDragFraction = target
         if (abs(indexAnim.targetValue - target) < 0.001f) return
         scope.launch {
-            indexAnim.animateTo(target, NuvioMotion.spatialStandard(reducedMotion))
+            indexAnim.animateTo(target, NuvioMotion.liquidSlideBounceSpring(reducedMotion))
         }
     }
 
@@ -103,22 +100,30 @@ class DampedDockDragState(
             lastDragFraction
         }
         lastDragFraction = frac
-        scope.launch { indexAnim.snapTo(frac) }
+        scope.launch {
+            indexAnim.animateTo(frac, NuvioMotion.liquidDragFollowSpring(reducedMotion))
+        }
         scope.launch {
             pressAnim.animateTo(
                 targetValue = 1f,
-                animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.80f, stiffness = 520f),
+                animationSpec = NuvioMotion.lensThumbInflateSpring(reducedMotion),
             )
         }
     }
 
-    fun updateDrag(xPx: Float, yPx: Float, deltaX: Float, slotWidthPx: Float) {
+    fun updateDrag(xPx: Float, yPx: Float, deltaX: Float, slotWidthPx: Float, reducedMotion: Boolean = false) {
         touchLocal = Offset(xPx, yPx)
         if (slotWidthPx > 1f) {
             val frac = computeDockFraction(xPx, slotWidthPx, tabCount)
             lastDragFraction = frac
-            scope.launch { indexAnim.snapTo(frac) }
-            velocityStretch = (abs(deltaX) / (slotWidthPx * 0.65f)).coerceIn(0f, MAX_VELOCITY_STRETCH)
+            scope.launch {
+                indexAnim.animateTo(frac, NuvioMotion.liquidDragFollowSpring(reducedMotion))
+            }
+            velocityStretch = if (reducedMotion) {
+                0f
+            } else {
+                (abs(deltaX) / (slotWidthPx * 0.65f)).coerceIn(0f, MAX_VELOCITY_STRETCH)
+            }
         }
     }
 
@@ -128,12 +133,12 @@ class DampedDockDragState(
         val targetIdx = lastDragFraction.roundToInt().coerceIn(0, tabCount - 1)
         lastDragFraction = targetIdx.toFloat()
         scope.launch {
-            indexAnim.animateTo(targetIdx.toFloat(), NuvioMotion.spatialStandard(reducedMotion))
+            indexAnim.animateTo(targetIdx.toFloat(), NuvioMotion.liquidSlideBounceSpring(reducedMotion))
         }
         scope.launch {
             pressAnim.animateTo(
                 targetValue = 0f,
-                animationSpec = if (reducedMotion) snap() else tween(durationMillis = 300),
+                animationSpec = NuvioMotion.effectCriticalSpring(reducedMotion),
             )
         }
         return targetIdx

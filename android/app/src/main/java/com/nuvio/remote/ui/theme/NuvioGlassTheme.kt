@@ -347,6 +347,7 @@ fun Modifier.nuvioGlass(
     val context = LocalContext.current
     val scheme = LocalNuvioColors.current
     val density = LocalDensity.current
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val backdrop = rememberGlassBackdrop(captureStageBackdrop, variant)
     val tier = remember(context) { resolveGlassTier(context) }
     val underlayLayer = if (canCaptureUnderlay(backdrop, tier)) rememberGraphicsLayer() else null
@@ -378,6 +379,15 @@ fun Modifier.nuvioGlass(
             null
         }
     }
+    val exactCornerRadiusPx = remember(shape, boundsSize, layoutDirection, density, resScale) {
+        resolveScaledCornerRadiusPx(
+            shape = shape,
+            boundsSize = boundsSize,
+            layoutDirection = layoutDirection,
+            density = density,
+            resScale = resScale,
+        )
+    }
     val opticalSpec = LiquidOpticalSpec(
         blurRadiusPx = blurRadiusPx,
         refractiveIndex = resolveGlassRefractiveIndex(isSheet, isButton),
@@ -389,6 +399,7 @@ fun Modifier.nuvioGlass(
         touchPosition = touchPosScaled,
         touchIntensity = touchIntensity,
         touchRadiusPx = touchRadiusPx,
+        cornerRadiusPx = exactCornerRadiusPx,
     )
     val opticalRenderEffect = remember(tier, scaledSize, opticalSpec, singleShader, backdrop != null) {
         backdrop?.let {

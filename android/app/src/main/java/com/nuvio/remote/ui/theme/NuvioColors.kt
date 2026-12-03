@@ -110,6 +110,7 @@ data class NuvioColorScheme(
     val textMuted: Color,
     val pillActiveBgTop: Color,
     val pillActiveBgBottom: Color,
+    val pillActiveBorder: Color = if (isDark) Color(0x3DFFFFFF) else Color(0x260F172A),
     val pillActiveFg: Color,
     val clearOverlayText: Color = Color(0xFFFFFFFF),
     val clearPillActiveBgTop: Color = Color(0xFFFFFFFF),
@@ -161,9 +162,10 @@ val DarkNuvioColors = NuvioColorScheme(
     textPrimary = Color(0xFFF5F5F7),
     textSecondary = Color(0xFFB4B8C2),
     textMuted = Color(0xFF8B92A0),
-    pillActiveBgTop = Color(0xFFFFFFFF),
-    pillActiveBgBottom = Color(0xFFE4E4E7),
-    pillActiveFg = Color(0xFF090A0D),
+    pillActiveBgTop = Color(0x29FFFFFF),
+    pillActiveBgBottom = Color(0x1AFFFFFF),
+    pillActiveBorder = Color(0x3DFFFFFF),
+    pillActiveFg = Color(0xFFFFFFFF),
     glassRegularTop = Color(0x8F2C303C),
     glassRegularBottom = Color(0x9E14171E),
     glassRegularElevatedTop = Color(0xA8383D4C),
@@ -204,9 +206,10 @@ val LightNuvioColors = NuvioColorScheme(
     textPrimary = Color(0xFF0D1117),
     textSecondary = Color(0xFF334155),
     textMuted = Color(0xFF475569),
-    pillActiveBgTop = Color(0xFF181C24),
-    pillActiveBgBottom = Color(0xFF0B0D12),
-    pillActiveFg = Color(0xFFFFFFFF),
+    pillActiveBgTop = Color(0x170F172A),
+    pillActiveBgBottom = Color(0x0D0F172A),
+    pillActiveBorder = Color(0x260F172A),
+    pillActiveFg = Color(0xFF0D1117),
     glassRegularTop = Color(0xADFFFFFF),
     glassRegularBottom = Color(0x94F1F5FA),
     glassRegularElevatedTop = Color(0xC7FFFFFF),
@@ -268,6 +271,7 @@ fun accentForScreen(state: NuvioScreenState): StateAccent {
  * GPU-only NuvioMotion 2.0 tokens (60-120fps, Spatial vs. Effect physics).
  * Respects LocalReducedMotion at runtime.
  */
+@Suppress("TooManyFunctions")
 object NuvioMotion {
     const val ENTER_DURATION_MS = 300
     const val EXIT_DURATION_MS = 260
@@ -298,6 +302,30 @@ object NuvioMotion {
 
     fun <T> liquidTrailSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
         if (reducedMotion) snap() else spring(dampingRatio = 0.84f, stiffness = 280f)
+
+    /** Liquid Glass v3.1: elastic ~7% overshoot for dock, segmented controls, and switch landings. */
+    fun <T> liquidSlideBounceSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.58f, stiffness = 390f)
+
+    /** Liquid Glass v3.1: continuous thumb-follow spring replacing dry snapTo during drags. */
+    fun <T> liquidDragFollowSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 680f)
+
+    /** Liquid Glass v3.1: volume-preserving jelly stretch on slide, braking, and edge overscroll. */
+    fun <T> jellyStretchSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.54f, stiffness = 420f)
+
+    /** Liquid Glass v3.1: immediate tactile inflation for 3D lens capsules on slider/switch. */
+    fun <T> lensThumbInflateSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.58f, stiffness = 460f)
+
+    /** Liquid Glass v3.1: spatial bounce for DynamicContextDock expansion and sheet openings. */
+    fun <T> sheetMorphBounceSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 0.70f, stiffness = 380f)
+
+    /** Liquid Glass v3.1: strictly critically damped (zero overshoot) for alpha/glint/borders. */
+    fun <T> effectCriticalSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
+        if (reducedMotion) snap() else spring(dampingRatio = 1.0f, stiffness = 500f)
 
     fun morphEnter(reducedMotion: Boolean): EnterTransition = if (reducedMotion) {
         EnterTransition.None

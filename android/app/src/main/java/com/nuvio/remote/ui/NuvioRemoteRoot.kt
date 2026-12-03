@@ -1105,6 +1105,13 @@ private fun NuvioModeSegmentedControl(serverState: NuvioScreenState, onSelectSta
                     size = androidx.compose.ui.geometry.Size(animWidthPx, pillHeightPx),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
                 )
+                drawRoundRect(
+                    color = scheme.pillActiveBorder,
+                    topLeft = androidx.compose.ui.geometry.Offset(animLeftPx + padXPx, top),
+                    size = androidx.compose.ui.geometry.Size(animWidthPx, pillHeightPx),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
+                )
             }
         }
         Row(
@@ -1191,11 +1198,13 @@ private fun AppsSubTabSegmentedControl(selectedTab: AppsSubTab, onSelect: (AppsS
                             .clip(CircleShape)
                             .then(
                                 if (selected) {
-                                    Modifier.background(
-                                        Brush.verticalGradient(
-                                            listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                        ),
-                                    )
+                                    Modifier
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
+                                            ),
+                                        )
+                                        .border(1.dp, scheme.pillActiveBorder, CircleShape)
                                 } else {
                                     Modifier
                                 },
@@ -1258,6 +1267,7 @@ private fun TopActionPill(
                                     listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
                                 ),
                             )
+                            .border(1.dp, scheme.pillActiveBorder, CircleShape)
                     } else {
                         Modifier.nuvioGlass(
                             shape = CircleShape,
@@ -1379,7 +1389,8 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
                         Brush.verticalGradient(
                             listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
                         ),
-                    ),
+                    )
+                    .border(1.dp, scheme.pillActiveBorder, CircleShape),
             )
 
             // Interactive tab row recorded into tabsReplicaLayer for LiquidDockLens optical magnification

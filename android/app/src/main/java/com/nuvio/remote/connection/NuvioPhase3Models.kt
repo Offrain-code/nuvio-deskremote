@@ -360,12 +360,16 @@ object QrPairParser {
     private fun parseUri(text: String): QrPairPayload? = runCatching {
         val uri = URI(text)
         val params = parseQueryParams(uri.rawQuery)
+        val addressListFirst = params["a"]
+            ?.split(",", "%2C", "%2c")
+            ?.firstNotNullOfOrNull { it.trim().takeIf { item -> item.isNotEmpty() } }
         val host = params["host"]?.takeIf { it.isNotBlank() }
             ?: params["ip"]?.takeIf { it.isNotBlank() }
+            ?: addressListFirst
             ?: uri.host?.takeIf { it.isNotBlank() && it != "pair" }
-        val port = params["port"]?.toIntOrNull()?.takeIf { it in 1..65535 }
+        val port = (params["port"] ?: params["p"])?.toIntOrNull()?.takeIf { it in 1..65535 }
             ?: uri.port.takeIf { it in 1..65535 }
-        val pinSource = params["pin"] ?: params["code"] ?: uri.fragment
+        val pinSource = params["pin"] ?: params["code"] ?: params["c"] ?: uri.fragment
         val pin = pinSource?.filter(Char::isDigit)?.takeIf { it.length == 6 }
         if (host == null && pin == null) null else QrPairPayload(host = host, port = port, pin = pin)
     }.getOrNull()

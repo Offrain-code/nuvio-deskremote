@@ -154,6 +154,13 @@ class NuvioPhase3ModelsTest {
         assertNull(fromPin?.host)
         assertEquals("319804", fromPin?.pin)
 
+        val fromNuvioHtpcQr = QrPairParser.parse(
+            "nuvioremote://pair?n=NIMILY%20Lounge%20%26%20Den&p=47321&c=042917&a=192.168.1.20,10.0.0.5",
+        )
+        assertEquals("192.168.1.20", fromNuvioHtpcQr?.host)
+        assertEquals(47321, fromNuvioHtpcQr?.port)
+        assertEquals("042917", fromNuvioHtpcQr?.pin)
+
         assertNull(QrPairParser.parse("texto invalido"))
     }
 }

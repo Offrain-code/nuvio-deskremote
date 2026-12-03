@@ -1,10 +1,10 @@
 {
   "en": [
-    "Liquid Glass v3.1: refined outer glass contours without inner circle artifacts, translucent 24% active selections, bounce lenses on sliders/switches, and a sliding bounce/jelly indicator on segmented controls.",
-    "Security hardening: restricted cast HTTP CORS origins, enforced LAN-only Chromecast TLS checks, and required content:// URIs in ShareToPcActivity."
+    "Fixed scanning the official Nuvio HTPC QR code (nuvioremote://pair?n=...&p=...&c=...&a=...) for direct Nuvio control.",
+    "Fixed the false SCREEN_START_FAILED error banner when switching quickly across tabs."
   ],
   "pt-BR": [
-    "Liquid Glass v3.1: contorno externo refinado sem círculo interno, seleção ativa translúcida (24%), lentes com bounce em sliders/switches e indicador deslizante com bounce e efeito jelly nos controles segmentados.",
-    "Endurecimento de segurança: origens CORS do cast restritas à rede local, verificação LAN-only no TLS do Chromecast e exigência de URIs content:// no ShareToPcActivity."
+    "Corrigida a leitura do QR Code oficial do Nuvio HTPC (nuvioremote://pair?n=...&p=...&c=...&a=...) para o controle direto do Nuvio.",
+    "Corrigido o banner falso de erro SCREEN_START_FAILED ao trocar rapidamente entre as abas."
   ]
 }

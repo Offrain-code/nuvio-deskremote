@@ -67,17 +67,22 @@ Centralizado em `ui/theme/NuvioGlassTheme.kt` (e subarquivos internos de `ui/the
 
 Evolução direta do `NuvioGlassDock` (mantendo as 5 abas estritas: `Remote`, `Trackpad`, `Tela`, `Apps`, `Ajustes` e hitboxes `>= 48.dp × 48.dp`):
 
-1. **Estado em Repouso (`pressProgress = 0f`):**
-   - Pílula selecionada discreta e legível (`44.dp` de altura dentro da cápsula de `56.dp`), preenchida com `pillActiveBgTop -> pillActiveBgBottom` (contraste `>= 10:1` AAA no ícone e rótulo da aba ativa). Zero camada extra de lente rodando parada.
-2. **Estado Pressionado / Arrastado (`pressProgress -> 1f` via `DampedDockDragState`):**
+1. **Estado em Repouso (`pressProgress = 0f`) — Separador Translúcido de Baixa Opacidade (Zero Branco Sólido):**
+   - **Proibido branco chapado (`#FFFFFF` com texto preto) no Escuro ou preto chapado (`#181C24`) no Claro.** Seguindo a calibração óptica de referência (`Square` — `Separador ativo: 24%–26%`), a pílula selecionada em repouso (`44.dp` dentro do dock de `56.dp`, `30–32.dp` nos seletores segmentados) usa **película translúcida de baixa opacidade**:
+     - **Tema Escuro:** `pillActiveBgTop = rgba(255, 255, 255, 0.16)` (`Color(0x29FFFFFF)`) -> `pillActiveBgBottom = rgba(255, 255, 255, 0.10)` (`Color(0x1AFFFFFF)`) + borda especular `1.dp` (`rgba(255, 255, 255, 0.24)`) + ícone/texto em `textPrimary` (`#FFFFFF` / `#F5F5F7`, contraste **`10.8:1` AAA**).
+     - **Tema Claro:** `pillActiveBgTop = rgba(15, 23, 42, 0.09)` (`Color(0x170F172A)`) -> `pillActiveBgBottom = rgba(15, 23, 42, 0.05)` (`Color(0x0D0F172A)`) + borda `1.dp` (`rgba(15, 23, 42, 0.15)`) + brilho interno superior branco + ícone/texto em `textPrimary` (`#0D1117`, contraste **`13.4:1` AAA**).
+   - Mesma regra aplica-se às chaves segmentadas (`[ Navegar | Player | Teclado ]`, `[ Assistir | Música | Módulos ]`, `[ D-Pad | Gestos ]`), seletores de `Ajustes`, pílulas ativas de topo (`Cortina`, `PC 1 / TV 2`, `TV Cast`) e ao botão `Play / Pausar` (`PlayerActionPill(primary = true)`, que recebe véu `24%` + nuance sutil `ctxPlayer` a `10%` de opacidade, sem fundo branco sólido).
+2. **Estado Pressionado / Arrastado (`pressProgress -> 1f` via `DampedDockDragState` com Bounce Elástico):**
    - O usuário pode **tocar** em qualquer aba ou **deslizar o polegar horizontalmente** ao longo do `NuvioGlassDock`:
-   - Nos primeiros `15%` do `pressProgress` (`indicatorRestingAlpha`), a pílula opaca de repouso faz fade-out suave e dá lugar à **Lente Cristalina `LiquidDockLens`**:
-     - **Expansão Física sem Recomposição:** medida em `Modifier.layout` e posicionada em `Modifier.graphicsLayer`, a cápsula da lente cresce em **`1.34x` (`56.dp -> 75.dp` de envelope vertical que extravasa sutilmente `9.5.dp` acima/abaixo da barra, `clip = false` no pai)** e deforma elasticamente o eixo X/Y conforme a velocidade horizontal do dedo (`velocityStretch` limitado a `±18%`).
+   - Nos primeiros `15%` do `pressProgress` (`indicatorRestingAlpha`), o separador translúcido de `24%` faz fade-out suave e dá lugar à **Lente Cristalina `LiquidDockLens`**:
+     - **Seguimento Viscoso (Fim do `snapTo` rígido):** durante o arraste, `indexAnim` persegue o dedo com `liquidDragFollowSpring = spring(dampingRatio = 0.72f, stiffness = 680f)` (com *rubber-band overscroll* de `±0.10f` slot / `±6.dp` ao empurrar contra a 1ª ou 5ª aba).
+     - **Expansão Física + `JellyStretch` com Conservação de Volume:** medida em `Modifier.layout` e posicionada em `Modifier.graphicsLayer`, a cápsula cresce em **`1.34x`** (`56.dp -> 75.dp`, `clip = false`) e anima `velocityStretch` com mola subamortecida (`dampingRatio = 0.54f, stiffness = 420f`), esticando `scaleX` até `1.22x` e comprimindo `scaleY = 1f / sqrt(scaleX)` durante o deslize e oscilando sutilmente ao frear.
      - **Desfoque -> Vidro Puro (`8.dp -> 0.dp`):** a névoa se dissipa conforme `pressProgress` chega a `1f`, revelando uma gota de vidro líquido transparente (`refractiveIndex = 1.10f`, `thickness = 20.dp`, dispersão cromática `0.40f` nas bordas curvas e anel especular Fresnel).
-     - ** Ampliação Óptica dos Ícones Sob a Lente:** uma camada espelho interna dos 5 itens do dock (`tabsReplicaBackdrop`, invisível fora da lente e tingida com `textPrimary` / acento contextual) é amostrada pela mesma lente com escala `1.18x`, fazendo os ícones e rótulos sob a bolha curvarem e ampliarem fisicamente enquanto a lente atravessa de uma aba para outra.
-   - **Soltura Precisa:** ao levantar o dedo, o índice arredonda para a aba mais próxima (`0..4`), dispara `Haptics.tab(context)`, anima a posição com `spatialStandard` (`damping = 0.82f, stiffness = 360f`) e retorna suavemente (`300ms`, `damping = 1.0f`) da lupa cristalina para a pílula de repouso.
-3. **Chaves Segmentadas da `NuvioGlassTopBar`:**
-   - `[ Navegar | Player | Teclado ]` (em `Remote`) e `[ Assistir | Música | Módulos ]` (em `Apps`) ganham arraste horizontal contínuo + leve expansão `1.14x` com refração da barra ao segurar/deslizar, mantendo escopo estrito por modo.
+     - **Ampliação Óptica dos Ícones Sob a Lente:** `tabsReplicaBackdrop` é amostrada pela lente com escala `1.18x`, curvando e ampliando fisicamente os ícones e rótulos sob a bolha.
+   - **Soltura com Bounce Visível (`liquidSlideBounceSpring`):** ao levantar o dedo (ou tocar diretamente em outra aba), o índice arredonda para a aba alvo (`0..4`), dispara `Haptics.tab(context)`, anima o deslize até o alvo com **`spring(dampingRatio = 0.58f, stiffness = 390f)`** (gerando o *overshoot* elástico característico de `~6–8%` e retorno macio visto no `Square`) e dissolve suavemente (`dampingRatio = 1.0f`) da lupa cristalina para a pílula translúcida de `24%`.
+3. **Unificação dos Seletores Deslizantes (`LiquidSegmentedControl` com Arraste Contínuo + Bounce):**
+   - `[ Navegar | Player | Teclado ]` (em `Remote`), `[ Assistir | Música | Módulos ]` (em `Apps`), `[ D-Pad | Gestos ]` (`RemotePadModeToggle`, que antes não animava) e os seletores segmentados de `Ajustes` compartilham o mesmo motor contínuo:
+   - Pílula translúcida de `24%` (Escuro) / `13%` (Claro), acompanhamento contínuo em `px` durante o arraste horizontal, leve expansão `1.12x` + borda Fresnel sob o dedo e **pouso com bounce `spring(dampingRatio = 0.60f, stiffness = 410f)`** + `jellyStretch` horizontal (eliminando saltos secos `if (selected)`).
 
 ---
 
@@ -130,8 +135,54 @@ Evolução direta do `NuvioGlassDock` (mantendo as 5 abas estritas: `Remote`, `T
 
 ---
 
-#### 5.18.8 Entregáveis Visuais Auditados (`ui/mockups/`)
+#### 5.18.9 Revisão Pós-Teste em Aparelho Real (v3.1) — Eliminação do Círculo nos Blocos, Seleção Translúcida `24%` & Lentes Bounce em Sliders/Switches
 
+A partir da inspeção da build real em aparelho Android e da análise quadro a quadro dos 3 vídeos de referência (`Square` com `Separador ativo: 26%` + bounce no dock/player, `@TheAppleDesign` 3D Switch/Slider e `@chan_k` Liquid Glass morphing), ficam obrigatórias as 4 correções abaixo antes do próximo ciclo de código:
+
+1. **Remoção Total do Círculo Interno nos Blocos (`NuvioGlassTheme.kt` + `NuvioLiquidShader.kt` + `PrecisionSwipePad.kt`):**
+   - **Causa raiz identificada no código Android:** `Modifier.nuvioGlass` instanciava `LiquidOpticalSpec` sem preencher `cornerRadiusPx` (que permanecia `0f`). Em `NuvioLiquidShader.chainApi33SingleLens`, a expressão `if (spec.cornerRadiusPx > 0f) spec.cornerRadiusPx else min(w, h) * 0.5f` forçava `uCornerRadius = min(w, h) / 2` em **todos** os blocos retangulares arredondados! Como consequência:
+     - No `DynamicContextDock` (`PLAYER NUVIO`, `RoundedCornerShape(24.dp)`), `sdfRoundedBox` recebia `r = width / 2 (~168.dp)`, desenhando um arco semicircular brilhante (`specTotal + fresnel + refractOffset`) cortando o cabeçalho `"PLAYER NUVIO"` e a linha inferior `"Legenda … Aspecto"`;
+     - No `PrecisionSwipePad` (`SWIPE PAD`, quadrado `~176.dp` com `RoundedCornerShape(46.dp)`), `r = diameter / 2` desenhava um círculo perfeito inscrito dentro do squircle, somado ainda a uma segunda borda interna redundante (`border(1.dp, scheme.contentBorder, RoundedCornerShape(24.dp))`) em `PrecisionSwipePad.kt`.
+   - **Correção exata obrigatória:**
+     - Resolver o `Outline` a partir de `shape.createOutline(size, layoutDirection, density)` e extrair `exactCornerRadiusPx`:
+       - `Outline.Rounded` -> `outline.roundRect.topLeftCornerRadius.x * resScale`
+       - `Outline.Rectangle` -> `0f`
+       - `Outline.Generic` -> `min(scaledSize.width, scaledSize.height) * 0.5f` apenas para formas circulares explícitas.
+     - Passar `cornerRadiusPx = exactCornerRadiusPx` para `LiquidOpticalSpec`, mudando `chainApi33SingleLens` para `val corner = spec.cornerRadiusPx.coerceIn(0f, min(w, h) * 0.5f)` (nunca substituir `0f` por `min(w, h) * 0.5f`).
+     - Em `SOURCE_SINGLE_ONE`, manter `rimMask = smoothstep(-1.8, 0.0, d)` colado ao contorno externo exato do `RoundedRect`, reduzindo `bevelThickness` em sheets/blocos grandes (`isSheet == true`) para `12.dp` com `specStrength` suave (`0.22` escuro / `0.28` claro), garantindo **zero anel ou círculo interno** no centro dos blocos.
+     - Em `PrecisionSwipePad.kt`, remover o `.border(1.dp, scheme.contentBorder, RoundedCornerShape(24.dp))` do `Column` central, deixando o interior do bloco 100% limpo.
+
+2. **Substituição Global do Branco Sólido por Película Translúcida de Baixa Opacidade (`~14–16%`):**
+   - Atualizar `DarkNuvioColors`, `LightNuvioColors` e os 10 esquemas derivados em `AppColorTheme.kt`:
+     - **Escuro:** `pillActiveBgTop = Color(0x29FFFFFF)` (`16%`), `pillActiveBgBottom = Color(0x1AFFFFFF)` (`10%`), `pillActiveBorder = Color(0x3DFFFFFF)` (`24%`), `pillActiveFg = Color(0xFFFFFFFF)` / `textPrimary`.
+     - **Claro:** `pillActiveBgTop = Color(0x170F172A)` (`9%`), `pillActiveBgBottom = Color(0x0D0F172A)` (`5%`), `pillActiveBorder = Color(0x260F172A)` (`15%`), `pillActiveFg = textPrimary` (`#0D1117`).
+   - Aplicar consistentemente em: `NuvioGlassDock` (repouso), `NuvioModeSegmentedControl` (`[ Navegar | Player | Teclado ]`), `AppsSubTabSegmentedControl` (`[ Assistir | Música | Módulos ]`), `RemotePadModeToggle` (`[ D-Pad | Gestos ]`), `TopActionPill` ativo (`Cortina`, `PC 1 / TV 2`), `PlayerActionPill(primary = true)` (`Pausar` — somando leve tint `ctxPlayer` `10%` e borda `1.dp` especular) e seletores de perfil/tema/idioma em `SettingsScreen.kt`.
+
+3. **Cápsula Lente 3D + Bounce em `NuvioGlassSlider` (Seek & Volume) e `NuvioGlassSwitch` (`NuvioPrimitives.kt`):**
+   - **`NuvioGlassSlider` (Seek `36:07 ━━●──` e Volume `94%`):**
+     - **Repouso:** thumb em cápsula compacta (`22.dp × 14.dp`, preenchimento translúcido luminoso `rgba(255,255,255,0.82)` no escuro / `#0D1117` suave no claro, sem bola branca gigante de `20×20.dp`).
+     - **Pressionado / Arrastando (`scrubbing`):** `pressProgress -> 1f` com `spring(dampingRatio = 0.58f, stiffness = 460f)` expande o thumb para uma **cápsula de lente cristalina `36.dp × 24.dp`** (`blur = 0.dp`, `IOR = 1.12f`, `chromaticAberration = 0.35f`, borda Fresnel `1.25.dp`) que flutua acima da trilha e **refrata ao vivo a barra de progresso preenchida vs. trilha restante sob o vidro**, com deformação elástica `velocityStretch` no arraste rápido e micro-bounce ao atingir `0%`/`100%` ou ao soltar.
+   - **`NuvioGlassSwitch` (`52.dp × 30.dp`):**
+     - **Ao tocar ou arrastar horizontalmente:** o thumb (`24.dp` em repouso) eleva-se e estica em uma **cápsula de vidro transparente `34.dp × 26.dp`** refratando a borda verde (`statusOnline`) do trilho por baixo, viajando até o outro lado com **`liquidSlideBounceSpring` (`dampingRatio = 0.58f, stiffness = 420f`)** e retornando suavemente ao thumb opaco de repouso ao finalizar o toque.
+
+4. **Tabela Consolidada de Molas `NuvioMotion 2.1` (60–120fps GPU-Only):**
+
+| Token em `NuvioMotion` | `dampingRatio` | `stiffness` | Onde atua (`graphicsLayer` apenas) | Comportamento visual |
+| :--- | :--- | :--- | :--- | :--- |
+| `liquidSlideBounceSpring` | **`0.58f`** | **`390f`** | Pouso do `NuvioGlassDock`, `LiquidSegmentedControl` (`Navegar/Player/Teclado`, `Assistir/Música/Módulos`, `D-Pad/Gestos`), `NuvioGlassSwitch` | Overshoot elástico suave (`~7%`) no deslize + retorno orgânico sem tremer. |
+| `liquidDragFollowSpring` | **`0.72f`** | **`680f`** | Seguimento contínuo do dedo no dock, chaves segmentadas e slider | Acompanha o polegar sem latência seca (`snapTo`), dando massa líquida à gota. |
+| `jellyStretchSpring` | **`0.54f`** | **`420f`** | `scaleX` / `scaleY` (`volumeScale`) da lupa/pílula durante deslize, frenagem e *overscroll* nas bordas (`±6.dp`) | Estica no movimento rápido e dá um leve rebote gelatinoso ao frear na aba alvo. |
+| `lensThumbInflateSpring` | **`0.58f`** | **`460f`** | Expansão da cápsula de vidro 3D em `NuvioGlassSlider` e `NuvioGlassSwitch` | Salto tátil imediato ao encostar o dedo na barra de progresso ou switch. |
+| `sheetMorphBounceSpring` | **`0.70f`** | **`380f`** | Expansão/recolhimento espacial do `DynamicContextDock` e abertura de `Sheets` | Abertura viva com micro-assentamento suave (opacidade permanece em `damping = 1.0f`). |
+| `effectCriticalSpring` | **`1.00f`** | **`500f`** | `alpha`, `restingPillAlpha`, `TouchRimGlint` e `themeCrossfade` (`220f`) | Amortecimento crítico estrito: zero piscada ou extrapolação de cor/transparência. |
+
+---
+
+#### 5.18.10 Entregáveis Visuais Auditados (`ui/mockups/`)
+
+- [`../mockups/mockup-glass-v31-overview.png`](../mockups/mockup-glass-v31-overview.png) e [`../mockups/mockup-glass-v31-overview-light.png`](../mockups/mockup-glass-v31-overview-light.png) — Painéis comparativos em **Tema Escuro** e **Tema Claro** do **Liquid Glass v3.1**: `Remote (Player + Swipe Pad)` sem círculo nos blocos + seleção translúcida `24%` + slider lente 3D, prancha de Coreografia Bounce (`0.58`) + Switch/Slider 3D, `Apps` com refração real + lupa `LiquidDockLens` e `Modo PC` com fusão translúcida.
+- [`../mockups/mockup-glass-v31-player-swipe-dark.png`](../mockups/mockup-glass-v31-player-swipe-dark.png) e [`../mockups/mockup-glass-v31-player-swipe-light.png`](../mockups/mockup-glass-v31-player-swipe-light.png) — **Aba `Remote` (`Player` + `Gestos` / `Swipe Pad`)**: correção direta da captura real do aparelho — zero círculo interno em `SWIPE PAD` e `PLAYER NUVIO` (`uCornerRadius` extraído de `Outline.Rounded`), zero moldura central redundante, separador ativo translúcido (`24%` escuro / `13%` claro, sem branco chapado) em `Player`, `Gestos`, `Pausar` e `Remote`, e seek bar com cápsula de vidro 3D refratando o progresso.
+- [`../mockups/mockup-glass-v31-bounce-lens-dark.png`](../mockups/mockup-glass-v31-bounce-lens-dark.png) e [`../mockups/mockup-glass-v31-bounce-lens-light.png`](../mockups/mockup-glass-v31-bounce-lens-light.png) — **Coreografia Bounce (`damping 0.58`) & Lentes 3D em `NuvioGlassSwitch` e `NuvioGlassSlider`**: demonstração das 4 mecânicas extraídas dos 3 vídeos de referência (`Square`, `@TheAppleDesign` e `@chan_k`).
 - [`../mockups/mockup-glass-v3-overview.png`](../mockups/mockup-glass-v3-overview.png) e [`../mockups/mockup-glass-v3-overview-light.png`](../mockups/mockup-glass-v3-overview-light.png) — Painéis comparativos completos em **Tema Escuro** e **Tema Claro** com os 4 quadros do **Liquid Glass v3**: `Apps` com refração real de pôsteres + lupa `LiquidDockLens`, `Remote` com `NuvioGlassPress` (`+17dp` + `FingerGlow` + `TouchRimGlint` + fusão no transporte), `Modo PC` com `GlassBlendGroup` (`Alt+Tab` + `Cortina`) + `CLEAR (+35% scrim)` e Prancha de Anatomia Óptica AGSL & Performance 60–120fps.
 - [`../mockups/mockup-glass-v3-apps-lens-dark.png`](../mockups/mockup-glass-v3-apps-lens-dark.png) e [`../mockups/mockup-glass-v3-apps-lens-light.png`](../mockups/mockup-glass-v3-apps-lens-light.png) — **Modo Nuvio • Aba `Apps` (`Assistir`)**: pôsteres coloridos e `AppsPersistentMiniPlayer` 100% opacos passando por trás do topo e do dock em vidro vivo + **Lupa `LiquidDockLens`** ativa entre `Tela` e `Apps` com refração cristalina, dispersão cromática R/G/B na borda curva e ampliação dos ícones.
 - [`../mockups/mockup-glass-v3-remote-press-dark.png`](../mockups/mockup-glass-v3-remote-press-dark.png) e [`../mockups/mockup-glass-v3-remote-press-light.png`](../mockups/mockup-glass-v3-remote-press-light.png) — **Modo Nuvio • Aba `Remote` (`Player`)**: satélite e transporte com inflação física `+17dp`, conservação de volume, foco radial `FingerGlow`, `TouchRimGlint` acendendo o aro próximo ao polegar e fusão líquida entre `-5s` e `Play/Pause`.

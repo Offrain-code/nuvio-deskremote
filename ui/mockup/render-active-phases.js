@@ -1,5 +1,268 @@
 // Nuvio DeskRemote — Entregas em Foco (Liquid Glass v3, Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
 
+function renderGlassV31PlayerSwipe() {
+  const isLight = state.theme === 'light';
+  const pauseTint = isLight ? 'rgba(109, 40, 217, 0.10)' : 'rgba(196, 181, 253, 0.12)';
+  return `
+    <div class="tab-body morph-in" style="padding:2px 8px 3px;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+      <!-- Linha 1: Voltar + [ D-Pad | Gestos ] (seleção translúcida 24% c/ bounce, sem branco sólido) + Início -->
+      <div class="sat-row" style="align-items:center;padding:0 4px;flex-shrink:0;">
+        <button class="glass-circle" aria-label="Voltar">
+          <span class="glass-circle-vis lg3-glass-bar" style="width:38px;height:38px;">${ico('back', 18)}</span>
+        </button>
+
+        <div role="tablist" aria-label="Alternar D-Pad ou Gestos" style="position:relative;width:164px;height:48px;display:grid;grid-template-columns:1fr 1fr;align-items:center;">
+          <div class="lg3-glass-bar" style="position:absolute;left:0;right:0;top:6px;bottom:6px;border-radius:999px;pointer-events:none;"></div>
+          <button class="action-btn-48" role="tab" aria-selected="false" onclick="goScenario('remote-player')" style="position:relative;z-index:2;" aria-label="Modo D-Pad">
+            <span style="height:28px;width:100%;margin:0 3px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;color:var(--text-2);">D-Pad</span>
+          </button>
+          <button class="action-btn-48" role="tab" aria-selected="true" style="position:relative;z-index:2;" aria-label="Modo Gestos ativo">
+            <span style="height:28px;width:100%;margin:0 3px;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);box-shadow:var(--pill-active-inset);color:var(--pill-active-fg);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;">Gestos</span>
+          </button>
+        </div>
+
+        <button class="glass-circle" aria-label="Início">
+          <span class="glass-circle-vis lg3-glass-bar" style="width:38px;height:38px;">${ico('home', 18)}</span>
+        </button>
+      </div>
+
+      <!-- Linha 2: Rockers VOL/CH + PrecisionSwipePad LIMPO (Zero círculo interno AGSL, zero caixa interna) -->
+      <div class="cockpit-mid" style="padding:0 4px;flex-shrink:0;">
+        <div class="glass-rocker lg3-glass-bar" style="width:50px;height:148px;">
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Aumentar volume">${ico('plus', 18)}</button>
+          <div class="rocker-sep"></div>
+          <button class="rocker-mid-btn glass-btn" style="width:50px;height:48px;" aria-label="Silenciar">${ico('mute', 15)}</button>
+          <div class="rocker-sep"></div>
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Diminuir volume">${ico('minus', 18)}</button>
+        </div>
+
+        <!-- PrecisionSwipePad: RoundedCornerShape(42dp) exato no Outline, sem círculo inscrito nem borda central -->
+        <button class="lg3-glass-bar" aria-label="Swipe Pad limpo sem círculo interno: deslizar setas, toque OK" style="width:176px;height:148px;border-radius:40px;position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:var(--font-ui);padding:0;background-image:radial-gradient(var(--trackpad-dots) 1.15px, transparent 1.15px);background-size:16px 16px;">
+          <span aria-hidden="true" style="position:absolute;top:7px;left:50%;transform:translateX(-50%);color:var(--text-3);opacity:0.75;">${ico('chevUp', 16)}</span>
+          <span aria-hidden="true" style="position:absolute;bottom:7px;left:50%;transform:translateX(-50%);color:var(--text-3);opacity:0.75;">${ico('chevDown', 16)}</span>
+          <span aria-hidden="true" style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--text-3);opacity:0.75;">${ico('chevLeft', 16)}</span>
+          <span aria-hidden="true" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--text-3);opacity:0.75;">${ico('chevRight', 16)}</span>
+
+          <span style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 10px;text-align:center;pointer-events:none;">
+            <span style="color:var(--ctx-player);display:flex;">${ico('touch', 19)}</span>
+            <span style="font-size:10px;font-weight:800;letter-spacing:0.05em;color:var(--text-1);">SWIPE PAD</span>
+            <span style="font-size:9px;font-weight:600;color:var(--text-2);line-height:1.25;">
+              Deslizar: Setas<br>Toque: OK • Segurar: Voltar
+            </span>
+          </span>
+        </button>
+
+        <div class="glass-rocker lg3-glass-bar" style="width:50px;height:148px;">
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Canal acima">${ico('chevUp', 18)}</button>
+          <div class="rocker-sep"></div>
+          <span class="rocker-label" style="height:32px;">CH</span>
+          <div class="rocker-sep"></div>
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Canal abaixo">${ico('chevDown', 18)}</button>
+        </div>
+      </div>
+
+      <!-- Linha 3: DynamicContextDock PLAYER NUVIO (24dp limpo • ZERO arco circular no fundo • Pausar translúcido • Slider Lente 3D) -->
+      <section class="lg3-glass-bar" aria-label="Player Nuvio sem círculo interno" style="border-radius:24px;padding:6px 8px 8px;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden;flex:1;justify-content:space-between;">
+        <!-- Alça + Cabeçalho -->
+        <div style="display:flex;flex-direction:column;gap:2px;">
+          <div style="width:36px;height:4px;border-radius:999px;background:var(--glass-reg-border);align-self:center;"></div>
+          <div style="height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
+            <span style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:var(--ctx-player);">PLAYER NUVIO</span>
+            <button class="action-btn-48" onclick="goScenario('remote-cinema')" aria-label="Ativar Modo Cinema">
+              <span class="content-cell" style="height:32px;padding:0 11px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:var(--text-1);">${ico('moon', 13)} Cinema</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Card Now Playing 100% Opaco + NuvioGlassSlider com Cápsula Lente 3D Refrativa -->
+        <div class="content-cell" style="border-radius:16px;padding:8px 10px 4px;display:flex;flex-direction:column;gap:2px;">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <div style="width:34px;height:42px;border-radius:8px;background:linear-gradient(145deg,#06b6d4 0%,#6366f1 55%,#a855f7 100%);border:1px solid rgba(255,255,255,0.22);flex-shrink:0;"></div>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                <span style="font-size:11.5px;font-weight:800;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Duna: Parte 2 • Sala HTPC</span>
+                <span style="font-size:9.2px;font-weight:700;color:var(--ctx-player);background:rgba(139,92,246,0.14);border:1px solid rgba(167,139,250,0.34);padding:2px 7px;border-radius:999px;white-space:nowrap;flex-shrink:0;">Termina às 04:17</span>
+              </div>
+              <div style="font-size:9.8px;font-weight:600;color:var(--text-2);white-space:nowrap;">4K Dolby Vision • Sem círculo no bloco</div>
+            </div>
+          </div>
+
+          <!-- Seek Slider com Cápsula Lente 3D (inflada no toque refratando a barra de progresso) -->
+          <div style="height:48px;display:flex;align-items:center;gap:8px;">
+            <span style="font-size:9.8px;font-weight:700;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap;">36:07</span>
+            <button class="action-btn-48" style="flex:1;height:48px;position:relative;display:flex;align-items:center;" aria-label="Barra de progresso com cápsula de vidro 3D em 36 minutos">
+              <span style="width:100%;height:5px;border-radius:999px;background:rgba(127,134,148,0.28);position:relative;overflow:hidden;">
+                <span style="position:absolute;left:0;top:0;bottom:0;width:34%;border-radius:999px;background:linear-gradient(90deg,var(--ctx-player),var(--text-1));"></span>
+              </span>
+              <!-- Cápsula Lente 3D transparente mostrando a barra refratada lá dentro -->
+              <span class="lg31-slider-lens" style="left:34%;" aria-hidden="true">
+                <span style="position:absolute;left:0;right:52%;top:50%;height:7px;transform:translateY(-50%);background:var(--ctx-player);border-radius:0 99px 99px 0;opacity:0.95;"></span>
+                <span style="position:absolute;left:48%;right:0;top:50%;height:5px;transform:translateY(-50%);background:rgba(148,163,184,0.42);"></span>
+              </span>
+            </button>
+            <span style="font-size:9.8px;font-weight:600;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap;">2:41:45</span>
+          </div>
+        </div>
+
+        <!-- Transporte: -10s | Pausar (translúcido 24% + nuance suave, zero branco chapado) | +10s -->
+        <div style="display:grid;grid-template-columns:1fr 1.42fr 1fr;gap:7px;height:48px;align-items:center;">
+          <button class="action-btn-48" aria-label="Voltar 10 segundos">
+            <span class="lg3-glass-bar" style="width:100%;height:38px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;color:var(--text-1);">${ico('replay5', 15)} −10s</span>
+          </button>
+          <button class="action-btn-48" aria-label="Pausar reprodução (seleção translúcida de baixa opacidade)">
+            <span style="width:100%;height:38px;border-radius:14px;background-color:var(--pill-active-bg-color);background-image:linear-gradient(180deg, ${pauseTint}, transparent), var(--pill-active-bg);border:1px solid var(--pill-active-border);box-shadow:var(--pill-active-inset);display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:800;color:var(--pill-active-fg);">${ico('playPause', 15)} Pausar</span>
+          </button>
+          <button class="action-btn-48" aria-label="Avançar 10 segundos">
+            <span class="lg3-glass-bar" style="width:100%;height:38px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:700;color:var(--text-1);">${ico('forward5', 15)} +10s</span>
+          </button>
+        </div>
+
+        <!-- Volume fino com thumb cápsula compacta em repouso (sem bola branca gigante) -->
+        <div style="height:48px;display:flex;align-items:center;gap:8px;">
+          <button class="action-btn-48" style="width:48px;height:48px;flex-shrink:0;" aria-label="Silenciar áudio do Player">
+            <span class="content-cell" style="width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--text-1);">${ico('volumeOn', 15)}</span>
+          </button>
+          <button class="action-btn-48" style="flex:1;height:48px;position:relative;display:flex;align-items:center;" aria-label="Volume do Player em 94 por cento">
+            <span style="width:100%;height:5px;border-radius:999px;background:rgba(127,134,148,0.28);position:relative;overflow:hidden;">
+              <span style="position:absolute;left:0;top:0;bottom:0;width:82%;border-radius:999px;background:var(--text-1);opacity:0.85;"></span>
+            </span>
+            <span class="lg31-slider-thumb-rest" style="left:82%;" aria-hidden="true"></span>
+          </button>
+          <span style="width:30px;text-align:right;font-size:10px;font-weight:700;color:var(--text-2);font-variant-numeric:tabular-nums;">94%</span>
+        </div>
+
+        <!-- 5 Células Opacas Inferiores (>= 61x48px cada, zero sobreposição) -->
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;height:48px;">
+          <button class="action-btn-48" onclick="setPlayerSheet('subtitles');goScenario('remote-player')" aria-label="Legendas">
+            <span class="content-cell" style="width:100%;height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+              <span style="color:var(--text-1);display:flex;">${ico('subtitles', 15)}</span>
+              <span style="font-size:9px;font-weight:600;color:var(--text-2);white-space:nowrap;">Legenda</span>
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="setPlayerSheet('audio');goScenario('remote-player')" aria-label="Faixa de Áudio">
+            <span class="content-cell" style="width:100%;height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+              <span style="color:var(--text-1);display:flex;">${ico('music', 15)}</span>
+              <span style="font-size:9px;font-weight:600;color:var(--text-2);white-space:nowrap;">Áudio</span>
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="setPlayerSheet('sources');goScenario('remote-player')" aria-label="Fontes">
+            <span class="content-cell" style="width:100%;height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+              <span style="color:var(--text-1);display:flex;">${ico('episodes', 15)}</span>
+              <span style="font-size:9px;font-weight:600;color:var(--text-2);white-space:nowrap;">Fontes</span>
+            </span>
+          </button>
+          <button class="action-btn-48" onclick="setPlayerSheet('speed-timer');goScenario('remote-player')" aria-label="Velocidade e Timer">
+            <span class="content-cell" style="width:100%;height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+              <span style="color:var(--text-1);display:flex;">${ico('timer', 15)}</span>
+              <span style="font-size:9px;font-weight:600;color:var(--text-2);white-space:nowrap;">1x • Timer</span>
+            </span>
+          </button>
+          <button class="action-btn-48" aria-label="Proporção de tela">
+            <span class="content-cell" style="width:100%;height:48px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+              <span style="color:var(--text-1);display:flex;">${ico('aspect', 15)}</span>
+              <span style="font-size:9px;font-weight:600;color:var(--text-2);white-space:nowrap;">Aspecto</span>
+            </span>
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderGlassV31BounceLens() {
+  return `
+    <div class="tab-body morph-in" style="padding:2px 10px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;">
+      <!-- 1. DOCK & OPÇÕES: SEPARADOR TRANSLÚCIDO 24% + BOUNCE NOS DESLIZES -->
+      <section class="content-card" aria-label="Separador Translúcido 24 por cento e Bounce nos Deslizes" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">1. DESLIZE COM BOUNCE (0.58) &amp; OPACIDADE 24%</span>
+          <span style="font-size:8.2px;font-weight:700;color:var(--status-on);">Square + iOS 27</span>
+        </div>
+        <div style="font-size:8.3px;color:var(--text-2);line-height:1.28;">
+          Zero branco chapado: abas e chaves usam película <b style="color:var(--text-1);">24% translúcida</b>. Ao deslizar, a gota estica (<b style="color:var(--text-1);">scaleX 1.18</b>) e faz <b style="color:var(--text-1);">overshoot bounce (~7%)</b> ao pousar:
+        </div>
+
+        <!-- Demonstração visual da chave segmentada contínua em pleno bounce -->
+        <div style="position:relative;height:48px;border-radius:999px;padding:0 4px;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;" class="lg3-glass-bar">
+          <!-- Bolha elástica em pouso com stretch + overshoot -->
+          <div aria-hidden="true" class="lg3-chromatic-rim" style="position:absolute;left:33.5%;width:34%;top:4px;bottom:4px;border-radius:999px;transform:translateX(4px) scaleX(1.08) scaleY(0.94);background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1.2px solid rgba(255,255,255,0.52);box-shadow:0 6px 14px rgba(0,0,0,0.28), var(--pill-active-inset);"></div>
+          <button class="action-btn-48" onclick="goScenario('remote-home')" style="position:relative;z-index:2;">
+            <span style="font-size:9.8px;font-weight:600;color:var(--text-2);">Navegar</span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('glass-v31-player-swipe')" style="position:relative;z-index:2;">
+            <span style="font-size:9.8px;font-weight:800;color:var(--pill-active-fg);">Player ↷</span>
+          </button>
+          <button class="action-btn-48" onclick="goScenario('remote-search')" style="position:relative;z-index:2;">
+            <span style="font-size:9.8px;font-weight:600;color:var(--text-2);">Teclado</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. SWITCH COM CÁPSULA LENTE 3D REFRATIVA (VÍDEO @THEAPPLEDESIGN) -->
+      <section class="content-card" aria-label="Switch Liquid Glass com Cápsula Lente 3D" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">2. SWITCH 3D • LENTE CRISTALINA NO ARRASTE</span>
+          <span style="font-size:8.1px;font-weight:700;color:var(--text-2);">damping 0.58 / 420</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+          <!-- Estado Repouso -->
+          <button class="action-btn-48 content-cell" onclick="toggleHapticsSwitch()" style="height:50px;padding:0 9px;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:6px;" aria-label="Switch em repouso">
+            <span style="font-size:9px;font-weight:700;color:var(--text-2);white-space:nowrap;">Em repouso</span>
+            <span class="nuvio-switch on" style="pointer-events:none;"><span class="nuvio-switch-knob"></span></span>
+          </button>
+
+          <!-- Estado Pressionado / Deslizando (Lente 3D refratando o verde) -->
+          <button class="action-btn-48 content-cell" onclick="toggleHapticsSwitch()" style="height:50px;padding:0 9px;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:6px;overflow:visible;" aria-label="Switch durante toque com lente de vidro 3D">
+            <span style="font-size:9px;font-weight:800;color:var(--text-1);white-space:nowrap;">No deslize</span>
+            <span style="position:relative;width:52px;height:28px;border-radius:999px;background:linear-gradient(90deg, var(--status-on) 0%, var(--status-on) 62%, rgba(127,134,148,0.34) 62%);border:1px solid var(--content-border);display:inline-block;overflow:visible;flex-shrink:0;">
+              <span class="lg31-switch-lens" style="left:17px;">
+                <span style="position:absolute;left:0;width:54%;top:4px;bottom:4px;background:var(--status-on);border-radius:999px 0 0 999px;opacity:0.88;"></span>
+              </span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. SLIDER COM CÁPSULA LENTE 3D REFRATIVA + VELOCITY STRETCH -->
+      <section class="content-card" aria-label="Slider Liquid Glass com Cápsula Lente 3D" style="padding:9px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.6px;font-weight:800;letter-spacing:0.04em;color:var(--ctx-player);">3. SLIDER 3D • CÁPSULA REFRATA O PROGRESSO</span>
+          <span style="font-size:8.1px;font-weight:700;color:var(--text-2);">36×24dp • IOR 1.12</span>
+        </div>
+
+        <div class="content-cell" style="height:48px;padding:0 10px;border-radius:13px;display:flex;align-items:center;gap:9px;">
+          <span style="font-size:9px;font-weight:700;color:var(--text-2);white-space:nowrap;">Arrastando</span>
+          <button class="action-btn-48" style="flex:1;height:48px;position:relative;display:flex;align-items:center;" aria-label="Demonstração do slider com lente 3D">
+            <span style="width:100%;height:6px;border-radius:999px;background:rgba(127,134,148,0.28);position:relative;overflow:hidden;">
+              <span style="position:absolute;left:0;top:0;bottom:0;width:58%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,var(--ctx-player));"></span>
+            </span>
+            <span class="lg31-slider-lens" style="left:58%;width:42px;height:26px;" aria-hidden="true">
+              <span style="position:absolute;left:0;width:52%;top:50%;height:8px;transform:translateY(-50%);background:linear-gradient(90deg,#38bdf8,var(--ctx-player));border-radius:0 99px 99px 0;"></span>
+              <span style="position:absolute;left:52%;right:0;top:50%;height:5px;transform:translateY(-50%);background:rgba(148,163,184,0.40);"></span>
+            </span>
+          </button>
+          <span style="font-size:9px;font-weight:800;color:var(--ctx-player);white-space:nowrap;">Bounce</span>
+        </div>
+      </section>
+
+      <!-- 4. DIAGNÓSTICO E REMOÇÃO DO CÍRCULO INTERNO NOS BLOCOS -->
+      <section class="content-card" aria-label="Correção do Círculo Interno nos Blocos" style="padding:8px 10px;border-radius:18px;display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;white-space:nowrap;">
+          <span style="font-size:8.5px;font-weight:800;letter-spacing:0.04em;color:var(--text-1);">4. FIM DO CÍRCULO NOS BLOCOS (AGSL SDF)</span>
+          <span style="font-size:8.1px;font-weight:700;color:var(--status-on);">Resolvido</span>
+        </div>
+        <div style="font-size:8.2px;color:var(--text-2);line-height:1.26;">
+          <b style="color:var(--text-1);">Causa:</b> <code>cornerRadiusPx = 0f</code> caía em <code>min(w,h)*0.5f</code>, criando um círculo gigante dentro de <code>PLAYER NUVIO</code> e <code>SWIPE PAD</code>. <b style="color:var(--text-1);">Fix:</b> extrair o raio exato de <code>Outline.Rounded</code>.
+        </div>
+        <button class="action-btn-48" onclick="goScenario('glass-v31-player-swipe')" aria-label="Abrir tela Player e Swipe Pad corrigida">
+          <span class="vis-pill primary" style="width:100%;height:34px;border-radius:11px;font-size:9.4px;">Ver Tela Player + Swipe Pad Corrigida →</span>
+        </button>
+      </section>
+    </div>
+  `;
+}
+
 function renderLiquidDockV3(lensPos = 2.52) {
   const tabs = [
     { id: 'remote', label: 'Remote', icon: 'remote' },
@@ -259,10 +522,10 @@ function renderGlassV3RemotePress() {
 
         <!-- Grupo de Fusão Líquida (NuvioGlassBlendGroup: -5s + Play/Pause derretendo ao inflar +17dp) -->
         <div style="position:relative;height:52px;display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:6px;align-items:center;z-index:2;">
-          <!-- Silhueta metaball gooey unindo -5s (col 1) e Play/Pause inflado (col 2) -->
+          <!-- Silhueta metaball gooey unindo -5s (col 1) e Play/Pause inflado (col 2) em vidro translúcido 24% -->
           <div class="lg3-gooey-layer" aria-hidden="true" style="position:absolute;inset:0;z-index:1;">
-            <div style="position:absolute;left:2px;top:6px;width:68px;height:40px;border-radius:999px;background:var(--pill-active-bg);opacity:0.92;"></div>
-            <div style="position:absolute;left:64px;top:2px;width:96px;height:48px;border-radius:999px;background:var(--pill-active-bg);"></div>
+            <div style="position:absolute;left:2px;top:6px;width:68px;height:40px;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);"></div>
+            <div style="position:absolute;left:64px;top:2px;width:96px;height:48px;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);"></div>
           </div>
 
           <button class="action-btn-48" style="position:relative;z-index:3;" aria-label="Voltar 5 segundos">
@@ -296,16 +559,16 @@ function renderGlassV3PcBlend() {
           Em repouso, <b style="color:var(--text-1);">Alt+Tab</b> e <b style="color:var(--text-1);">Cortina</b> ficam separados; ao segurar <b style="color:var(--text-1);">Cortina (+17dp)</b>, o vão fecha e as duas gotas fundem o contorno:
         </div>
 
-        <div style="position:relative;height:52px;border-radius:16px;background:linear-gradient(135deg,#1e1b4b 0%,#0f172a 55%,#042f2e 100%);padding:0 10px;display:grid;grid-template-columns:1fr 1.15fr;gap:8px;align-items:center;overflow:hidden;">
+        <div style="position:relative;height:52px;border-radius:16px;background-color:#0f172a;background-image:linear-gradient(135deg,#1e1b4b 0%,#0f172a 55%,#042f2e 100%);padding:0 10px;display:grid;grid-template-columns:1fr 1.15fr;gap:8px;align-items:center;overflow:hidden;">
           <div class="lg3-gooey-layer" aria-hidden="true" style="position:absolute;inset:0;z-index:1;">
-            <div style="position:absolute;left:12px;top:8px;width:136px;height:36px;border-radius:999px;background-color:#ffffff;opacity:0.92;"></div>
-            <div style="position:absolute;left:140px;top:4px;width:162px;height:44px;border-radius:999px;background-color:#ffffff;"></div>
+            <div style="position:absolute;left:12px;top:8px;width:136px;height:36px;border-radius:999px;background-color:rgba(255,255,255,0.20);border:1px solid rgba(255,255,255,0.34);"></div>
+            <div style="position:absolute;left:140px;top:4px;width:162px;height:44px;border-radius:999px;background-color:rgba(255,255,255,0.26);border:1px solid rgba(255,255,255,0.44);"></div>
           </div>
           <button class="action-btn-48" style="position:relative;z-index:3;" aria-label="Alternar janela Alt+Tab no PC">
-            <span style="font-size:10px;font-weight:800;color:#090a0d;display:inline-flex;align-items:center;gap:5px;">${ico('altTab', 14)} Alt+Tab</span>
+            <span style="font-size:10px;font-weight:800;color:#ffffff;display:inline-flex;align-items:center;gap:5px;">${ico('altTab', 14)} Alt+Tab</span>
           </button>
           <button class="action-btn-48" style="position:relative;z-index:3;" onclick="toggleCurtainState()" aria-label="Cortina ativa fundida ao toque">
-            <span style="font-size:10.2px;font-weight:800;color:#090a0d;display:inline-flex;align-items:center;gap:5px;">${ico('curtain', 14)} Cortina • ON</span>
+            <span style="font-size:10.2px;font-weight:800;color:#ffffff;display:inline-flex;align-items:center;gap:5px;">${ico('curtain', 14)} Cortina • ON</span>
           </button>
         </div>
       </section>
@@ -351,7 +614,7 @@ function renderGlassV3PcBlend() {
             <span style="font-size:9px;font-weight:700;color:#ffffff;white-space:nowrap;"><b style="color:#34d399;">●</b> PC 1 • 60fps</span>
           </button>
           <button class="action-btn-48" onclick="goScenario('tv-cast-sheet')" aria-label="Transmitir para TV">
-            <span style="height:32px;padding:0 9px;border-radius:999px;background-color:#ffffff;color:#090a0d;display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:800;white-space:nowrap;">${ico('castConnected', 13)} TV Cast</span>
+            <span style="height:32px;padding:0 9px;border-radius:999px;background-color:rgba(255,255,255,0.24);border:1px solid rgba(255,255,255,0.48);color:#ffffff;display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:800;white-space:nowrap;">${ico('castConnected', 13)} TV Cast</span>
           </button>
           <button class="action-btn-48" onclick="goScenario('v070-audio-mixer')" aria-label="Abrir Mixer do Windows">
             <span style="font-size:9px;font-weight:700;color:#ffffff;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${ico('sliders', 13)} Mixer</span>

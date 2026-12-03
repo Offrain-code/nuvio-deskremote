@@ -1288,6 +1288,9 @@ class NuvioConnection(
     private fun handleErrorMessage(obj: JSONObject) {
         val code = obj.optString("code", "ERROR")
         val message = obj.optString("message")
+        if (code == "SCREEN_START_FAILED" && message.contains("superseded", ignoreCase = true)) {
+            return
+        }
         _lastError.value = "$code — $message"
         if (code == "CAST_START_FAILED" || code == "CAST_UNAVAILABLE") {
             _castDiscovery.value = _castDiscovery.value.copy(loading = false)

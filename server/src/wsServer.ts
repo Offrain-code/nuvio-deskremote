@@ -1666,6 +1666,9 @@ export class CompanionServer {
           socket._isTunnel,
         );
         if (!result.ok) {
+          if (result.detail === 'superseded by newer screen_start or stop') {
+            return;
+          }
           socket._wantsScreen = false;
           this.reply(socket, { type: 'error', code: 'SCREEN_START_FAILED', message: result.detail });
           return;

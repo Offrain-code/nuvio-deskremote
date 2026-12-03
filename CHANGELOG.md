@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.12.1] - 2026-12-03
+
+### Fixed
+- **Nuvio HTPC QR Code Pairing (`NuvioPhase3Models.kt`):** Added support for Nuvio HTPC's official `nuvioremote://pair?n=...&p=<port>&c=<pin>&a=<addresses>` QR payload parameters (`c`, `p`, `a`) in `QrPairParser.parseUri`, fixing QR scanning for direct Nuvio HTPC control.
+- **Spurious `SCREEN_START_FAILED` Banner on Fast Tab Switching (`wsServer.ts`, `NuvioConnection.kt`):** Suppressed the benign `superseded by newer screen_start or stop` cancellation both on the Companion server and in the Android client so switching quickly across the Screen tab no longer shows a red error banner.
+
+### Documentation
+- **Updated `README.md`:** Documented Linux Desktop Companion support (`.deb` package and X11/Wayland prerequisites including `xdotool`/`ydotool`), updated links to `UmbraProjects/Nuvio-HTPC`, and added v0.12.0 features and full server test commands.
+
 ## [0.12.0] - 2026-12-03
 
 ### Added

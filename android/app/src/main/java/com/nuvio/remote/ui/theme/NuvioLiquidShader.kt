@@ -57,6 +57,7 @@ uniform float uThickness;
 uniform float uRefractiveIndex;
 uniform float uChromatic;
 uniform float uIsDark;
+uniform float uSpecStrength;
 uniform float2 uTouchPos;
 uniform float uTouchIntensity;
 uniform float uTouchRadius;
@@ -78,7 +79,7 @@ float2 calcGrad(float2 p, float2 b, float r) {
 half4 main(float2 fragCoord) {
     float2 safeRes = max(iResolution, float2(2.0));
     float2 halfSize = safeRes * 0.5;
-    float r = clamp(uCornerRadius, 1.0, min(halfSize.x, halfSize.y));
+    float r = clamp(uCornerRadius, 0.0, min(halfSize.x, halfSize.y));
     float2 p = fragCoord - halfSize;
     float d = sdfRoundedBox(p, halfSize, r);
     if (d > 1.0) {
@@ -114,11 +115,10 @@ half4 main(float2 fragCoord) {
     float2 lightDir2 = -lightDir1;
     float spec1 = pow(max(0.0, dot(nXY, lightDir1)), 4.0);
     float spec2 = pow(max(0.0, dot(nXY, lightDir2)), 4.0) * 0.80;
-    float fresnel = pow(1.0 - nZ, 2.2) * smoothstep(-2.5, 0.0, d);
-    float rimMask = smoothstep(-2.2, 0.0, d);
+    float fresnel = pow(1.0 - nZ, 2.2) * smoothstep(-2.2, 0.0, d);
+    float rimMask = smoothstep(-1.8, 0.0, d);
 
-    float specStrength = (uIsDark > 0.5) ? 0.34 : 0.42;
-    float specTotal = (spec1 + spec2) * rimMask * specStrength + fresnel * 0.24;
+    float specTotal = (spec1 + spec2) * rimMask * uSpecStrength + fresnel * 0.24;
 
     float hairlineShadow = (uIsDark > 0.5) ? 0.0 : (underLuma > 0.45 ? 0.03 : 0.09);
     float hairlineMask = smoothstep(-1.5, 0.0, d) * (1.0 - smoothstep(-0.3, 0.5, d));
@@ -155,6 +155,7 @@ uniform float uThickness;
 uniform float uRefractiveIndex;
 uniform float uChromatic;
 uniform float uIsDark;
+uniform float uSpecStrength;
 uniform float2 uTouchPos;
 uniform float uTouchIntensity;
 uniform float uTouchRadius;
@@ -338,13 +339,20 @@ half4 main(float2 fragCoord) {
     ): AndroidRenderEffect {
         val w = max(size.width.toFloat(), 2f)
         val h = max(size.height.toFloat(), 2f)
-        val corner = if (spec.cornerRadiusPx > 0f) spec.cornerRadiusPx else min(w, h) * 0.5f
+        val corner = spec.cornerRadiusPx.coerceIn(0f, min(w, h) * 0.5f)
+        val specStrength = when {
+            spec.sheet && spec.isDark -> 0.22f
+            spec.sheet -> 0.28f
+            spec.isDark -> 0.34f
+            else -> 0.42f
+        }
         shader.setFloatUniform("iResolution", w, h)
         shader.setFloatUniform("uCornerRadius", corner)
         shader.setFloatUniform("uThickness", spec.bevelThicknessPx)
         shader.setFloatUniform("uRefractiveIndex", spec.refractiveIndex)
         shader.setFloatUniform("uChromatic", spec.chromaticAberration)
         shader.setFloatUniform("uIsDark", if (spec.isDark) 1f else 0f)
+        shader.setFloatUniform("uSpecStrength", specStrength)
         shader.setFloatUniform("uTouchPos", spec.touchPosition.x, spec.touchPosition.y)
         shader.setFloatUniform("uTouchIntensity", spec.touchIntensity.coerceIn(0f, 1f))
         shader.setFloatUniform("uTouchRadius", spec.touchRadiusPx)

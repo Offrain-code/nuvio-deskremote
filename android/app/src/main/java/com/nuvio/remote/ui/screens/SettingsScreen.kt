@@ -1165,7 +1165,8 @@ private fun InteractionAndScreenCard(
                                         Brush.verticalGradient(
                                             listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
                                         ),
-                                    ),
+                                    )
+                                    .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(11.dp)),
                             )
                         }
                         NuvioText(
@@ -1281,7 +1282,8 @@ private fun ThemeSelectorRow(
                                     Brush.verticalGradient(
                                         listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
                                     ),
-                                ),
+                                )
+                                .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(11.dp)),
                         )
                     }
                     NuvioText(
@@ -1358,7 +1360,8 @@ private fun LanguageSelectorRow(
                                     Brush.verticalGradient(
                                         listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
                                     ),
-                                ),
+                                )
+                                .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(11.dp)),
                         )
                     }
                     NuvioText(

@@ -128,7 +128,8 @@ fun RemotePadModeToggle(swipeMode: Boolean, onSelectMode: (Boolean) -> Unit, mod
                                     Brush.verticalGradient(
                                         listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
                                     ),
-                                ),
+                                )
+                                .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(999.dp)),
                         )
                     }
                     NuvioText(
@@ -264,7 +265,6 @@ fun PrecisionSwipePad(
         Column(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
-                .border(1.dp, scheme.contentBorder, RoundedCornerShape(24.dp))
                 .padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),

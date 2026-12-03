@@ -119,4 +119,48 @@ class LiquidGlassV3Test {
         val resolved = dragState.endDrag(reducedMotion = false)
         assertEquals(4, resolved)
     }
+
+    @Test
+    fun scaledCornerRadiusMatchesRealShapeOutline() {
+        val density = androidx.compose.ui.unit.Density(1f)
+        val layoutDir = androidx.compose.ui.unit.LayoutDirection.Ltr
+        val blockSize = androidx.compose.ui.unit.IntSize(320, 180)
+        val scale = 0.5f
+
+        val rounded = resolveScaledCornerRadiusPx(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24f),
+            boundsSize = blockSize,
+            layoutDirection = layoutDir,
+            density = density,
+            resScale = scale,
+        )
+        assertEquals(12f, rounded, 0.01f)
+
+        val rect = resolveScaledCornerRadiusPx(
+            shape = androidx.compose.ui.graphics.RectangleShape,
+            boundsSize = blockSize,
+            layoutDirection = layoutDir,
+            density = density,
+            resScale = scale,
+        )
+        assertEquals(0f, rect, 0.01f)
+
+        val circle = resolveScaledCornerRadiusPx(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            boundsSize = androidx.compose.ui.unit.IntSize(100, 100),
+            layoutDirection = layoutDir,
+            density = density,
+            resScale = scale,
+        )
+        assertEquals(25f, circle, 0.01f)
+        assertEquals(12f, resolveGlassBevelDp(isSheet = true, isButton = false), 0.01f)
+    }
+
+    @Test
+    fun translucentSelectionTokensAvoidSolidWhite() {
+        assertTrue(DarkNuvioColors.pillActiveBgTop.alpha < 0.25f)
+        assertTrue(DarkNuvioColors.pillActiveBorder.alpha in 0.20f..0.30f)
+        assertTrue(LightNuvioColors.pillActiveBgTop.alpha < 0.15f)
+        assertTrue(LightNuvioColors.pillActiveBorder.alpha in 0.10f..0.20f)
+    }
 }

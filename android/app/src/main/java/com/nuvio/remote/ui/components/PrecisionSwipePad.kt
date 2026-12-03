@@ -1,19 +1,12 @@
 package com.nuvio.remote.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,24 +19,17 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,79 +59,24 @@ internal fun resolveSwipeStepDirection(accX: Float, accY: Float, stepPx: Float):
  */
 @Composable
 fun RemotePadModeToggle(swipeMode: Boolean, onSelectMode: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val scheme = LocalNuvioColors.current
     val options = listOf(
         false to "D-Pad",
         true to l10n("Swipe", "Gestos"),
     )
-
-    Box(
-        modifier = modifier
-            .width(156.dp)
-            .height(48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(36.dp)
-                .nuvioGlass(shape = RoundedCornerShape(999.dp), variant = GlassVariant.REGULAR),
-        )
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            options.forEach { (isSwipe, label) ->
-                val isSelected = isSwipe == swipeMode
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .semantics {
-                            role = Role.Tab
-                            selected = isSelected
-                            contentDescription = label
-                        }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            if (hapticsEnabled) Haptics.tab(context)
-                            onSelectMode(isSwipe)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 3.dp)
-                                .height(30.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                    ),
-                                )
-                                .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(999.dp)),
-                        )
-                    }
-                    NuvioText(
-                        text = label,
-                        style = NuvioTypography.KeyLabelCompact.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        ),
-                        color = if (isSelected) scheme.pillActiveFg else scheme.textSecondary,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+    LiquidSegmentedControl(
+        labels = options.map { it.second },
+        selectedIndex = if (swipeMode) 1 else 0,
+        onSelectIndex = { idx ->
+            options.getOrNull(idx)?.first?.let { target ->
+                if (target != swipeMode) onSelectMode(target)
             }
-        }
-    }
+        },
+        modifier = modifier.width(156.dp),
+        pillHeight = 30.dp,
+        itemHorizontalPadding = 4.dp,
+        fillTrackWidth = true,
+        useGlassTrack = true,
+    )
 }
 
 /**

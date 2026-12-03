@@ -5,24 +5,32 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,24 +46,32 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
+import com.nuvio.remote.ui.theme.nuvioGlass
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -364,4 +380,220 @@ fun NuvioGlassSlider(
                 ),
         )
     }
+}
+
+/**
+ * Liquid Glass v3.1 segmented control with a single sliding translucent pill:
+ * - Landing uses `liquidSlideBounceSpring` (0.58 / 390, ~7% overshoot);
+ * - Continuous horizontal drag uses `liquidDragFollowSpring` (0.72 / 680);
+ * - Velocity jelly stretch (`scaleX`/`scaleY`) and +-6dp edge overscroll use `jellyStretchSpring`.
+ */
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
+@Composable
+fun LiquidSegmentedControl(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    pillHeight: Dp = 32.dp,
+    itemHorizontalPadding: Dp = 8.dp,
+    fillTrackWidth: Boolean = false,
+    useGlassTrack: Boolean = false,
+) {
+    if (labels.isEmpty()) return
+    val scheme = LocalNuvioColors.current
+    val density = LocalDensity.current
+    val reducedMotion = LocalReducedMotion.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val currentSelected by androidx.compose.runtime.rememberUpdatedState(selectedIndex.coerceIn(0, labels.lastIndex))
+    val currentOnSelect by androidx.compose.runtime.rememberUpdatedState(onSelectIndex)
+
+    val lefts = remember(labels.size) { mutableStateListOf<Int>().apply { repeat(labels.size) { add(0) } } }
+    val widths = remember(labels.size) { mutableStateListOf<Int>().apply { repeat(labels.size) { add(0) } } }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragLeftPx by remember { mutableFloatStateOf(0f) }
+    var dragWidthPx by remember { mutableFloatStateOf(0f) }
+    var targetStretch by remember { mutableFloatStateOf(0f) }
+    var targetOverscrollPx by remember { mutableFloatStateOf(0f) }
+
+    val targetLeft = if (isDragging) dragLeftPx else lefts[currentSelected].toFloat()
+    val targetWidth = if (isDragging && dragWidthPx > 0f) dragWidthPx else widths[currentSelected].toFloat()
+    val posSpec = if (isDragging) {
+        NuvioMotion.liquidDragFollowSpring<Float>(reducedMotion)
+    } else {
+        NuvioMotion.liquidSlideBounceSpring(reducedMotion)
+    }
+    val animLeftPx by animateFloatAsState(targetValue = targetLeft, animationSpec = posSpec, label = "segLeft")
+    val animWidthPx by animateFloatAsState(targetValue = targetWidth, animationSpec = posSpec, label = "segWidth")
+    val jellyStretch by animateFloatAsState(
+        targetValue = if (reducedMotion) 0f else targetStretch,
+        animationSpec = NuvioMotion.jellyStretchSpring(reducedMotion),
+        label = "segJelly",
+    )
+    val overscrollPx by animateFloatAsState(
+        targetValue = if (reducedMotion) 0f else targetOverscrollPx,
+        animationSpec = NuvioMotion.jellyStretchSpring(reducedMotion),
+        label = "segOverscroll",
+    )
+    val padXPx = with(density) { 2.dp.toPx() }
+    val maxOverscrollPx = with(density) { 6.dp.toPx() }
+    val pillWidthDp = with(density) { animWidthPx.coerceAtLeast(0f).toDp() }
+
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .then(if (fillTrackWidth) Modifier else Modifier.wrapContentWidth())
+            .pointerInput(labels.size, reducedMotion) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        isDragging = true
+                        targetStretch = 0f
+                        targetOverscrollPx = 0f
+                        val idx = resolveSegmentIndex(offset.x, lefts, widths, labels.size, size.width.toFloat())
+                        dragLeftPx = lefts[idx].toFloat()
+                        dragWidthPx = widths[idx].toFloat()
+                    },
+                    onDragEnd = {
+                        val resolvedIdx = resolveSegmentIndex(
+                            dragLeftPx + dragWidthPx * 0.5f,
+                            lefts,
+                            widths,
+                            labels.size,
+                            size.width.toFloat(),
+                        )
+                        isDragging = false
+                        targetStretch = 0f
+                        targetOverscrollPx = 0f
+                        if (resolvedIdx != currentSelected) {
+                            if (hapticsEnabled) Haptics.tab(context)
+                            currentOnSelect(resolvedIdx)
+                        }
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        targetStretch = 0f
+                        targetOverscrollPx = 0f
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    val widthF = size.width.toFloat().coerceAtLeast(1f)
+                    val firstLeft = lefts.firstOrNull()?.toFloat() ?: 0f
+                    val lastRight = (lefts.lastOrNull() ?: 0) + (widths.lastOrNull() ?: 0)
+                    val idx = resolveSegmentIndex(change.position.x, lefts, widths, labels.size, widthF)
+                    dragWidthPx = widths[idx].toFloat().coerceAtLeast(1f)
+                    val rawLeft = change.position.x - dragWidthPx * 0.5f
+                    val maxLeft = (lastRight - dragWidthPx).coerceAtLeast(firstLeft)
+                    dragLeftPx = rawLeft.coerceIn(firstLeft, maxLeft)
+                    targetStretch = (abs(dragAmount) / (widthF * 0.14f)).coerceIn(0f, 0.16f)
+                    targetOverscrollPx = when {
+                        rawLeft < firstLeft -> (rawLeft - firstLeft).coerceIn(-maxOverscrollPx, 0f)
+                        rawLeft > maxLeft -> (rawLeft - maxLeft).coerceIn(0f, maxOverscrollPx)
+                        else -> 0f
+                    }
+                    if (idx != currentSelected) {
+                        if (hapticsEnabled) Haptics.tab(context)
+                        currentOnSelect(idx)
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val trackModifier = if (useGlassTrack) {
+            Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(36.dp)
+                .nuvioGlass(shape = CircleShape, variant = GlassVariant.REGULAR)
+        } else {
+            Modifier
+                .matchParentSize()
+                .padding(vertical = 6.dp)
+                .clip(CircleShape)
+                .background(scheme.contentCellSurface)
+                .border(1.dp, scheme.contentBorder, CircleShape)
+        }
+        Box(modifier = trackModifier)
+        if (animWidthPx > 0f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .graphicsLayer {
+                        translationX = animLeftPx + padXPx + overscrollPx
+                        scaleX = 1f + jellyStretch
+                        scaleY = 1f / (1f + jellyStretch * 0.45f)
+                    }
+                    .width(pillWidthDp)
+                    .height(pillHeight)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+                    .border(1.dp, scheme.pillActiveBorder, CircleShape),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .then(if (fillTrackWidth) Modifier.fillMaxSize() else Modifier)
+                .padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            labels.forEachIndexed { idx, label ->
+                val isSelected = idx == currentSelected
+                Box(
+                    modifier = Modifier
+                        .then(if (fillTrackWidth) Modifier.weight(1f).fillMaxHeight() else Modifier)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .onGloballyPositioned { coords ->
+                            val l = coords.positionInParent().x.toInt()
+                            val w = coords.size.width
+                            if (lefts[idx] != l) lefts[idx] = l
+                            if (widths[idx] != w) widths[idx] = w
+                        }
+                        .semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                            contentDescription = label
+                        }
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (idx != currentSelected) {
+                                if (hapticsEnabled) Haptics.tab(context)
+                                currentOnSelect(idx)
+                            }
+                        }
+                        .padding(horizontal = itemHorizontalPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NuvioText(
+                        text = label,
+                        style = NuvioTypography.KeyLabelCompact.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        ),
+                        color = if (isSelected) scheme.pillActiveFg else scheme.textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun resolveSegmentIndex(
+    xPx: Float,
+    lefts: List<Int>,
+    widths: List<Int>,
+    count: Int,
+    totalWidthPx: Float,
+): Int {
+    for (i in 0 until count) {
+        val l = lefts[i].toFloat()
+        val r = l + widths[i].toFloat()
+        if (widths[i] > 0 && xPx >= l && xPx <= r) return i
+    }
+    val frac = (xPx / totalWidthPx.coerceAtLeast(1f)).coerceIn(0f, 0.999f)
+    return (frac * count).toInt().coerceIn(0, count - 1)
 }

@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -64,9 +63,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -138,7 +135,6 @@ import com.nuvio.remote.ui.theme.registerInGlassBlendGroup
 import com.nuvio.remote.ui.theme.rememberDampedDockDragState
 import com.nuvio.remote.ui.theme.rememberGlassBackdropState
 import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
-import com.nuvio.remote.ui.theme.segmentedHorizontalDrag
 import com.nuvio.remote.update.AppUpdateController
 import com.nuvio.remote.update.ManualUpdateCheckStatus
 import com.nuvio.remote.webrtc.ScreenStreamController
@@ -1040,9 +1036,6 @@ private fun TopBarContextSlot(
 
 @Composable
 private fun NuvioModeSegmentedControl(serverState: NuvioScreenState, onSelectState: (NuvioScreenState) -> Unit) {
-    val scheme = LocalNuvioColors.current
-    val density = LocalDensity.current
-    val reducedMotion = LocalReducedMotion.current
     val lang = LocalAppLanguage.current
     val activeIdx = when (serverState) {
         NuvioScreenState.PLAYER -> 1
@@ -1056,176 +1049,34 @@ private fun NuvioModeSegmentedControl(serverState: NuvioScreenState, onSelectSta
             l10n(lang, "Keyboard", "Teclado") to NuvioScreenState.SEARCH,
         )
     }
-    val lefts = remember { mutableStateListOf(0, 0, 0) }
-    val widths = remember { mutableStateListOf(0, 0, 0) }
-    val animLeftPx by animateFloatAsState(
-        targetValue = lefts[activeIdx].toFloat(),
-        animationSpec = NuvioMotion.smoothSpring(reducedMotion),
-        label = "seg_left",
-    )
-    val animWidthPx by animateFloatAsState(
-        targetValue = widths[activeIdx].toFloat(),
-        animationSpec = NuvioMotion.smoothSpring(reducedMotion),
-        label = "seg_width",
-    )
-    val padXPx = with(density) { 2.dp.toPx() }
-    val pillHeightPx = with(density) { 32.dp.toPx() }
-    val pillBrush = remember(scheme.pillActiveBgTop, scheme.pillActiveBgBottom) {
-        Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom))
-    }
-
-    Box(
-        modifier = Modifier
-            .height(48.dp)
-            .wrapContentWidth()
-            .segmentedHorizontalDrag(items.size) { idx ->
-                val target = items.getOrNull(idx)?.second ?: return@segmentedHorizontalDrag
+    com.nuvio.remote.ui.components.LiquidSegmentedControl(
+        labels = items.map { it.first },
+        selectedIndex = activeIdx,
+        onSelectIndex = { idx ->
+            items.getOrNull(idx)?.second?.let { target ->
                 if (target != serverState) onSelectState(target)
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(vertical = 6.dp)
-                .clip(CircleShape)
-                .background(scheme.contentCellSurface)
-                .border(1.dp, scheme.contentBorder, CircleShape)
-                .graphicsLayer(),
-        )
-        androidx.compose.foundation.Canvas(
-            modifier = Modifier.matchParentSize(),
-        ) {
-            if (animWidthPx > 0f) {
-                val top = (size.height - pillHeightPx) * 0.5f
-                val corner = pillHeightPx * 0.5f
-                drawRoundRect(
-                    brush = pillBrush,
-                    topLeft = androidx.compose.ui.geometry.Offset(animLeftPx + padXPx, top),
-                    size = androidx.compose.ui.geometry.Size(animWidthPx, pillHeightPx),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
-                )
-                drawRoundRect(
-                    color = scheme.pillActiveBorder,
-                    topLeft = androidx.compose.ui.geometry.Offset(animLeftPx + padXPx, top),
-                    size = androidx.compose.ui.geometry.Size(animWidthPx, pillHeightPx),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
-                )
             }
-        }
-        Row(
-            modifier = Modifier.padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { idx, (label, targetState) ->
-                val selected = idx == activeIdx
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .onGloballyPositioned { coords ->
-                            val l = coords.positionInParent().x.toInt()
-                            val w = coords.size.width
-                            if (lefts[idx] != l) lefts[idx] = l
-                            if (widths[idx] != w) widths[idx] = w
-                        }
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onSelectState(targetState) }
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NuvioText(
-                        text = label,
-                        style = NuvioTypography.KeyLabelCompact.copy(
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        ),
-                        color = if (selected) scheme.pillActiveFg else scheme.textSecondary,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-        }
-    }
+        },
+        pillHeight = 32.dp,
+        itemHorizontalPadding = 8.dp,
+    )
 }
 
 @Composable
 private fun AppsSubTabSegmentedControl(selectedTab: AppsSubTab, onSelect: (AppsSubTab) -> Unit) {
-    val scheme = LocalNuvioColors.current
     val lang = LocalAppLanguage.current
     val tabs = AppsSubTab.entries
-    Box(
-        modifier = Modifier
-            .height(48.dp)
-            .wrapContentWidth()
-            .segmentedHorizontalDrag(tabs.size) { idx ->
-                val target = tabs.getOrNull(idx) ?: return@segmentedHorizontalDrag
+    com.nuvio.remote.ui.components.LiquidSegmentedControl(
+        labels = tabs.map { it.label(lang) },
+        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
+        onSelectIndex = { idx ->
+            tabs.getOrNull(idx)?.let { target ->
                 if (target != selectedTab) onSelect(target)
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(vertical = 6.dp)
-                .clip(CircleShape)
-                .background(scheme.contentCellSurface)
-                .border(1.dp, scheme.contentBorder, CircleShape),
-        )
-        Row(
-            modifier = Modifier.padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEach { tab ->
-                val selected = tab == selectedTab
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onSelect(tab) }
-                        .padding(horizontal = 2.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .height(30.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (selected) {
-                                    Modifier
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                            ),
-                                        )
-                                        .border(1.dp, scheme.pillActiveBorder, CircleShape)
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NuvioText(
-                            text = tab.label(lang),
-                            style = NuvioTypography.KeyLabelCompact.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            ),
-                            color = if (selected) scheme.pillActiveFg else scheme.textSecondary,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
             }
-        }
-    }
+        },
+        pillHeight = 30.dp,
+        itemHorizontalPadding = 10.dp,
+    )
 }
 
 @Composable

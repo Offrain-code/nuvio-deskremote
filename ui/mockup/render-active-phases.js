@@ -1,4 +1,164 @@
-// Nuvio DeskRemote — Entregas em Foco (Liquid Glass v3, Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+// Nuvio DeskRemote — Entregas em Foco (YouTube em Apps + Sub-abas, Liquid Glass v3, Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+
+function renderAppsYouTube(opts = {}) {
+  const isLight = state.theme === 'light';
+  const videos = [
+    {
+      title: 'Como calibrar HDR10+ e Dolby Vision na sua TV 4K para filmes',
+      channel: 'Sala Cinema BR',
+      details: '142 mil visualizações • há 2 dias',
+      duration: '14:28',
+      watched: 68,
+      grad: 'linear-gradient(135deg, #1E1B4B 0%, #4C1D95 48%, #BE185D 100%)',
+      tag: '4K HDR'
+    },
+    {
+      title: 'Trilha Sonora Lo-Fi & Synthwave para Noite de Cinema',
+      channel: 'AudioLab Studio',
+      details: '89 mil visualizações • há 5 dias',
+      duration: '42:10',
+      watched: 0,
+      grad: 'linear-gradient(135deg, #0F172A 0%, #0E7490 52%, #065F46 100%)',
+      tag: 'ÁUDIO'
+    },
+    {
+      title: 'Review Completo: Mini PC HTPC Silencioso para Sala de Estar',
+      channel: 'Hardware Vivo',
+      details: '54 mil visualizações • há 1 semana',
+      duration: '08:45',
+      watched: 100,
+      grad: 'linear-gradient(135deg, #18181B 0%, #9A3412 55%, #C2410C 100%)',
+      tag: 'HTPC'
+    }
+  ];
+
+  const cardBg = isLight ? '#FFFFFF' : '#13161E';
+  const cellBg = isLight ? '#F4F6FA' : '#1A1E28';
+  const borderCol = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+
+  return `
+    <div class="tab-body morph-in" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:10px;overflow:hidden;">
+      <!-- Seletor superior 4 sub-abas em 360dp (Liquid Glass v3.1, zero truncamento) -->
+      <div role="tablist" aria-label="Sub-abas de Apps" style="position:relative;width:100%;height:48px;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;flex-shrink:0;">
+        <div class="lg3-glass-bar" style="position:absolute;left:0;right:0;top:4px;bottom:4px;border-radius:999px;pointer-events:none;"></div>
+        <button class="action-btn-48" role="tab" aria-selected="false" style="position:relative;z-index:2;min-width:0;padding:0 2px;">
+          <span style="height:32px;width:100%;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--text-2);white-space:nowrap;">Assistir</span>
+        </button>
+        <button class="action-btn-48" role="tab" aria-selected="false" style="position:relative;z-index:2;min-width:0;padding:0 2px;">
+          <span style="height:32px;width:100%;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--text-2);white-space:nowrap;">Música</span>
+        </button>
+        <button class="action-btn-48" role="tab" aria-selected="true" style="position:relative;z-index:2;min-width:0;padding:0 2px;">
+          <span style="height:32px;width:100%;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);box-shadow:var(--pill-active-inset);color:var(--pill-active-fg);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;white-space:nowrap;">YouTube</span>
+        </button>
+        <button class="action-btn-48" role="tab" aria-selected="false" style="position:relative;z-index:2;min-width:0;padding:0 2px;">
+          <span style="height:32px;width:100%;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--text-2);white-space:nowrap;">Módulos</span>
+        </button>
+      </div>
+
+      <!-- Barra de busca YT_SEARCH (100% opaca, zero vidro) -->
+      <div style="display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-radius:14px;background:${cellBg};border:1px solid ${borderCol};flex-shrink:0;">
+        <span aria-hidden="true" style="color:var(--text-3);display:flex;">${ico('search', 18)}</span>
+        <span style="font-size:13px;color:var(--text-3);flex:1;">Buscar no YouTube...</span>
+      </div>
+
+      <!-- Chips de feed (Início | Inscrições | Histórico) — hitbox >= 48px, zero branco chapado -->
+      <div role="tablist" aria-label="Feeds do YouTube" style="display:flex;gap:8px;flex-shrink:0;">
+        <button class="action-btn-48" role="tab" aria-selected="true" style="flex:1;min-width:0;">
+          <span style="height:34px;width:100%;padding:0 10px;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap;">Início</span>
+        </button>
+        <button class="action-btn-48" role="tab" aria-selected="false" style="flex:1;min-width:0;">
+          <span style="height:34px;width:100%;padding:0 10px;border-radius:999px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-2);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap;">Inscrições</span>
+        </button>
+        <button class="action-btn-48" role="tab" aria-selected="false" style="flex:1;min-width:0;">
+          <span style="height:34px;width:100%;padding:0 10px;border-radius:999px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-2);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap;">Histórico</span>
+        </button>
+      </div>
+
+      <!-- Lista vertical de cards 16:9 100% opacos -->
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${videos.slice(0, 2).map(v => `
+          <button aria-label="Abrir vídeo na TV: ${v.title}" style="text-align:left;padding:0;border-radius:16px;overflow:hidden;background:${cardBg};border:1px solid ${borderCol};cursor:pointer;font-family:var(--font-ui);width:100%;display:flex;flex-direction:column;">
+            <div style="position:relative;width:100%;aspect-ratio:16/9;background:${v.grad};display:flex;align-items:center;justify-content:center;">
+              <span style="position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:6px;background:rgba(13,17,23,0.78);color:#FFFFFF;font-size:10px;font-weight:700;letter-spacing:0.04em;">${v.tag}</span>
+              <span aria-hidden="true" style="width:40px;height:40px;border-radius:999px;background:rgba(13,17,23,0.68);color:#FFFFFF;display:flex;align-items:center;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7,4 20,12 7,20"/></svg></span>
+              <span style="position:absolute;right:8px;bottom:8px;padding:2px 6px;border-radius:6px;background:rgba(13,17,23,0.88);color:#FFFFFF;font-size:11px;font-weight:700;">${v.duration}</span>
+              ${v.watched > 0 ? `
+                <div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,0.28);">
+                  <div style="width:${v.watched}%;height:100%;background:#EF4444;"></div>
+                </div>
+              ` : ''}
+            </div>
+            <div style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:3px;">
+              <div style="font-size:13px;font-weight:600;line-height:1.25;color:var(--text-1);">${v.title}</div>
+              <div style="font-size:11.5px;color:var(--text-2);">${v.channel} • ${v.details}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderSettingsAppsSubtabs() {
+  const isLight = state.theme === 'light';
+  const cardBg = isLight ? '#FFFFFF' : '#13161E';
+  const cellBg = isLight ? '#F4F6FA' : '#1A1E28';
+  const borderCol = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+  const switchOnTrack = isLight ? '#047857' : '#34D399';
+  const switchOffTrack = isLight ? 'rgba(15, 23, 42, 0.18)' : 'rgba(255, 255, 255, 0.18)';
+
+  const rows = [
+    { name: 'Assistir', desc: 'Filmes, séries e sua biblioteca', on: true, locked: false },
+    { name: 'Música', desc: 'Álbuns, artistas e faixas', on: true, locked: false },
+    { name: 'YouTube', desc: 'Início, inscrições, histórico e busca', on: true, locked: false },
+    { name: 'Módulos', desc: 'Atalhos rápidos do Nuvio HTPC', on: true, locked: true }
+  ];
+
+  return `
+    <div class="tab-body morph-in" style="padding:10px 12px 12px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+      <!-- Card compacto de Aparência (contexto real em Ajustes) -->
+      <div style="background:${cardBg};border:1px solid ${borderCol};border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--text-3);text-transform:uppercase;">Aparência</div>
+        <div role="tablist" aria-label="Modo de tema" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+          <button class="action-btn-48" role="tab" aria-selected="false">
+            <span style="height:34px;width:100%;border-radius:12px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-2);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;">Sistema</span>
+          </button>
+          <button class="action-btn-48" role="tab" aria-selected="${!isLight}">
+            <span style="height:34px;width:100%;border-radius:12px;${!isLight ? 'background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-weight:700;' : `background:${cellBg};border:1px solid ${borderCol};color:var(--text-2);font-weight:600;`}font-size:12px;display:flex;align-items:center;justify-content:center;">Escuro</span>
+          </button>
+          <button class="action-btn-48" role="tab" aria-selected="${isLight}">
+            <span style="height:34px;width:100%;border-radius:12px;${isLight ? 'background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-weight:700;' : `background:${cellBg};border:1px solid ${borderCol};color:var(--text-2);font-weight:600;`}font-size:12px;display:flex;align-items:center;justify-content:center;">Claro</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Novo Card Opaco: SUB-ABAS DA ABA APPS -->
+      <div style="background:${cardBg};border:1px solid ${borderCol};border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:2px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;color:var(--text-3);text-transform:uppercase;">Sub-abas da aba Apps</div>
+          <div style="font-size:12px;color:var(--text-2);">Escolha quais sub-abas aparecem no topo da aba Apps.</div>
+        </div>
+
+        ${rows.map(r => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;padding:8px 12px;border-radius:14px;background:${cellBg};border:1px solid ${borderCol};">
+            <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:13px;font-weight:600;color:var(--text-1);">${r.name}</span>
+                ${r.locked ? `<span style="font-size:10.5px;font-weight:600;color:var(--text-3);">Sempre visível</span>` : ''}
+              </div>
+              <span style="font-size:11.5px;color:var(--text-2);">${r.desc}</span>
+            </div>
+            <button role="switch" aria-checked="${r.on}" ${r.locked ? 'aria-disabled="true"' : ''} aria-label="${r.locked ? `${r.name}: sempre visível` : `Mostrar sub-aba ${r.name}`}" class="action-btn-48" style="width:52px;flex-shrink:0;opacity:${r.locked ? '0.55' : '1'};cursor:${r.locked ? 'default' : 'pointer'};">
+              <span style="width:50px;height:28px;border-radius:999px;background:${r.on ? switchOnTrack : switchOffTrack};padding:2px;display:flex;align-items:center;justify-content:${r.on ? 'flex-end' : 'flex-start'};box-sizing:border-box;">
+                <span style="width:24px;height:24px;border-radius:999px;background:#FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.28);"></span>
+              </span>
+            </button>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
 
 function renderGlassV31PlayerSwipe() {
   const isLight = state.theme === 'light';

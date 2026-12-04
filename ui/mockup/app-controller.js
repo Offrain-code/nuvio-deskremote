@@ -55,6 +55,10 @@ function renderPhoneHtml(scen, opts = {}) {
         </div>
       </div>
     `;
+  } else if (scen === 'apps-youtube') {
+    innerBody = renderAppsYouTube(opts);
+  } else if (scen === 'settings-apps-subtabs') {
+    innerBody = renderSettingsAppsSubtabs(opts);
   } else if (scen === 'glass-v31-player-swipe') {
     innerBody = renderGlassV31PlayerSwipe(opts);
   } else if (scen === 'glass-v31-bounce-lens') {
@@ -157,6 +161,23 @@ function renderPhoneHtml(scen, opts = {}) {
 function renderOverviewHtml() {
   const isLight = state.theme === 'light';
   return `
+    <section class="overview-section" id="overviewAppsYouTubeSection" style="width:820px;max-width:none;margin:0 auto;padding:0 10px;">
+      <div class="overview-section-head">
+        <h2>Sub-aba YouTube em Apps &amp; Seletor de Sub-abas em Ajustes</h2>
+        <span>4 sub-abas em 360dp sem truncamento • Cards 16:9 100% opacos • Trava Módulos sempre visível</span>
+      </div>
+      <div class="overview-row" style="flex-wrap:nowrap;gap:24px;justify-content:center;">
+        <div class="ov-item">
+          <div class="ov-label">1. Aba Apps • Sub-aba YouTube</div>
+          ${renderPhoneHtml('apps-youtube', { palette: isLight ? 'champagne-haze' : 'ultraviolet' })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">2. Aba Ajustes • Sub-abas da aba Apps</div>
+          ${renderPhoneHtml('settings-apps-subtabs', { palette: isLight ? 'champagne-haze' : 'ultraviolet' })}
+        </div>
+      </div>
+    </section>
+
     <section class="overview-section" id="overviewGlassV3Section" style="width:1580px;max-width:none;margin-left:calc(50% - 790px);padding:0 10px;">
       <div class="overview-section-head">
         <h2>Liquid Glass v3.1 — Blocos Limpos sem Círculo, Seleção Translúcida (~24%), Bounce Elástico (0.58) &amp; Lentes 3D</h2>

@@ -14,7 +14,7 @@ O aplicativo possui **dois domínios funcionais independentes** e **uma aba de c
 
 | Modo / Domínio | Abas | Escopo Exclusivo | Pílula Superior Direita |
 | :--- | :--- | :--- | :--- |
-| **Modo Nuvio** | `Remote`, `Apps` | Exclusivo do **Nuvio HTPC v1.16.1**: D-pad, Rockers (`VOL` / `CH`), contexto `Navegar \| Player \| Teclado`, Modo Escuro de Cinema OLED (`#000000`), biblioteca `Assistir` (Continuar Assistindo, Sua Biblioteca, Busca na biblioteca/addons, Temporadas e Episódios, Menu de Ações, Playlists e Resumo com IA), biblioteca `Música` (Álbuns, Artistas e Faixas do Álbum) e `Módulos` (`Início`, `Busca`, `Biblioteca`, `Descobrir`, `YouTube`, `Música`, `Live TV`, `Jogos`, `Agenda`, `Tela Cheia`). | Em **`Remote`**: chave segmentada deslizante **`[ Navegar \| Player \| Teclado ]`**. Em **`Apps`**: chave segmentada deslizante **`[ Assistir \| Música \| Módulos ]`**. |
+| **Modo Nuvio** | `Remote`, `Apps` | Exclusivo do **Nuvio HTPC v1.17.0+**: D-pad, Rockers (`VOL` / `CH`), contexto `Navegar \| Player \| Teclado`, Modo Escuro de Cinema OLED (`#000000`), biblioteca `Assistir` (Continuar Assistindo, Sua Biblioteca, Busca na biblioteca/addons, Temporadas e Episódios, Menu de Ações, Playlists e Resumo com IA), biblioteca `Música` (Álbuns, Artistas e Faixas do Álbum), feed `YouTube` (`Início`, `Inscrições`, `Histórico` e busca `YT_SEARCH` com abertura em 1 toque na TV) e `Módulos` (`Início`, `Busca`, `Biblioteca`, `Descobrir`, `YouTube`, `Música`, `Live TV`, `Jogos`, `Agenda`, `Tela Cheia`). | Em **`Remote`**: chave segmentada deslizante **`[ Navegar \| Player \| Teclado ]`**. Em **`Apps`**: chave segmentada deslizante **`[ Assistir \| Música \| YouTube \| Módulos ]`** (com sub-abas ocultáveis em `Ajustes`, mantendo `Módulos` sempre visível). |
 | **Modo PC** | `Trackpad`, `Tela` | Exclusivo para controle do computador Windows: espelhamento de tela (`screenshare`), **TV Cast na LAN** (DLNA, Chromecast e Navegador da TV `/tv` na aba `Tela`), mouse/trackpad, rolagem, área de transferência (`Colar no PC` / `Copiar do PC`), `Alt+Tab`, `Cortina`, `Foco PC`, `Mudo PC`, `Apagar Tela`, teclado do PC, troca de monitor (`PC 1` / `TV 2`), qualidade, áudio, escuta privada, mixer e print. | **Oculta** a chave do Nuvio. Exibe contexto do PC: em `Trackpad`, ações rápidas de topo (`Alt+Tab`, `Cortina`, sem duplicar abaixo); em `Tela`, indicador de monitor ativo (`PC 1 \| TV 2`). |
 | **Sistema do App** | `Ajustes` | Conexão com o computador, pareamento por código de 6 dígitos, acesso fora de casa, vibração tátil e qualidade padrão do espelhamento. | **Oculta** tanto os segmentos do Nuvio quanto os do PC; exibe apenas status da conexão à esquerda. |
 
@@ -222,6 +222,16 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
    - `NuvioGlassSlider` (seek/volume) e `NuvioGlassSwitch` inflam no toque/arraste (`0.58f / 440f`) em uma **cápsula de lente cristalina 3D (`blur = 0.dp`, `IOR = 1.12f`)** que refrata a trilha de progresso/cor abaixo do dedo antes de assentar suavemente.
 4. **Orçamento de GPU 60–120fps, Fallbacks (`API < 31 / 31–32 / 33+`) & `?rm=1`:**
    - `glassResolutionScale` (`0.40f` em botões, rampa até `0.32f` em folhas), `BackdropTransitionFreeze` (`330ms` em trocas de rota e `280ms` em scroll), `GlassShaderWarmUp`, desarme automático em `isLowRamDevice` e congelamento total de expansões/deformações quando `LocalReducedMotion == true` (`?rm=1`).
+
+### 5.19 Sub-aba `YouTube` em `Apps` + Ocultar Sub-abas em `Ajustes` (Resumo Direto)
+
+> Especificação completa de responsividade em `360.dp`, anatomia dos cards `16:9` 100% opacos, matriz dos 6 estados obrigatórios (`carregando`, `populado`, `busca`, `vazio`, `não logado / erro`, `timeout 8s`) e seletor de visibilidade em `Ajustes` em **[specs/11-apps-youtube-e-subabas.md](specs/11-apps-youtube-e-subabas.md)**.
+
+1. **4ª Sub-aba `YouTube` em `Apps` (`AppsSubTabSegmentedControl`):**
+   - O `LiquidSegmentedControl` superior passa a comportar **`[ Assistir | Música | YouTube | Módulos ]`** em `360.dp` sem truncar rótulos (`11.sp` com 4 itens, `12.sp` com 2–3 itens, hitbox `>= 48.dp`) e mantém o bounce elástico (`0.58f / 390f`) e seleção translúcida v3.1.
+   - Conteúdo 100% opaco (zero vidro): campo de busca `YT_SEARCH`, chips `Início | Inscrições | Histórico` (`>= 48.dp`) e lista de cards `16:9` com thumbnail, badge de duração (`#0D1117` `88%`), barra `watchedPercent` (`3.dp`), título, canal/detalhes e abertura na TV em 1 toque.
+2. **Ocultar Sub-abas em `Ajustes` (`SettingsScreen.kt`):**
+   - Card opaco **`SUB-ABAS DA ABA APPS`** com switches `NuvioGlassSwitch` para `Assistir`, `Música` e `YouTube`, mantendo **`Módulos`** sempre visível como trava de UX (`>= 1` sub-aba ativa; `Live TV` fica para o futuro).
 
 ---
 

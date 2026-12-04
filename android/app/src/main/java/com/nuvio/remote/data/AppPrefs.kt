@@ -106,6 +106,19 @@ class AppPrefs(context: Context) {
         get() = sp.getLong(K_DISMISSED_UPDATE_AT, 0L)
         set(v) = sp.edit().putLong(K_DISMISSED_UPDATE_AT, v).apply()
 
+    /** Hidden sub-tab keys in the Apps tab ("watch", "music", "youtube"); "modules" is always visible. */
+    var hiddenAppsSubTabs: Set<String>
+        get() = sp.getString(K_HIDDEN_APPS_SUBTABS, "")
+            .orEmpty()
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != "modules" }
+            .toSet()
+        set(v) {
+            val cleaned = v.map { it.trim() }.filter { it.isNotEmpty() && it != "modules" }
+            sp.edit().putString(K_HIDDEN_APPS_SUBTABS, cleaned.joinToString(",")).apply()
+        }
+
     fun savedWakeInfo(): NuvioWakeInfo? {
         val macs = sp.getString(K_WAKE_MACS, "")
             .orEmpty()
@@ -152,5 +165,6 @@ class AppPrefs(context: Context) {
         const val K_WAKE_BROADCASTS = "wake_broadcasts"
         const val K_DISMISSED_UPDATE_VER = "dismissed_update_version"
         const val K_DISMISSED_UPDATE_AT = "dismissed_update_at_ms"
+        const val K_HIDDEN_APPS_SUBTABS = "hidden_apps_subtabs"
     }
 }

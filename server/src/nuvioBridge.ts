@@ -634,6 +634,82 @@ export function parseTonightLine(line: string): { open: boolean; screen: NuvioTo
   };
 }
 
+export type NuvioYouTubeFeedKind = 'home' | 'subscriptions' | 'history';
+
+export interface NuvioYouTubeVideo {
+  videoId: string;
+  title: string;
+  channel: string;
+  details: string | null;
+  duration: string | null;
+  thumbnailUrl: string | null;
+  watchedPercent: number | null;
+}
+
+export interface NuvioYouTubeFeedResult {
+  feed: NuvioYouTubeFeedKind;
+  ready: boolean;
+  error: string | null;
+  videos: NuvioYouTubeVideo[];
+}
+
+export interface NuvioYouTubeSearchResult {
+  loading: boolean;
+  query: string;
+  error: string | null;
+  videos: NuvioYouTubeVideo[];
+}
+
+function parseYouTubeVideos(raw: string | undefined): NuvioYouTubeVideo[] {
+  if (!raw || raw === '-') return [];
+  const videos: NuvioYouTubeVideo[] = [];
+  for (const rec of raw.split(';')) {
+    if (!rec) continue;
+    const f = rec.split(',');
+    if (f.length < 7) continue;
+    const videoId = optionalField(f[0]);
+    const title = optionalField(f[1]);
+    if (!videoId || !title) continue;
+    const watchedRaw = parseOptionalInt(f[6]);
+    videos.push({
+      videoId,
+      title,
+      channel: optionalField(f[2]) ?? '',
+      details: optionalField(f[3]),
+      duration: optionalField(f[4]),
+      thumbnailUrl: optionalField(f[5]),
+      watchedPercent: watchedRaw !== null ? Math.max(0, Math.min(100, watchedRaw)) : null,
+    });
+  }
+  return videos;
+}
+
+/** Parses `YOUTUBE <feed> <ready:0|1> <error|-> <video;video;...>` */
+export function parseYouTubeFeedLine(line: string): NuvioYouTubeFeedResult | null {
+  const parts = line.split(' ');
+  if (parts[0] !== 'YOUTUBE' || parts.length < 5) return null;
+  const feed = parts[1];
+  if (feed !== 'home' && feed !== 'subscriptions' && feed !== 'history') return null;
+  return {
+    feed,
+    ready: parts[2] === '1',
+    error: optionalField(parts[3]),
+    videos: parseYouTubeVideos(parts.slice(4).join(' ')),
+  };
+}
+
+/** Parses `YT_SEARCH_RESULTS <loading:0|1> <query> <error|-> <video;video;...>` */
+export function parseYouTubeSearchLine(line: string): NuvioYouTubeSearchResult | null {
+  const parts = line.split(' ');
+  if (parts[0] !== 'YT_SEARCH_RESULTS' || parts.length < 5) return null;
+  return {
+    loading: parts[1] === '1',
+    query: optionalField(parts[2]) ?? '',
+    error: optionalField(parts[3]),
+    videos: parseYouTubeVideos(parts.slice(4).join(' ')),
+  };
+}
+
 /**
  * Local TCP bridge to the native PhoneRemote server in NuvioDesktop (127.0.0.1:47321).
  * Fails silently when Nuvio is closed or Phone Remote is disabled so the companion
@@ -962,6 +1038,19 @@ export class NuvioBridge extends EventEmitter {
     return this.sendRaw(`TONIGHT_DO ${encodeWire(action)}${numPart}`);
   }
 
+  requestYouTube(feed: string): boolean {
+    if (!this.isConnected()) return false;
+    if (feed !== 'home' && feed !== 'subscriptions' && feed !== 'history') return false;
+    return this.sendRaw(`YOUTUBE ${feed}`);
+  }
+
+  searchYouTube(query: string): boolean {
+    if (!this.isConnected()) return false;
+    const trimmed = query.trim();
+    if (!trimmed) return false;
+    return this.sendRaw(`YT_SEARCH ${encodeWire(trimmed)}`);
+  }
+
   private sendExpectingOpening(line: string): Promise<BridgeOpenResult> {
     return new Promise<BridgeOpenResult>((resolve) => {
       const timer = setTimeout(() => {
@@ -1257,6 +1346,16 @@ export class NuvioBridge extends EventEmitter {
           this.tonight = parsed.open ? parsed.screen : null;
           this.emit('tonight', this.tonight);
         }
+        return;
+      }
+      case 'YOUTUBE': {
+        const parsed = parseYouTubeFeedLine(line);
+        if (parsed) this.emit('youtube_feed', parsed);
+        return;
+      }
+      case 'YT_SEARCH_RESULTS': {
+        const parsed = parseYouTubeSearchLine(line);
+        if (parsed) this.emit('youtube_search', parsed);
         return;
       }
       default:

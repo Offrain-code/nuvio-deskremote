@@ -21,6 +21,12 @@ class NuvioPhase3StateHolder(
     private val _tonight = MutableStateFlow<NuvioTonightScreen?>(null)
     val tonight: StateFlow<NuvioTonightScreen?> = _tonight
 
+    private val _youtubeFeed = MutableStateFlow<NuvioYouTubeFeedResult?>(null)
+    val youtubeFeed: StateFlow<NuvioYouTubeFeedResult?> = _youtubeFeed
+
+    private val _youtubeSearch = MutableStateFlow<NuvioYouTubeSearchResult?>(null)
+    val youtubeSearch: StateFlow<NuvioYouTubeSearchResult?> = _youtubeSearch
+
     fun applyBridgeSnapshot(obj: JSONObject) {
         if (obj.has("liveTv")) {
             _liveTv.value = NuvioPhase3Parser.parseLiveTv(obj.optJSONObject("liveTv"))
@@ -43,6 +49,14 @@ class NuvioPhase3StateHolder(
             _tonight.value = NuvioPhase3Parser.parseTonight(obj.optJSONObject("screen"))
             true
         }
+        "nuvio_youtube_feed" -> {
+            _youtubeFeed.value = NuvioPhase3Parser.parseYouTubeFeed(obj)
+            true
+        }
+        "nuvio_yt_search_results" -> {
+            _youtubeSearch.value = NuvioPhase3Parser.parseYouTubeSearch(obj)
+            true
+        }
         else -> false
     }
 
@@ -50,6 +64,8 @@ class NuvioPhase3StateHolder(
         _lyrics.value = null
         _liveTv.value = null
         _tonight.value = null
+        _youtubeFeed.value = null
+        _youtubeSearch.value = null
     }
 
     fun requestLyrics(): Boolean = sendJson("nuvio_lyrics") {}
@@ -61,5 +77,21 @@ class NuvioPhase3StateHolder(
     fun sendTonightDo(action: String, number: Int? = null): Boolean = sendJson("nuvio_tonight_do") {
         put("action", action)
         if (number != null) put("number", number)
+    }
+
+    fun requestYouTube(feed: String): Boolean = sendJson("nuvio_youtube") {
+        put("feed", feed)
+    }
+
+    fun searchYouTube(query: String): Boolean {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return false
+        return sendJson("nuvio_yt_search") {
+            put("query", trimmed)
+        }
+    }
+
+    fun clearYouTubeSearch() {
+        _youtubeSearch.value = null
     }
 }

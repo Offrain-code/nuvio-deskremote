@@ -6,16 +6,28 @@ import com.nuvio.remote.ui.i18n.l10n
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class AppsSubTab(val labelEn: String, val labelPt: String) {
-    WATCH("Watch", "Assistir"),
-    MUSIC("Music", "Música"),
-    MODULES("Modules", "Módulos"),
+enum class AppsSubTab(
+    val prefKey: String,
+    val labelEn: String,
+    val labelPt: String,
+    val canHide: Boolean = true,
+) {
+    WATCH("watch", "Watch", "Assistir"),
+    MUSIC("music", "Music", "Música"),
+    YOUTUBE("youtube", "YouTube", "YouTube"),
+    MODULES("modules", "Modules", "Módulos", canHide = false),
     ;
 
     val label: String
         get() = labelEn
 
     fun label(lang: ResolvedLanguage): String = l10n(lang, labelEn, labelPt)
+
+    companion object {
+        fun visibleTabs(hiddenKeys: Set<String>): List<AppsSubTab> =
+            entries.filter { !it.canHide || it.prefKey !in hiddenKeys }
+                .ifEmpty { listOf(MODULES) }
+    }
 }
 
 @Immutable

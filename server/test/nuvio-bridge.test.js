@@ -27,6 +27,8 @@ const {
   parseLyricsLine,
   parseLiveTvLine,
   parseTonightLine,
+  parseYouTubeFeedLine,
+  parseYouTubeSearchLine,
 } = require('../dist/nuvioBridge');
 
 test('parseStateLine parses full film and music STATE lines', () => {
@@ -400,4 +402,38 @@ test('Phase 3 parsers (LYRICS, LIVETV, and TONIGHT)', () => {
   assert.equal(tonight.screen.answers.length, 2);
   assert.equal(tonight.screen.cards.length, 1);
   assert.equal(tonight.screen.cards[0].name, 'Duna');
+});
+
+test('YouTube parsers (YOUTUBE and YT_SEARCH_RESULTS)', () => {
+  const feed = parseYouTubeFeedLine(
+    `YOUTUBE home 1 - dQw4w9WgXcQ,${encodeWire('Hello World')},${encodeWire('Test Channel')},${encodeWire('1M views')},${encodeWire('3:32')},${encodeWire('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg')},42`,
+  );
+  assert.ok(feed);
+  assert.equal(feed.feed, 'home');
+  assert.equal(feed.ready, true);
+  assert.equal(feed.error, null);
+  assert.equal(feed.videos.length, 1);
+  assert.equal(feed.videos[0].videoId, 'dQw4w9WgXcQ');
+  assert.equal(feed.videos[0].title, 'Hello World');
+  assert.equal(feed.videos[0].channel, 'Test Channel');
+  assert.equal(feed.videos[0].duration, '3:32');
+  assert.equal(feed.videos[0].watchedPercent, 42);
+
+  const errFeed = parseYouTubeFeedLine('YOUTUBE subscriptions 1 Sign%20in%20required -');
+  assert.ok(errFeed);
+  assert.equal(errFeed.feed, 'subscriptions');
+  assert.equal(errFeed.error, 'Sign in required');
+  assert.equal(errFeed.videos.length, 0);
+
+  assert.equal(parseYouTubeFeedLine('YOUTUBE trending 1 - -'), null);
+
+  const search = parseYouTubeSearchLine(
+    `YT_SEARCH_RESULTS 0 lofi%20beats - dQw4w9WgXcQ,${encodeWire('Lofi Mix')},${encodeWire('Chill')},-,-,-,-`,
+  );
+  assert.ok(search);
+  assert.equal(search.loading, false);
+  assert.equal(search.query, 'lofi beats');
+  assert.equal(search.error, null);
+  assert.equal(search.videos.length, 1);
+  assert.equal(search.videos[0].watchedPercent, null);
 });

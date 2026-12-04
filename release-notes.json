@@ -1,10 +1,12 @@
 {
   "en": [
-    "Fixed scanning the official Nuvio HTPC QR code (nuvioremote://pair?n=...&p=...&c=...&a=...) for direct Nuvio control.",
-    "Fixed the false SCREEN_START_FAILED error banner when switching quickly across tabs."
+    "Added the YouTube sub-tab in Apps with Home, Subscriptions, History feeds and native search via Nuvio HTPC, 16:9 video cards with duration and progress bars, and automatic switch to the Remote tab when playing a video.",
+    "Pressing the YouTube shortcut on the Remote tab now automatically opens Apps -> YouTube.",
+    "Added Settings toggles to hide or show Apps sub-tabs (Watch, Music, YouTube) while keeping Modules always visible."
   ],
   "pt-BR": [
-    "Corrigida a leitura do QR Code oficial do Nuvio HTPC (nuvioremote://pair?n=...&p=...&c=...&a=...) para o controle direto do Nuvio.",
-    "Corrigido o banner falso de erro SCREEN_START_FAILED ao trocar rapidamente entre as abas."
+    "Adicionada a sub-aba YouTube em Apps com feeds Início, Inscrições, Histórico e busca nativa via Nuvio HTPC, cards 16:9 com duração e barra de progresso, e troca automática para a aba Remote ao abrir um vídeo.",
+    "Tocar no atalho do YouTube na aba Remote agora muda automaticamente para Apps -> YouTube.",
+    "Adicionada opção em Ajustes para ocultar ou exibir sub-abas de Apps (Assistir, Música, YouTube), mantendo Módulos sempre visível."
   ]
 }

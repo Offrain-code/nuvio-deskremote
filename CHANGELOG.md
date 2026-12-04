@@ -2,6 +2,13 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.13.0] - 2026-12-04
+
+### Added
+- **YouTube Sub-Tab in `Apps` (`AppsYouTubeTab.kt`, `nuvioBridge.ts`, `wsServer.ts`, `protocol.ts`):** Integrated Nuvio HTPC's native `YOUTUBE` (`home`, `subscriptions`, `history`) and `YT_SEARCH` TCP protocol commands end-to-end across the Companion server and Android app, with 100% opaque 16:9 video cards, duration badges, watched progress bars, 6 UI states (including an 8s fallback timeout for older Nuvio HTPC builds), and 1-tap playback that automatically switches to the `Remote` tab for playback controls.
+- **Automatic Remote-to-YouTube Navigation (`NuvioRemoteRoot.kt`):** Pressing the YouTube shortcut (`Y`) on the `Remote` tab now sends `Y` to Nuvio HTPC and automatically switches the Android app to `Apps -> YouTube`.
+- **Apps Sub-Tab Visibility Controls (`AppsSubTabsSettingsCard.kt`, `SettingsScreen.kt`, `AppPrefs.kt`):** Added an opaque `APPS TAB SECTIONS` card in Settings with `NuvioGlassSwitch` toggles to hide/show `Watch`, `Music`, and `YouTube` while keeping `Modules` always visible, with automatic active-tab fallback and compact 4-tab layout support.
+
 ## [0.12.1] - 2026-12-03
 
 ### Fixed

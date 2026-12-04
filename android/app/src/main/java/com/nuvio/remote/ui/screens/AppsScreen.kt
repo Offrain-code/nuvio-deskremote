@@ -150,13 +150,7 @@ fun AppsScreen(
         if (bridgeConnected) requestSubTabCatalogData(catalog, subTab)
     }
 
-    LaunchedEffect(bridgeConnected, searchQuery) {
-        val trimmed = searchQuery.trim()
-        if (bridgeConnected && trimmed.length >= 2) {
-            delay(380L)
-            catalog.search(trimmed)
-        }
-    }
+    AppsSearchDebounceEffect(bridgeConnected = bridgeConnected, searchQuery = searchQuery, catalog = catalog)
 
     val miniPlayerExtraBottom = resolveMiniPlayerExtraBottom(nowPlaying != null)
 
@@ -201,6 +195,13 @@ fun AppsScreen(
                     catalog.requestAlbumTracks(album.browseId)
                 },
                 onArtistAction = { artistId, action -> catalog.artistAction(artistId, action) },
+                extraBottom = miniPlayerExtraBottom,
+            )
+            AppsSubTab.YOUTUBE -> AppsYouTubeTabHost(
+                bridgeConnected = bridgeConnected,
+                bridge = bridge,
+                onKey = onKey,
+                onOpenRemoteTab = onOpenRemoteTab,
                 extraBottom = miniPlayerExtraBottom,
             )
             AppsSubTab.MODULES -> AppsModulesTab(
@@ -292,6 +293,21 @@ fun AppsScreen(
 private fun resolveMiniPlayerExtraBottom(hasNowPlaying: Boolean): androidx.compose.ui.unit.Dp =
     if (hasNowPlaying) 78.dp else 0.dp
 
+@Composable
+private fun AppsSearchDebounceEffect(
+    bridgeConnected: Boolean,
+    searchQuery: String,
+    catalog: com.nuvio.remote.connection.NuvioCatalogStateHolder,
+) {
+    LaunchedEffect(bridgeConnected, searchQuery) {
+        val trimmed = searchQuery.trim()
+        if (bridgeConnected && trimmed.length >= 2) {
+            delay(380L)
+            catalog.search(trimmed)
+        }
+    }
+}
+
 private fun requestSubTabCatalogData(
     catalog: com.nuvio.remote.connection.NuvioCatalogStateHolder,
     subTab: AppsSubTab,
@@ -302,8 +318,35 @@ private fun requestSubTabCatalogData(
             catalog.requestLibrary("video")
         }
         AppsSubTab.MUSIC -> catalog.requestLibrary("music")
+        AppsSubTab.YOUTUBE -> Unit
         AppsSubTab.MODULES -> Unit
     }
+}
+
+@Composable
+private fun AppsYouTubeTabHost(
+    bridgeConnected: Boolean,
+    bridge: NuvioBridgeStateHolder,
+    onKey: (String) -> Unit,
+    onOpenRemoteTab: () -> Unit,
+    extraBottom: androidx.compose.ui.unit.Dp,
+) {
+    val youtubeFeed by bridge.phase3.youtubeFeed.collectAsState()
+    val youtubeSearch by bridge.phase3.youtubeSearch.collectAsState()
+    AppsYouTubeTab(
+        bridgeConnected = bridgeConnected,
+        feedResult = youtubeFeed,
+        searchResult = youtubeSearch,
+        onRequestFeed = { feed -> bridge.phase3.requestYouTube(feed) },
+        onSearch = { query -> bridge.phase3.searchYouTube(query) },
+        onClearSearch = { bridge.phase3.clearYouTubeSearch() },
+        onPlayVideo = { video ->
+            bridge.openLink("https://www.youtube.com/watch?v=${video.videoId}")
+            onOpenRemoteTab()
+        },
+        onOpenYouTubeOnTv = { onKey("Y") },
+        extraBottom = extraBottom,
+    )
 }
 
 @Composable

@@ -5,7 +5,13 @@ function renderTopHud(scen, opts = {}) {
   const isOffline = opts.wolOffline ?? state.wolOffline;
   let rightHtml = '';
 
-  if (scen === 'v070-audio-mixer' || scen === 'v070-zoom-follow' || scen === 'v060-private-listening') {
+  if (scen === 'apps-youtube') {
+    rightHtml = `
+      <div class="mode-top-actions">
+        <span class="mode-badge-neutral">Modo Nuvio</span>
+      </div>
+    `;
+  } else if (scen === 'v070-audio-mixer' || scen === 'v070-zoom-follow' || scen === 'v060-private-listening') {
     rightHtml = `
       <div class="mode-top-actions">
         <button class="top-mini-btn active" onclick="setMonitor(1)"><span class="top-mini-vis">PC 1</span></button>

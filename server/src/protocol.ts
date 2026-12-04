@@ -389,7 +389,9 @@ export type ClientMessage =
   | { type: 'nuvio_do'; kind: string; contentType: string; id: string; ref?: string; code: string; args?: string[] }
   | { type: 'nuvio_lyrics' }
   | { type: 'nuvio_livetv_do'; args: string[] }
-  | { type: 'nuvio_tonight_do'; action: string; number?: number };
+  | { type: 'nuvio_tonight_do'; action: string; number?: number }
+  | { type: 'nuvio_youtube'; feed: 'home' | 'subscriptions' | 'history' }
+  | { type: 'nuvio_yt_search'; query: string };
 
 export type TunnelStatus = 'off' | 'downloading' | 'starting' | 'active' | 'error';
 
@@ -429,7 +431,37 @@ export type ServerMessage =
   | { type: 'nuvio_action_done'; done: NuvioActionDone }
   | { type: 'nuvio_lyrics'; lyrics: NuvioLyricsSheet }
   | { type: 'nuvio_livetv'; screen: NuvioLiveTvScreen | null }
-  | { type: 'nuvio_tonight'; screen: NuvioTonightScreen | null };
+  | { type: 'nuvio_tonight'; screen: NuvioTonightScreen | null }
+  | {
+      type: 'nuvio_youtube_feed';
+      feed: 'home' | 'subscriptions' | 'history';
+      ready: boolean;
+      error: string | null;
+      videos: Array<{
+        videoId: string;
+        title: string;
+        channel: string;
+        details: string | null;
+        duration: string | null;
+        thumbnailUrl: string | null;
+        watchedPercent: number | null;
+      }>;
+    }
+  | {
+      type: 'nuvio_yt_search_results';
+      loading: boolean;
+      query: string;
+      error: string | null;
+      videos: Array<{
+        videoId: string;
+        title: string;
+        channel: string;
+        details: string | null;
+        duration: string | null;
+        thumbnailUrl: string | null;
+        watchedPercent: number | null;
+      }>;
+    };
 
 export interface StateSnapshot {
   screen: ScreenName;

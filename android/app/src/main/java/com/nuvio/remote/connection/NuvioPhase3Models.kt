@@ -320,7 +320,85 @@ object NuvioPhase3Parser {
         val s = obj.optString(key, "").trim()
         return if (s.isEmpty() || s == "null") null else s
     }
+
+    fun parseYouTubeFeed(obj: JSONObject?): NuvioYouTubeFeedResult? {
+        if (obj == null) return null
+        val feed = obj.optString("feed", "").trim()
+        if (feed != "home" && feed != "subscriptions" && feed != "history") return null
+        return NuvioYouTubeFeedResult(
+            feed = feed,
+            ready = obj.optBoolean("ready", false),
+            error = optCleanString(obj, "error"),
+            videos = parseYouTubeVideos(obj.optJSONArray("videos")),
+        )
+    }
+
+    fun parseYouTubeSearch(obj: JSONObject?): NuvioYouTubeSearchResult? {
+        if (obj == null) return null
+        return NuvioYouTubeSearchResult(
+            loading = obj.optBoolean("loading", false),
+            query = obj.optString("query", "").trim(),
+            error = optCleanString(obj, "error"),
+            videos = parseYouTubeVideos(obj.optJSONArray("videos")),
+        )
+    }
+
+    private fun parseYouTubeVideos(arr: JSONArray?): List<NuvioYouTubeVideo> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<NuvioYouTubeVideo>(arr.length())
+        for (i in 0 until arr.length()) {
+            val v = arr.optJSONObject(i)
+            val videoId = v?.optString("videoId", "")?.trim().orEmpty()
+            val title = v?.optString("title", "")?.trim().orEmpty()
+            if (v != null && videoId.isNotEmpty() && title.isNotEmpty()) {
+                val watched = if (v.isNull("watchedPercent")) {
+                    null
+                } else {
+                    v.optInt("watchedPercent", -1).takeIf { it in 0..100 }
+                }
+                out.add(
+                    NuvioYouTubeVideo(
+                        videoId = videoId,
+                        title = title,
+                        channel = v.optString("channel", "").trim(),
+                        details = optCleanString(v, "details"),
+                        duration = optCleanString(v, "duration"),
+                        thumbnailUrl = optCleanString(v, "thumbnailUrl"),
+                        watchedPercent = watched,
+                    ),
+                )
+            }
+        }
+        return out
+    }
 }
+
+@Immutable
+data class NuvioYouTubeVideo(
+    val videoId: String,
+    val title: String,
+    val channel: String,
+    val details: String? = null,
+    val duration: String? = null,
+    val thumbnailUrl: String? = null,
+    val watchedPercent: Int? = null,
+)
+
+@Immutable
+data class NuvioYouTubeFeedResult(
+    val feed: String,
+    val ready: Boolean,
+    val error: String? = null,
+    val videos: List<NuvioYouTubeVideo> = emptyList(),
+)
+
+@Immutable
+data class NuvioYouTubeSearchResult(
+    val loading: Boolean,
+    val query: String,
+    val error: String? = null,
+    val videos: List<NuvioYouTubeVideo> = emptyList(),
+)
 
 /**
  * Parses Nuvio DeskRemote / Nuvio HTPC pairing QR code payloads:

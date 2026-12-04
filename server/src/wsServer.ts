@@ -31,7 +31,7 @@ import { GdiCapture } from './screen/capture';
 import { TunnelManager } from './tunnel';
 import { CastManager, CastStreamMuxer, handleCastStreamHttpRequest } from './cast';
 import type { NuvioLogTail } from './logtail';
-import type { NuvioBridge, NuvioBridgeSnapshot } from './nuvioBridge';
+import type { NuvioBridge, NuvioBridgeSnapshot, NuvioYouTubeFeedResult, NuvioYouTubeSearchResult } from './nuvioBridge';
 import type {
   NuvioActionDone,
   NuvioAlbumTrack,
@@ -434,6 +434,12 @@ export class CompanionServer {
       });
       this.bridge.on('tonight', (screen: NuvioTonightScreen | null) => {
         this.broadcastAuthed({ type: 'nuvio_tonight', screen });
+      });
+      this.bridge.on('youtube_feed', (feed: NuvioYouTubeFeedResult) => {
+        this.broadcastAuthed({ type: 'nuvio_youtube_feed', ...feed });
+      });
+      this.bridge.on('youtube_search', (res: NuvioYouTubeSearchResult) => {
+        this.broadcastAuthed({ type: 'nuvio_yt_search_results', ...res });
       });
     }
     return { main: mainUrl, loopback: loopbackUrl };
@@ -1993,6 +1999,12 @@ export class CompanionServer {
         return;
       case 'nuvio_tonight_do':
         this.bridge?.tonightDo(String(msg.action ?? ''), typeof msg.number === 'number' ? msg.number : undefined);
+        return;
+      case 'nuvio_youtube':
+        this.bridge?.requestYouTube(String(msg.feed ?? ''));
+        return;
+      case 'nuvio_yt_search':
+        this.bridge?.searchYouTube(String(msg.query ?? ''));
         return;
       default:
         this.reply(socket, { type: 'error', code: 'UNKNOWN_TYPE', message: `unsupported message type: ${(msg as { type: string }).type}` });

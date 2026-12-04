@@ -128,6 +128,16 @@ const state = {
 };
 
 const SCENARIO_META = {
+  'apps-youtube': {
+    title: 'Aba Apps • Sub-aba YouTube (4 sub-abas em 360dp, Busca YT_SEARCH & Cards 16:9 Opacos)',
+    sub: 'Seletor superior [ Assistir | Música | YouTube | Módulos ] sem truncamento em 360dp, chips Início/Inscrições/Histórico e cards 16:9 100% opacos com duração e progresso.',
+    tab: 'apps', seg: -1
+  },
+  'settings-apps-subtabs': {
+    title: 'Aba Ajustes • Sub-abas Visíveis da Aba Apps (Trava Módulos Sempre Visível)',
+    sub: 'Card 100% opaco com NuvioGlassSwitch para ocultar/mostrar Assistir, Música e YouTube, mantendo Módulos sempre ativo.',
+    tab: 'ajustes', seg: -1
+  },
   'glass-v31-player-swipe': {
     title: 'Liquid Glass v3.1 (Aba Remote • Player + Gestos) — Sem Círculo nos Blocos, Seleção 24% & Slider Lente 3D',
     sub: 'Correção exata da tela real: uCornerRadius extraído do Outline (zero círculo em Swipe Pad/Player), separador ativo translúcido (~24%, sem branco sólido) e seek com cápsula lente 3D.',

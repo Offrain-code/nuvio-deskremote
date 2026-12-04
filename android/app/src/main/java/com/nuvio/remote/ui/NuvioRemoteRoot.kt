@@ -191,6 +191,13 @@ fun NuvioRemoteRoot(
     var isScreenImmersive by remember { mutableStateOf(false) }
     var isCinemaMode by rememberSaveable { mutableStateOf(false) }
     var activeAppsSubTab by rememberSaveable { mutableStateOf(AppsSubTab.WATCH) }
+    var hiddenAppsSubTabs by remember { mutableStateOf(appPrefs.hiddenAppsSubTabs) }
+    val visibleAppsSubTabs = remember(hiddenAppsSubTabs) { AppsSubTab.visibleTabs(hiddenAppsSubTabs) }
+    LaunchedEffect(visibleAppsSubTabs) {
+        if (activeAppsSubTab !in visibleAppsSubTabs) {
+            activeAppsSubTab = visibleAppsSubTabs.first()
+        }
+    }
     var activeMonitor by remember { mutableIntStateOf(appPrefs.screenMonitor.coerceIn(1, 2)) }
     var curtainActive by remember { mutableStateOf(false) }
     var appThemeMode by remember { mutableStateOf(AppThemeMode.fromWire(appPrefs.appThemeMode)) }
@@ -365,6 +372,20 @@ fun NuvioRemoteRoot(
                                     onOpenPrivateListening = { showPrivateListeningSheet = true },
                                     onOpenCinemaMode = { isCinemaMode = true },
                                     onNavigateTab = ::navigateToTab,
+                                    onOpenYouTubeTab = {
+                                        activeAppsSubTab = AppsSubTab.YOUTUBE
+                                        navigateToTab(NuvioTab.APPS)
+                                    },
+                                    hiddenAppsSubTabs = hiddenAppsSubTabs,
+                                    onToggleAppsSubTab = { prefKey, visible ->
+                                        val next = if (visible) {
+                                            hiddenAppsSubTabs - prefKey
+                                        } else {
+                                            hiddenAppsSubTabs + prefKey
+                                        }
+                                        hiddenAppsSubTabs = next
+                                        appPrefs.hiddenAppsSubTabs = next
+                                    },
                                     installedVersion = updateController.installedVersion,
                                     manualUpdateStatus = manualUpdateStatus,
                                     onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
@@ -384,6 +405,7 @@ fun NuvioRemoteRoot(
                                 connState = connState,
                                 serverState = serverState,
                                 appsSubTab = activeAppsSubTab,
+                                visibleAppsSubTabs = visibleAppsSubTabs,
                                 pingMs = pingMs,
                                 isTunnelActive = isTunnelActive,
                                 curtainActive = curtainActive,
@@ -473,6 +495,7 @@ private fun NuvioTopChromeSection(
     connState: ConnState,
     serverState: NuvioScreenState,
     appsSubTab: AppsSubTab,
+    visibleAppsSubTabs: List<AppsSubTab>,
     pingMs: Int,
     isTunnelActive: Boolean,
     curtainActive: Boolean,
@@ -499,6 +522,7 @@ private fun NuvioTopChromeSection(
         connState = connState,
         serverState = serverState,
         appsSubTab = appsSubTab,
+        visibleAppsSubTabs = visibleAppsSubTabs,
         pingMs = pingMs,
         isTunnelActive = isTunnelActive,
         curtainActive = curtainActive,
@@ -741,6 +765,9 @@ private fun NuvioRouteHost(
     onOpenPrivateListening: () -> Unit,
     onOpenCinemaMode: () -> Unit,
     onNavigateTab: (NuvioTab) -> Unit,
+    onOpenYouTubeTab: () -> Unit,
+    hiddenAppsSubTabs: Set<String>,
+    onToggleAppsSubTab: (String, Boolean) -> Unit,
     installedVersion: String,
     manualUpdateStatus: ManualUpdateCheckStatus,
     onCheckForUpdates: () -> Unit,
@@ -765,7 +792,10 @@ private fun NuvioRouteHost(
                 bridge = conn.bridge,
                 textInputFocusTick = textInputFocusTick,
                 onNav = { conn.sendNav(it) },
-                onKey = { conn.sendKey(it) },
+                onKey = { key ->
+                    conn.sendKey(key)
+                    if (key == "Y") onOpenYouTubeTab()
+                },
                 onType = { conn.sendType(it) },
                 onSelectState = { conn.sendSetState(it) },
                 onOpenAppsTab = { onNavigateTab(NuvioTab.APPS) },
@@ -836,6 +866,8 @@ private fun NuvioRouteHost(
                     onDefaultProfileChange = onDefaultProfileChange,
                     discovered = discovered,
                     onRefreshDiscovery = onRefreshDiscovery,
+                    hiddenAppsSubTabs = hiddenAppsSubTabs,
+                    onToggleAppsSubTab = onToggleAppsSubTab,
                     installedVersion = installedVersion,
                     manualUpdateStatus = manualUpdateStatus,
                     onCheckForUpdates = onCheckForUpdates,
@@ -851,6 +883,7 @@ private fun NuvioGlassTopBar(
     connState: ConnState,
     serverState: NuvioScreenState,
     appsSubTab: AppsSubTab,
+    visibleAppsSubTabs: List<AppsSubTab>,
     pingMs: Int,
     isTunnelActive: Boolean,
     curtainActive: Boolean,
@@ -919,6 +952,7 @@ private fun NuvioGlassTopBar(
             connState = connState,
             serverState = serverState,
             appsSubTab = appsSubTab,
+            visibleAppsSubTabs = visibleAppsSubTabs,
             curtainActive = curtainActive,
             activeMonitor = activeMonitor,
             onSelectNuvioState = onSelectNuvioState,
@@ -936,6 +970,7 @@ private fun TopBarContextSlot(
     connState: ConnState,
     serverState: NuvioScreenState,
     appsSubTab: AppsSubTab,
+    visibleAppsSubTabs: List<AppsSubTab>,
     curtainActive: Boolean,
     activeMonitor: Int,
     onSelectNuvioState: (NuvioScreenState) -> Unit,
@@ -958,6 +993,7 @@ private fun TopBarContextSlot(
         )
         NuvioRoute.Apps -> AppsSubTabSegmentedControl(
             selectedTab = appsSubTab,
+            visibleTabs = visibleAppsSubTabs,
             onSelect = { target ->
                 if (hapticsEnabled) Haptics.toggle(context)
                 onSelectAppsSubTab(target)
@@ -1063,19 +1099,44 @@ private fun NuvioModeSegmentedControl(serverState: NuvioScreenState, onSelectSta
 }
 
 @Composable
-private fun AppsSubTabSegmentedControl(selectedTab: AppsSubTab, onSelect: (AppsSubTab) -> Unit) {
+private fun AppsSubTabSegmentedControl(
+    selectedTab: AppsSubTab,
+    visibleTabs: List<AppsSubTab>,
+    onSelect: (AppsSubTab) -> Unit,
+) {
     val lang = LocalAppLanguage.current
-    val tabs = AppsSubTab.entries
+    val scheme = LocalNuvioColors.current
+    if (visibleTabs.size <= 1) {
+        val onlyTab = visibleTabs.firstOrNull() ?: AppsSubTab.MODULES
+        Box(
+            modifier = Modifier
+                .height(30.dp)
+                .clip(CircleShape)
+                .background(scheme.pillActiveBgTop)
+                .border(1.dp, scheme.pillActiveBorder, CircleShape)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            NuvioText(
+                text = onlyTab.label(lang),
+                style = NuvioTypography.KeyLabelCompact,
+                color = scheme.pillActiveFg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     com.nuvio.remote.ui.components.LiquidSegmentedControl(
-        labels = tabs.map { it.label(lang) },
-        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
+        labels = visibleTabs.map { it.label(lang) },
+        selectedIndex = visibleTabs.indexOf(selectedTab).coerceAtLeast(0),
         onSelectIndex = { idx ->
-            tabs.getOrNull(idx)?.let { target ->
+            visibleTabs.getOrNull(idx)?.let { target ->
                 if (target != selectedTab) onSelect(target)
             }
         },
         pillHeight = 30.dp,
-        itemHorizontalPadding = 10.dp,
+        itemHorizontalPadding = if (visibleTabs.size >= 4) 6.dp else 10.dp,
     )
 }
 

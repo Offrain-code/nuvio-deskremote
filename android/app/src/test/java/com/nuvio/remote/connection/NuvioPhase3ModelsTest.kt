@@ -163,4 +163,56 @@ class NuvioPhase3ModelsTest {
 
         assertNull(QrPairParser.parse("texto invalido"))
     }
+
+    @Test
+    fun parseYouTubeFeedAndSearch_parsesVideosAndErrors() {
+        val feedJson = JSONObject().apply {
+            put("feed", "home")
+            put("ready", true)
+            put("error", JSONObject.NULL)
+            put(
+                "videos",
+                JSONArray().apply {
+                    put(
+                        JSONObject()
+                            .put("videoId", "dQw4w9WgXcQ")
+                            .put("title", "Hello World")
+                            .put("channel", "Test Channel")
+                            .put("details", "1M views")
+                            .put("duration", "3:32")
+                            .put("thumbnailUrl", "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+                            .put("watchedPercent", 42),
+                    )
+                },
+            )
+        }
+        val feed = NuvioPhase3Parser.parseYouTubeFeed(feedJson)
+        assertNotNull(feed)
+        assertEquals("home", feed!!.feed)
+        assertTrue(feed.ready)
+        assertEquals(1, feed.videos.size)
+        assertEquals("dQw4w9WgXcQ", feed.videos[0].videoId)
+        assertEquals(42, feed.videos[0].watchedPercent)
+
+        val searchJson = JSONObject().apply {
+            put("loading", false)
+            put("query", "lofi beats")
+            put("error", "Sign in required")
+            put("videos", JSONArray())
+        }
+        val search = NuvioPhase3Parser.parseYouTubeSearch(searchJson)
+        assertNotNull(search)
+        assertEquals("lofi beats", search!!.query)
+        assertEquals("Sign in required", search.error)
+        assertTrue(search.videos.isEmpty())
+    }
+
+    @Test
+    fun appsSubTabVisibleTabs_alwaysKeepsModulesVisible() {
+        val allVisible = AppsSubTab.visibleTabs(emptySet())
+        assertEquals(listOf(AppsSubTab.WATCH, AppsSubTab.MUSIC, AppsSubTab.YOUTUBE, AppsSubTab.MODULES), allVisible)
+
+        val onlyModules = AppsSubTab.visibleTabs(setOf("watch", "music", "youtube", "modules"))
+        assertEquals(listOf(AppsSubTab.MODULES), onlyModules)
+    }
 }

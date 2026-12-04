@@ -114,6 +114,8 @@ fun SettingsScreen(
     onDefaultProfileChange: (ScreenProfile) -> Unit,
     discovered: PcService?,
     onRefreshDiscovery: () -> Unit,
+    hiddenAppsSubTabs: Set<String> = emptySet(),
+    onToggleAppsSubTab: (String, Boolean) -> Unit = { _, _ -> },
     installedVersion: String = "0.5.1",
     manualUpdateStatus: ManualUpdateCheckStatus = ManualUpdateCheckStatus.IDLE,
     onCheckForUpdates: () -> Unit = {},
@@ -265,6 +267,14 @@ fun SettingsScreen(
                     resumeAfterCall = enabled
                     settingsPrefs.resumeAfterCall = enabled
                 },
+            )
+        }
+
+        item {
+            AppsSubTabsVisibilityCard(
+                hiddenSubTabs = hiddenAppsSubTabs,
+                hapticsEnabled = hapticsEnabled,
+                onToggleSubTab = onToggleAppsSubTab,
             )
         }
 

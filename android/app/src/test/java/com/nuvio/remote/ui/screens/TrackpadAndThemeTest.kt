@@ -6,6 +6,7 @@ import com.nuvio.remote.connection.NuvioTab
 import com.nuvio.remote.ui.components.resolveSwipeStepDirection
 import com.nuvio.remote.ui.theme.AppThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,5 +63,10 @@ class TrackpadAndThemeTest {
         val fast = computeAcceleratedMouseDelta(Offset(45f, 0f), dtMs = 16L, density = 3f, sensitivity = 1.6f)
         val linearFast = 45f * 1.6f
         assertTrue("fast flick should accelerate above linear sensitivity", fast.x > linearFast)
+    }
+
+    @Test
+    fun sensitivityPanelStartsCollapsedByDefault() {
+        assertFalse(DEFAULT_SENSITIVITY_EXPANDED)
     }
 }

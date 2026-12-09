@@ -91,6 +91,7 @@ import kotlin.math.roundToInt
 
 private const val SENSITIVITY_MIN = 0.6f
 private const val SENSITIVITY_MAX = 4.0f
+internal const val DEFAULT_SENSITIVITY_EXPANDED = false
 private val SPEED_PRESETS = listOf(1.0f, 1.8f, 2.5f, 3.5f)
 
 /**
@@ -117,7 +118,7 @@ fun TrackpadScreen(
     var keyboardVisible by remember { mutableStateOf(false) }
     var dragLocked by remember { mutableStateOf(false) }
     var gestureDragActive by remember { mutableStateOf(false) }
-    var sensitivityExpanded by rememberSaveable { mutableStateOf(true) }
+    var sensitivityExpanded by rememberSaveable { mutableStateOf(DEFAULT_SENSITIVITY_EXPANDED) }
     var showPowerDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {

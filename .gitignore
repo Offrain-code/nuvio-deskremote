@@ -2,6 +2,7 @@
 node_modules/
 server/node_modules/
 server/dist/
+server/src/generated/
 server/bin/cloudflared.exe
 server/bin/ffmpeg.exe
 server/bin/*.apk

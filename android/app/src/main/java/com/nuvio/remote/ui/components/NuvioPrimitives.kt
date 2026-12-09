@@ -335,7 +335,7 @@ fun NuvioGlassSlider(
         val maxOffsetPx = with(density) { (maxWidth - thumbW).coerceAtLeast(0.dp).toPx() }
         val activeColor = scheme.textPrimary
         val capsuleShape = RoundedCornerShape(999.dp)
-        val restingThumbFill = if (scheme.isDark) Color(0xD1FFFFFF) else Color(0xCC0D1117)
+        val restingThumbFill = scheme.sliderThumbRestingFill
         val lensFillAlpha = 1f - (0.78f * lensPress)
         val fresnelBrush = Brush.verticalGradient(
             colors = listOf(

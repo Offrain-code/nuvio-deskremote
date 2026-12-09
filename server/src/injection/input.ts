@@ -293,6 +293,9 @@ export class InputInjector {
 
   /** Moves the cursor directly to normalized coordinates (0..1) within the target monitor. */
   async mouseMoveAbs(nx: number, ny: number, monitorRect: { x: number; y: number; width: number; height: number }): Promise<InputOutcome> {
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
+      return fail('BAD_MOUSE_ABS', 'abs.nx and abs.ny must be finite numbers');
+    }
     const clampedX = Math.max(0, Math.min(1, nx));
     const clampedY = Math.max(0, Math.min(1, ny));
     const targetX = Math.round(monitorRect.x + clampedX * (monitorRect.width - 1));

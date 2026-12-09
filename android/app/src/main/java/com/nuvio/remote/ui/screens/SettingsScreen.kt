@@ -116,7 +116,7 @@ fun SettingsScreen(
     onRefreshDiscovery: () -> Unit,
     hiddenAppsSubTabs: Set<String> = emptySet(),
     onToggleAppsSubTab: (String, Boolean) -> Unit = { _, _ -> },
-    installedVersion: String = "0.5.1",
+    installedVersion: String = "0.0.0",
     manualUpdateStatus: ManualUpdateCheckStatus = ManualUpdateCheckStatus.IDLE,
     onCheckForUpdates: () -> Unit = {},
     modifier: Modifier = Modifier,

@@ -393,10 +393,32 @@ fn sanitize_installer_filename(raw: &str, version: &str) -> String {
             }
         })
         .collect();
-    if cleaned.len() > 4 && cleaned.to_ascii_lowercase().ends_with(".exe") {
-        cleaned
-    } else {
-        format!("Nuvio-DeskRemote-Setup-{}.exe", version)
+    let lower = cleaned.to_ascii_lowercase();
+    #[cfg(target_os = "windows")]
+    {
+        if cleaned.len() > 4 && lower.ends_with(".exe") {
+            cleaned
+        } else {
+            format!("Nuvio-DeskRemote-Setup-{}.exe", version)
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if (cleaned.len() > 9 && lower.ends_with(".appimage"))
+            || (cleaned.len() > 4 && lower.ends_with(".deb"))
+        {
+            cleaned
+        } else {
+            format!("Nuvio-DeskRemote-{}.AppImage", version)
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        if cleaned.len() > 4 {
+            cleaned
+        } else {
+            format!("Nuvio-DeskRemote-{}", version)
+        }
     }
 }
 
@@ -421,7 +443,7 @@ fn find_linux_installer_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
     if prefer_appimage {
         appimage.or(deb)
     } else {
-        appimage.or(deb)
+        deb.or(appimage)
     }
 }
 

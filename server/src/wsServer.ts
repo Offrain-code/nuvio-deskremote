@@ -2,7 +2,6 @@ import * as crypto from 'crypto';
 import * as dgram from 'dgram';
 import * as fs from 'fs';
 import * as http from 'http';
-import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { spawn } from 'child_process';
@@ -16,6 +15,7 @@ import { getClipboardTextNative, setClipboardTextNative } from './injection/win3
 import { getLinuxClipboard, setLinuxClipboard } from './injection/linuxInput';
 import { PinManager, TokenStore } from './auth';
 import {
+  disposeWindowsAudioMixerWorker,
   getWindowsAudioMixerState,
   setWindowsAppVolume,
   setWindowsDefaultAudioOutput,
@@ -51,67 +51,55 @@ import type {
   NuvioTrackList,
   NuvioVideoTitle,
 } from './protocol';
+import { SERVER_VERSION } from './generated/version';
+import {
+  MAX_CLIPBOARD_BYTES,
+  buildBridgeStatusPayload,
+  clampDelta,
+  getServerId,
+  getWindowsClipboard,
+  isAllowedLanHostHeader,
+  isAllowedLocalHostHeader,
+  isLoopbackAddress,
+  isPrivateOrLoopback,
+  isRequestFromTunnel,
+  pickLanIp,
+  readJsonBody,
+  resolveEffectiveRemote,
+  resolveUniqueDownloadPath,
+  sanitizeUploadFilename,
+  setWindowsClipboard,
+  timingSafeTokenEqual,
+  truncate,
+  validateHttpUrl,
+  validateNuvioExePath,
+} from './serverUtils';
+
+export {
+  SERVER_VERSION,
+  buildBridgeStatusPayload,
+  getServerId,
+  isAllowedLanHostHeader,
+  isAllowedLocalHostHeader,
+  isLoopbackAddress,
+  isPrivateOrLoopback,
+  isRequestFromTunnel,
+  pickLanIp,
+  resolveEffectiveRemote,
+  sanitizeUploadFilename,
+  timingSafeTokenEqual,
+  validateHttpUrl,
+  validateNuvioExePath,
+};
 
 const SERVER_NAME = 'nuvio-deskremote-companion';
-const SERVER_VERSION = '0.8.0';
 const DISCOVERY_UDP_PORT = 8766;
 const PAIRING_HTTP_PORT = 8765;
 const MOUSE_UDP_PORT = 8768;
 const MAX_WS_PAYLOAD_BYTES = 1024 * 1024; // 1 MiB
 const MAX_UNAUTHED_WS_CONNECTIONS = 16;
 const MAX_TYPE_TEXT_CHARS = 8192;
-const MAX_CLIPBOARD_BYTES = 128 * 1024; // 128 KiB
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MiB (LAN_ONLY)
-
-/** Validates an http/https URL safe to open in the Windows default browser. */
-export function validateHttpUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048 || /[\r\n\u0000]/.test(trimmed)) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
-
-/** Sanitizes an uploaded filename to prevent path traversal and invalid Windows characters. */
-export function sanitizeUploadFilename(rawHeader: string | undefined): string {
-  let decoded = '';
-  if (typeof rawHeader === 'string' && rawHeader.trim().length > 0) {
-    try {
-      decoded = decodeURIComponent(rawHeader.trim());
-    } catch {
-      decoded = rawHeader.trim();
-    }
-  }
-  const base = path.basename(decoded.replace(/\\/g, '/'));
-  const cleaned = base
-    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
-    .replace(/^\.+/, '')
-    .trim()
-    .slice(0, 140);
-  if (!cleaned || cleaned === '.' || cleaned === '..') {
-    return `nuvio-upload-${Date.now()}.bin`;
-  }
-  return cleaned;
-}
-
-function resolveUniqueDownloadPath(downloadsDir: string, filename: string): { fullPath: string; finalName: string } {
-  const ext = path.extname(filename);
-  const stem = ext ? filename.slice(0, -ext.length) : filename;
-  let candidate = filename;
-  let fullPath = path.join(downloadsDir, candidate);
-  let counter = 1;
-  while (fs.existsSync(fullPath) && counter < 1000) {
-    candidate = `${stem} (${counter})${ext}`;
-    fullPath = path.join(downloadsDir, candidate);
-    counter += 1;
-  }
-  return { fullPath, finalName: candidate };
-}
 
 interface SocketWithMeta extends ws.WebSocket {
   _id?: string;
@@ -330,26 +318,12 @@ export class CompanionServer {
     });
     if (this.bridge) {
       this.bridge.on('status', (snap: NuvioBridgeSnapshot) => {
-        this.broadcastAuthed({
-          type: 'nuvio_bridge',
-          status: snap.status,
-          pcName: snap.pcName,
-          nowPlaying: snap.nowPlaying,
-          sources: snap.sources,
-          wake: snap.wake,
-        });
+        this.broadcastAuthed(buildBridgeStatusPayload(snap));
       });
       this.bridge.on('wake', () => {
         const snap = this.bridge?.snapshot();
         if (!snap) return;
-        this.broadcastAuthed({
-          type: 'nuvio_bridge',
-          status: snap.status,
-          pcName: snap.pcName,
-          nowPlaying: snap.nowPlaying,
-          sources: snap.sources,
-          wake: snap.wake,
-        });
+        this.broadcastAuthed(buildBridgeStatusPayload(snap));
       });
       this.bridge.on('state', (nowPlaying: NuvioNowPlaying | null) => {
         this.broadcastAuthed({ type: 'nuvio_state', nowPlaying });
@@ -504,6 +478,7 @@ export class CompanionServer {
       this.cursorWatchTimer = null;
     }
     this.stopPrivateAudio(undefined, 'server shutdown');
+    disposeWindowsAudioMixerWorker();
     void this.castManager?.stop('server shutdown');
     this.castMuxer?.stop('server shutdown');
     for (const s of this.sockets) {
@@ -598,13 +573,19 @@ export class CompanionServer {
     let closed = 0;
     for (const s of Array.from(this.sockets)) {
       if (s._deviceId === deviceId) {
+        const sid = socketId(s);
+        if (s._authed) {
+          this.injector.releaseHeldMouseButtons?.();
+        }
         s._authed = false;
         s._wantsScreen = false;
+        s._wantsPrivateAudio = false;
         if (s._authTimer) {
           clearTimeout(s._authTimer);
           s._authTimer = undefined;
         }
-        this.screen.stopIfOwner(socketId(s));
+        this.screen.stopIfOwner(sid);
+        this.stopPrivateAudio(sid, 'device revoked');
         this.reply(s, {
           type: 'error',
           code: 'DEVICE_REVOKED',
@@ -1273,7 +1254,7 @@ export class CompanionServer {
           const dy = msg.readInt16BE(3);
           void this.injector.mouseMove(dx, dy);
           for (const s of this.sockets) {
-            if (s.readyState === ws.WebSocket.OPEN && s._authed && s.bufferedAmount < 32 * 1024) {
+            if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsScreen && s.bufferedAmount < 32 * 1024) {
               this.sendCursorPacket(s);
             }
           }
@@ -1521,17 +1502,7 @@ export class CompanionServer {
         };
         this.reply(socket, msgOut);
         if (this.bridge) {
-          const snap = this.bridge.snapshot();
-          this.reply(socket, {
-            type: 'nuvio_bridge',
-            status: snap.status,
-            pcName: snap.pcName,
-            nowPlaying: snap.nowPlaying,
-            sources: snap.sources,
-            wake: snap.wake,
-            liveTv: snap.liveTv,
-            tonight: snap.tonight,
-          });
+          this.reply(socket, buildBridgeStatusPayload(this.bridge.snapshot()));
         }
         return;
       }
@@ -1584,7 +1555,11 @@ export class CompanionServer {
       case 'mouse': {
         const m = msg;
         if (m.abs) {
-          const monIdx = typeof m.abs.monitor === 'number' ? m.abs.monitor : this.screen.activeMonitor();
+          if (!Number.isFinite(m.abs.nx) || !Number.isFinite(m.abs.ny)) {
+            this.reply(socket, { type: 'error', code: 'BAD_MOUSE_ABS', message: 'abs.nx and abs.ny must be finite numbers' });
+            return;
+          }
+          const monIdx = typeof m.abs.monitor === 'number' && Number.isFinite(m.abs.monitor) ? m.abs.monitor : this.screen.activeMonitor();
           const rect = this.getMonitorRect(monIdx);
           await this.injector.mouseMoveAbs(m.abs.nx, m.abs.ny, rect);
           if (m.click || m.doubleClick || m.down || m.up) {
@@ -1608,10 +1583,23 @@ export class CompanionServer {
           return;
         }
         if (m.move) {
-          const o = await this.injector.mouseMove(clampDelta(m.move.dx), clampDelta(m.move.dy));
-          if (!o.ok) this.reply(socket, { type: 'error', code: o.code, message: o.message });
-          this.sendCursorPacket(socket);
-          return;
+          const dx = clampDelta(m.move.dx);
+          const dy = clampDelta(m.move.dy);
+          if (dx !== 0 || dy !== 0) {
+            const o = await this.injector.mouseMove(dx, dy);
+            if (!o.ok) {
+              this.reply(socket, { type: 'error', code: o.code, message: o.message });
+              return;
+            }
+          }
+          const hasFollowUpAction =
+            Boolean(m.click || m.doubleClick || m.down || m.up) ||
+            typeof m.scroll === 'number' ||
+            typeof m.zoom === 'number';
+          if (!hasFollowUpAction) {
+            this.sendCursorPacket(socket);
+            return;
+          }
         }
         if (m.doubleClick) {
           const o = await this.injector.click(m.doubleClick, true);
@@ -1636,11 +1624,19 @@ export class CompanionServer {
           return;
         }
         if (typeof m.scroll === 'number') {
+          if (!Number.isFinite(m.scroll)) {
+            this.reply(socket, { type: 'error', code: 'BAD_MOUSE_SCROLL', message: 'scroll must be a finite number' });
+            return;
+          }
           const o = await this.injector.scroll(Math.max(-10, Math.min(10, m.scroll)));
           if (!o.ok) this.reply(socket, { type: 'error', code: o.code, message: o.message });
           return;
         }
         if (typeof m.zoom === 'number') {
+          if (!Number.isFinite(m.zoom)) {
+            this.reply(socket, { type: 'error', code: 'BAD_MOUSE_ZOOM', message: 'zoom must be a finite number' });
+            return;
+          }
           const o = await this.injector.zoom(Math.max(-10, Math.min(10, m.zoom)));
           if (!o.ok) this.reply(socket, { type: 'error', code: o.code, message: o.message });
           return;
@@ -1763,10 +1759,19 @@ export class CompanionServer {
           return;
         }
         try {
-          const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', safeUrl], {
+          const openCmd =
+            process.platform === 'win32'
+              ? { bin: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', safeUrl] }
+              : process.platform === 'darwin'
+                ? { bin: 'open', args: [safeUrl] }
+                : { bin: 'xdg-open', args: [safeUrl] };
+          const child = spawn(openCmd.bin, openCmd.args, {
             detached: true,
             stdio: 'ignore',
             windowsHide: true,
+          });
+          child.on('error', (err) => {
+            warn(`share: failed to spawn ${openCmd.bin}: ${err.message}`);
           });
           child.unref();
           info(`share: opened URL in default browser (${safeUrl.slice(0, 80)})`);
@@ -1840,19 +1845,7 @@ export class CompanionServer {
         return;
       }
       case 'nuvio_bridge_status': {
-        if (!this.bridge) {
-          this.reply(socket, { type: 'nuvio_bridge', status: 'disconnected', pcName: null, nowPlaying: null, sources: null, wake: null });
-          return;
-        }
-        const snap = this.bridge.snapshot();
-        this.reply(socket, {
-          type: 'nuvio_bridge',
-          status: snap.status,
-          pcName: snap.pcName,
-          nowPlaying: snap.nowPlaying,
-          sources: snap.sources,
-          wake: snap.wake,
-        });
+        this.reply(socket, buildBridgeStatusPayload(this.bridge ? this.bridge.snapshot() : null));
         return;
       }
       case 'nuvio_bridge_pair': {
@@ -2023,140 +2016,6 @@ export class CompanionServer {
   }
 }
 
-export function getServerId(): string {
-  return `srv-${os.hostname()}`;
-}
-
-export function timingSafeTokenEqual(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
-export function isRequestFromTunnel(req: http.IncomingMessage): boolean {
-  const host = typeof req.headers.host === 'string' ? req.headers.host.toLowerCase() : '';
-  return (
-    'cf-connecting-ip' in req.headers ||
-    'cf-ray' in req.headers ||
-    host.includes('.trycloudflare.com')
-  );
-}
-
-export function resolveEffectiveRemote(req: http.IncomingMessage, tunnelEnabled: boolean): string {
-  const socketAddrRaw = (req.socket.remoteAddress ?? '').trim();
-  if (tunnelEnabled && isLoopbackAddress(socketAddrRaw)) {
-    const cfHeader = req.headers['cf-connecting-ip'];
-    const cfIp = Array.isArray(cfHeader) ? (cfHeader[0] ?? '').trim() : String(cfHeader ?? '').trim();
-    if (cfIp.length > 0) {
-      return cfIp;
-    }
-  }
-  return socketAddrRaw;
-}
-
-function extractHostWithoutPort(hostHeader: string): string {
-  const trimmed = hostHeader.trim().toLowerCase();
-  if (trimmed.startsWith('[')) {
-    const end = trimmed.indexOf(']');
-    return end > 1 ? trimmed.slice(1, end) : '';
-  }
-  const colonIdx = trimmed.indexOf(':');
-  return colonIdx >= 0 ? trimmed.slice(0, colonIdx) : trimmed;
-}
-
-export function isAllowedLocalHostHeader(hostHeader: string | undefined): boolean {
-  if (!hostHeader) return false;
-  const host = extractHostWithoutPort(hostHeader);
-  return host === '127.0.0.1' || host === 'localhost' || host === '::1';
-}
-
-export function isAllowedLanHostHeader(hostHeader: string | undefined): boolean {
-  if (!hostHeader) return true;
-  const host = extractHostWithoutPort(hostHeader);
-  if (!host) return false;
-  if (host === 'localhost' || isPrivateOrLoopback(host)) return true;
-  if (host.endsWith('.local') && /^[a-z0-9.-]+$/.test(host)) return true;
-  if (host === os.hostname().toLowerCase()) return true;
-  return false;
-}
-
-export function validateNuvioExePath(rawPath: string | null): { ok: boolean; normalized: string | null; error?: string } {
-  if (rawPath === null || rawPath === undefined) return { ok: true, normalized: null };
-  const clean = String(rawPath).trim();
-  if (!clean) return { ok: true, normalized: null };
-  if (/[\r\n\0]/.test(clean) || clean.length > 512) {
-    return { ok: false, normalized: null, error: 'Invalid executable path format.' };
-  }
-  if (process.platform === 'win32') {
-    if (/^(\\\\|\/\/)/.test(clean) || !/^[a-zA-Z]:[\\/]/.test(clean)) {
-      return { ok: false, normalized: null, error: 'Path must be a local drive path to a Nuvio .exe executable.' };
-    }
-    const base = path.win32.basename(clean).toLowerCase();
-    if (!base.endsWith('.exe') || !base.includes('nuvio')) {
-      return { ok: false, normalized: null, error: 'Path must point to a Nuvio .exe executable.' };
-    }
-  } else {
-    if (/^(\\\\|\/\/)/.test(clean) || !clean.startsWith('/')) {
-      return { ok: false, normalized: null, error: 'Path must be an absolute path to a Nuvio executable.' };
-    }
-    const base = path.posix.basename(clean).toLowerCase();
-    if (!base.includes('nuvio')) {
-      return { ok: false, normalized: null, error: 'Path must point to a Nuvio executable.' };
-    }
-  }
-  try {
-    if (!fs.existsSync(clean) || !fs.statSync(clean).isFile()) {
-      return { ok: false, normalized: null, error: 'Selected Nuvio executable was not found on disk.' };
-    }
-  } catch {
-    return { ok: false, normalized: null, error: 'Could not verify selected Nuvio executable.' };
-  }
-  return { ok: true, normalized: clean };
-}
-
-function readJsonBody(
-  req: http.IncomingMessage,
-  res: http.ServerResponse,
-  maxBytes: number,
-  onParsed: (parsed: unknown) => void,
-): void {
-  const chunks: Buffer[] = [];
-  let totalBytes = 0;
-  let aborted = false;
-
-  req.on('data', (chunk: Buffer) => {
-    if (aborted) return;
-    totalBytes += chunk.length;
-    if (totalBytes > maxBytes) {
-      aborted = true;
-      res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(
-        JSON.stringify({ error: 'PAYLOAD_TOO_LARGE', message: `Request body exceeds ${maxBytes} bytes.` }),
-        () => {
-          req.socket?.destroy();
-        },
-      );
-      req.pause();
-      return;
-    }
-    chunks.push(chunk);
-  });
-
-  req.on('end', () => {
-    if (aborted) return;
-    const raw = Buffer.concat(chunks).toString('utf8');
-    try {
-      const parsed = JSON.parse(raw || '{}');
-      onParsed(parsed);
-    } catch {
-      res.writeHead(400, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'BAD_JSON' }));
-    }
-  });
-}
-
 function socketId(socket: SocketWithMeta): string {
   return socket._id ?? '';
 }
@@ -2166,112 +2025,6 @@ function stateMsg(state: ScreenStateMachine): ServerMessage {
   return { type: 'state', screen: s.screen, playerActive: s.playerActive, confirmed: s.confirmed, source: 'command', ts: new Date().toISOString() };
 }
 
-function clampDelta(v: number): number {
-  if (!Number.isFinite(v)) return 0;
-  return Math.max(-2000, Math.min(2000, Math.round(v)));
-}
-
-function truncate(line: string): string {
-  return line.length > 200 ? line.slice(0, 200) + '…' : line;
-}
-
-export function pickLanIp(): string {
-  const ifaces = os.networkInterfaces();
-  let fallback = '127.0.0.1';
-  for (const name of Object.keys(ifaces)) {
-    for (const addr of ifaces[name] ?? []) {
-      if (addr.family === 'IPv4' && !addr.internal && !addr.address.startsWith('169.254.')) {
-        if (addr.address.startsWith('192.168.') || addr.address.startsWith('10.')) {
-          return addr.address;
-        }
-        fallback = addr.address;
-      }
-    }
-  }
-  return fallback;
-}
-
-export function isLoopbackAddress(addr: string): boolean {
-  const clean = addr.replace(/^::ffff:/, '').trim();
-  return clean === '127.0.0.1' || clean === '::1';
-}
-
-export function isPrivateOrLoopback(addr: string): boolean {
-  if (!addr) return false;
-  const trimmed = addr.trim();
-  if (!trimmed || trimmed === '?') return false;
-  if (trimmed === '127.0.0.1' || trimmed === '::1' || trimmed === '::ffff:127.0.0.1') return true;
-  const clean = trimmed.replace(/^::ffff:/, '');
-  if (clean === '127.0.0.1') return true;
-  if (/^192\.168\.(\d{1,3})\.(\d{1,3})$/.test(clean) || /^10\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(clean) || /^169\.254\.(\d{1,3})\.(\d{1,3})$/.test(clean)) {
-    return clean.split('.').every((oct) => Number(oct) >= 0 && Number(oct) <= 255);
-  }
-  if (/^172\.(1[6-9]|2\d|3[0-1])\.(\d{1,3})\.(\d{1,3})$/.test(clean)) {
-    return clean.split('.').every((oct) => Number(oct) >= 0 && Number(oct) <= 255);
-  }
-  const lower = clean.toLowerCase();
-  if (net.isIP(lower) === 6 && /^(fe[89ab][0-9a-f]|f[cd][0-9a-f]{2}):/.test(lower)) return true;
-  return false;
-}
-
 function socketAddr(socket: ws.WebSocket): string {
   return (socket as unknown as { _socket?: { remoteAddress?: string } })._socket?.remoteAddress ?? '?';
-}
-
-function setWindowsClipboard(text: string): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      const ps = spawn('powershell.exe', [
-        '-NoProfile', '-NonInteractive', '-Command',
-        '[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $v = [Console]::In.ReadToEnd(); Set-Clipboard -Value $v',
-      ], { windowsHide: true });
-      const timer = setTimeout(() => {
-        try { ps.kill(); } catch { /* ignore */ }
-        resolve();
-      }, 2500);
-      ps.on('close', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      ps.on('error', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      ps.stdin?.write(text, 'utf8');
-      ps.stdin?.end();
-    } catch {
-      resolve();
-    }
-  });
-}
-
-function getWindowsClipboard(): Promise<string> {
-  return new Promise((resolve) => {
-    try {
-      const ps = spawn('powershell.exe', [
-        '-NoProfile', '-NonInteractive', '-Command',
-        '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw',
-      ], { windowsHide: true });
-      let out = '';
-      const timer = setTimeout(() => {
-        try { ps.kill(); } catch { /* ignore */ }
-        resolve(out);
-      }, 2500);
-      ps.stdout?.on('data', (chunk: Buffer) => {
-        if (Buffer.byteLength(out, 'utf8') < MAX_CLIPBOARD_BYTES) {
-          out += chunk.toString('utf8');
-        }
-      });
-      ps.on('close', () => {
-        clearTimeout(timer);
-        resolve(out.replace(/\r?\n$/, ''));
-      });
-      ps.on('error', () => {
-        clearTimeout(timer);
-        resolve('');
-      });
-    } catch {
-      resolve('');
-    }
-  });
 }

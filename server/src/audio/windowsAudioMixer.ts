@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { ChildProcess, spawn } from 'node:child_process';
 import { AudioAppSession, AudioMixerState, AudioOutputDevice } from '../protocol';
 
 const PS_MIXER_CS = `
@@ -246,19 +246,334 @@ export function isValidAudioDeviceId(id: unknown): id is string {
   return trimmed.length > 0 && trimmed.length <= 128 && /^\{[0-9a-fA-F.\-{}]+\}$/.test(trimmed);
 }
 
-function runPowerShell(script: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const encoded = Buffer.from(script, 'utf16le').toString('base64');
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-      { timeout: 6000, windowsHide: true, maxBuffer: 512 * 1024 },
-      (err, stdout) => {
-        if (err) return reject(err);
-        resolve(stdout.trim());
-      },
+const READY_MARKER = '__NUVIO_MIXER_READY__';
+const RESULT_PREFIX = '__NUVIO_MIXER_RES__';
+const DEFAULT_IDLE_TIMEOUT_MS = 90_000;
+const DEFAULT_STARTUP_TIMEOUT_MS = 10_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 4_000;
+
+export interface MixerWorkerOptions {
+  idleTimeoutMs?: number;
+  startupTimeoutMs?: number;
+  requestTimeoutMs?: number;
+  spawnWorker?: () => ChildProcess;
+}
+
+interface MixerResponseEnvelope {
+  id: number;
+  ok: boolean;
+  data?: unknown;
+  error?: string;
+}
+
+function buildPersistentWorkerScript(): string {
+  return [
+    '[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
+    '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+    '$OutputEncoding = [System.Text.Encoding]::UTF8',
+    `Add-Type -TypeDefinition @'\n${PS_MIXER_CS}\n'@`,
+    `[Console]::Out.WriteLine('${READY_MARKER}')`,
+    '[Console]::Out.Flush()',
+    'while (($line = [Console]::In.ReadLine()) -ne $null) {',
+    '  if ([string]::IsNullOrWhiteSpace($line)) { continue }',
+    '  $reqId = 0',
+    '  try {',
+    '    $cmd = $line | ConvertFrom-Json',
+    '    $reqId = [int]$cmd.id',
+    '    $op = [string]$cmd.op',
+    "    if ($op -eq 'getState') {",
+    '      $data = [NuvioCoreAudio]::GetState()',
+    '      $resp = @{ id = $reqId; ok = $true; data = $data } | ConvertTo-Json -Depth 5 -Compress',
+    "    } elseif ($op -eq 'setAppVolume') {",
+    '      $res = [NuvioCoreAudio]::SetAppVolume([int]$cmd.pid, [int]$cmd.volume, [int]$cmd.muteMode)',
+    '      $resp = @{ id = $reqId; ok = $true; data = [bool]$res } | ConvertTo-Json -Depth 3 -Compress',
+    "    } elseif ($op -eq 'setDefaultOutput') {",
+    '      $res = [NuvioCoreAudio]::SetDefaultOutput([string]$cmd.deviceId)',
+    '      $resp = @{ id = $reqId; ok = $true; data = [bool]$res } | ConvertTo-Json -Depth 3 -Compress',
+    '    } else {',
+    "      $resp = @{ id = $reqId; ok = $false; error = 'UNKNOWN_OP' } | ConvertTo-Json -Depth 3 -Compress",
+    '    }',
+    '  } catch {',
+    '    $resp = @{ id = $reqId; ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Depth 3 -Compress',
+    '  }',
+    `  [Console]::Out.WriteLine('${RESULT_PREFIX}' + $resp)`,
+    '  [Console]::Out.Flush()',
+    '}',
+  ].join('\n');
+}
+
+function defaultSpawnPowerShellWorker(): ChildProcess {
+  const encoded = Buffer.from(buildPersistentWorkerScript(), 'utf16le').toString('base64');
+  return spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-NoLogo', '-EncodedCommand', encoded],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
+  );
+}
+
+/**
+ * On-demand persistent PowerShell worker that compiles `NuvioCoreAudio` once per session
+ * and processes JSON-line commands sequentially, terminating automatically after idle timeout.
+ */
+export class WindowsAudioMixerWorker {
+  private readonly idleTimeoutMs: number;
+  private readonly startupTimeoutMs: number;
+  private readonly requestTimeoutMs: number;
+  private readonly spawnWorker: () => ChildProcess;
+
+  private proc: ChildProcess | null = null;
+  private ready = false;
+  private stdoutBuf = '';
+  private nextId = 1;
+  private idleTimer: NodeJS.Timeout | null = null;
+  private readyResolvers: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
+  private activePending: {
+    id: number;
+    resolve: (res: MixerResponseEnvelope) => void;
+    reject: (err: Error) => void;
+    timer: NodeJS.Timeout;
+  } | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(opts: MixerWorkerOptions = {}) {
+    this.idleTimeoutMs = opts.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+    this.startupTimeoutMs = opts.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS;
+    this.requestTimeoutMs = opts.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+    this.spawnWorker = opts.spawnWorker ?? defaultSpawnPowerShellWorker;
+  }
+
+  public isRunning(): boolean {
+    return this.proc !== null && this.proc.exitCode === null && !this.proc.killed;
+  }
+
+  public request(payload: Record<string, unknown>): Promise<MixerResponseEnvelope> {
+    const run = async (): Promise<MixerResponseEnvelope> => {
+      this.clearIdleTimer();
+      try {
+        await this.ensureStarted();
+        return await this.sendSingleRequest(payload);
+      } finally {
+        this.scheduleIdleShutdown();
+      }
+    };
+
+    const result = this.queue.then(run, run);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
     );
-  });
+    return result;
+  }
+
+  public dispose(): void {
+    this.clearIdleTimer();
+    const proc = this.proc;
+    this.proc = null;
+    this.ready = false;
+    this.stdoutBuf = '';
+    this.rejectWaiters(new Error('Audio mixer worker disposed'));
+    if (proc) {
+      try {
+        proc.stdin?.end();
+      } catch {
+        // ignore
+      }
+      try {
+        if (proc.exitCode === null && !proc.killed) {
+          proc.kill();
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private ensureStarted(): Promise<void> {
+    if (this.proc && this.ready && this.proc.exitCode === null && !this.proc.killed) {
+      return Promise.resolve();
+    }
+
+    if (!this.proc || this.proc.exitCode !== null || this.proc.killed) {
+      this.stdoutBuf = '';
+      this.ready = false;
+      const proc = this.spawnWorker();
+      this.proc = proc;
+
+      proc.stdout?.on('data', (chunk: Buffer | string) => {
+        if (this.proc !== proc) return;
+        this.handleStdoutChunk(typeof chunk === 'string' ? chunk : chunk.toString('utf8'));
+      });
+
+      proc.on('error', (err: Error) => {
+        if (this.proc !== proc) return;
+        this.handleProcessExit(err);
+      });
+
+      proc.on('exit', (code, signal) => {
+        if (this.proc !== proc) return;
+        this.handleProcessExit(new Error(`Audio mixer worker exited (code=${code}, signal=${signal})`));
+      });
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      if (this.ready) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        this.dispose();
+        reject(new Error('Audio mixer worker startup timed out'));
+      }, this.startupTimeoutMs);
+      timer.unref?.();
+
+      this.readyResolvers.push({
+        resolve: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        reject: (err: Error) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+    });
+  }
+
+  private sendSingleRequest(payload: Record<string, unknown>): Promise<MixerResponseEnvelope> {
+    const proc = this.proc;
+    if (!proc || !proc.stdin || proc.exitCode !== null || proc.killed) {
+      return Promise.reject(new Error('Audio mixer worker is not running'));
+    }
+
+    const id = this.nextId++;
+    const line = JSON.stringify({ ...payload, id }) + '\n';
+
+    return new Promise<MixerResponseEnvelope>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.activePending?.id === id) {
+          this.activePending = null;
+          this.dispose();
+          reject(new Error('Audio mixer request timed out'));
+        }
+      }, this.requestTimeoutMs);
+      timer.unref?.();
+
+      this.activePending = { id, resolve, reject, timer };
+      try {
+        proc.stdin!.write(line, 'utf8');
+      } catch (err) {
+        clearTimeout(timer);
+        this.activePending = null;
+        this.dispose();
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  }
+
+  private handleStdoutChunk(text: string): void {
+    this.stdoutBuf += text;
+    let newlineIdx = this.stdoutBuf.indexOf('\n');
+    while (newlineIdx >= 0) {
+      const line = this.stdoutBuf.slice(0, newlineIdx).replace(/\r$/, '').trim();
+      this.stdoutBuf = this.stdoutBuf.slice(newlineIdx + 1);
+      this.handleStdoutLine(line);
+      newlineIdx = this.stdoutBuf.indexOf('\n');
+    }
+  }
+
+  private handleStdoutLine(line: string): void {
+    if (!line) return;
+    if (line === READY_MARKER) {
+      this.ready = true;
+      const waiters = this.readyResolvers.splice(0);
+      for (const w of waiters) w.resolve();
+      return;
+    }
+    if (!line.startsWith(RESULT_PREFIX)) return;
+
+    const jsonText = line.slice(RESULT_PREFIX.length);
+    try {
+      const parsed = JSON.parse(jsonText) as MixerResponseEnvelope;
+      const pending = this.activePending;
+      if (pending && parsed.id === pending.id) {
+        clearTimeout(pending.timer);
+        this.activePending = null;
+        pending.resolve(parsed);
+      }
+    } catch {
+      // Ignore malformed lines; request timeout will recover if needed.
+    }
+  }
+
+  private handleProcessExit(err: Error): void {
+    this.clearIdleTimer();
+    this.proc = null;
+    this.ready = false;
+    this.stdoutBuf = '';
+    this.rejectWaiters(err);
+  }
+
+  private rejectWaiters(err: Error): void {
+    const waiters = this.readyResolvers.splice(0);
+    for (const w of waiters) w.reject(err);
+    if (this.activePending) {
+      clearTimeout(this.activePending.timer);
+      const pending = this.activePending;
+      this.activePending = null;
+      pending.reject(err);
+    }
+  }
+
+  private clearIdleTimer(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  private scheduleIdleShutdown(): void {
+    if (!this.proc || this.idleTimeoutMs <= 0) return;
+    this.clearIdleTimer();
+    this.idleTimer = setTimeout(() => {
+      this.dispose();
+    }, this.idleTimeoutMs);
+    this.idleTimer.unref?.();
+  }
+}
+
+const defaultWorker = new WindowsAudioMixerWorker();
+
+export function disposeWindowsAudioMixerWorker(): void {
+  defaultWorker.dispose();
+}
+
+export function parseWindowsAudioMixerState(raw: unknown): AudioMixerState {
+  if (!raw || typeof raw !== 'object') return { outputs: [], sessions: [] };
+  const parsed = raw as { outputs?: unknown; sessions?: unknown };
+  const outputsArr = Array.isArray(parsed.outputs)
+    ? parsed.outputs
+    : parsed.outputs
+      ? [parsed.outputs]
+      : [];
+  const sessionsArr = Array.isArray(parsed.sessions)
+    ? parsed.sessions
+    : parsed.sessions
+      ? [parsed.sessions]
+      : [];
+  const outputs: AudioOutputDevice[] = outputsArr
+    .map((o) => o as Partial<AudioOutputDevice>)
+    .filter((o) => typeof o.id === 'string' && typeof o.name === 'string')
+    .map((o) => ({ id: o.id!, name: o.name!, isDefault: Boolean(o.isDefault) }));
+  const sessions: AudioAppSession[] = sessionsArr
+    .map((s) => s as Partial<AudioAppSession>)
+    .filter((s) => typeof s.pid === 'number' && typeof s.name === 'string')
+    .map((s) => ({
+      pid: Math.trunc(s.pid!),
+      name: s.name!,
+      volume: Math.max(0, Math.min(100, Math.round(Number(s.volume ?? 100)))),
+      muted: Boolean(s.muted),
+    }));
+  return { outputs, sessions };
 }
 
 export async function getWindowsAudioMixerState(): Promise<AudioMixerState> {
@@ -266,34 +581,9 @@ export async function getWindowsAudioMixerState(): Promise<AudioMixerState> {
     return { outputs: [], sessions: [] };
   }
   try {
-    const script = `Add-Type -TypeDefinition @'\n${PS_MIXER_CS}\n'@\n[NuvioCoreAudio]::GetState() | ConvertTo-Json -Depth 4 -Compress`;
-    const raw = await runPowerShell(script);
-    if (!raw) return { outputs: [], sessions: [] };
-    const parsed = JSON.parse(raw) as { outputs?: unknown; sessions?: unknown };
-    const outputsArr = Array.isArray(parsed.outputs)
-      ? parsed.outputs
-      : parsed.outputs
-        ? [parsed.outputs]
-        : [];
-    const sessionsArr = Array.isArray(parsed.sessions)
-      ? parsed.sessions
-      : parsed.sessions
-        ? [parsed.sessions]
-        : [];
-    const outputs: AudioOutputDevice[] = outputsArr
-      .map((o) => o as Partial<AudioOutputDevice>)
-      .filter((o) => typeof o.id === 'string' && typeof o.name === 'string')
-      .map((o) => ({ id: o.id!, name: o.name!, isDefault: Boolean(o.isDefault) }));
-    const sessions: AudioAppSession[] = sessionsArr
-      .map((s) => s as Partial<AudioAppSession>)
-      .filter((s) => typeof s.pid === 'number' && typeof s.name === 'string')
-      .map((s) => ({
-        pid: Math.trunc(s.pid!),
-        name: s.name!,
-        volume: Math.max(0, Math.min(100, Math.round(Number(s.volume ?? 100)))),
-        muted: Boolean(s.muted),
-      }));
-    return { outputs, sessions };
+    const res = await defaultWorker.request({ op: 'getState' });
+    if (!res.ok) return { outputs: [], sessions: [] };
+    return parseWindowsAudioMixerState(res.data);
   } catch {
     return { outputs: [], sessions: [] };
   }
@@ -306,9 +596,13 @@ export async function setWindowsAppVolume(pid: number, volume?: number, muted?: 
     : -1;
   const muteArg = typeof muted === 'boolean' ? (muted ? 1 : 0) : -1;
   try {
-    const script = `Add-Type -TypeDefinition @'\n${PS_MIXER_CS}\n'@\n[NuvioCoreAudio]::SetAppVolume(${pid}, ${volArg}, ${muteArg})`;
-    const out = await runPowerShell(script);
-    return out.toLowerCase().includes('true');
+    const res = await defaultWorker.request({
+      op: 'setAppVolume',
+      pid,
+      volume: volArg,
+      muteMode: muteArg,
+    });
+    return Boolean(res.ok && res.data);
   } catch {
     return false;
   }
@@ -317,9 +611,11 @@ export async function setWindowsAppVolume(pid: number, volume?: number, muted?: 
 export async function setWindowsDefaultAudioOutput(deviceId: string): Promise<boolean> {
   if (process.platform !== 'win32' || !isValidAudioDeviceId(deviceId)) return false;
   try {
-    const script = `Add-Type -TypeDefinition @'\n${PS_MIXER_CS}\n'@\n[NuvioCoreAudio]::SetDefaultOutput('${deviceId}')`;
-    const out = await runPowerShell(script);
-    return out.toLowerCase().includes('true');
+    const res = await defaultWorker.request({
+      op: 'setDefaultOutput',
+      deviceId,
+    });
+    return Boolean(res.ok && res.data);
   } catch {
     return false;
   }

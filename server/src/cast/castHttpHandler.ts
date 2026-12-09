@@ -24,6 +24,22 @@ export function isAllowedCastCorsOrigin(origin: string | undefined): boolean {
   }
 }
 
+export function isAllowedTvReceiverOrigin(req: http.IncomingMessage): boolean {
+  const rawOrigin = Array.isArray(req.headers.origin) ? req.headers.origin[0] : req.headers.origin;
+  if (!rawOrigin || !rawOrigin.trim()) return true;
+  try {
+    const parsed = new URL(rawOrigin.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const reqHost = (req.headers.host ?? '').trim().toLowerCase();
+    if (reqHost && parsed.host.toLowerCase() === reqHost) return true;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+    return parsed.protocol === 'http:' && isPrivateLanIpv4(host);
+  } catch {
+    return false;
+  }
+}
+
 function buildCastCorsHeaders(req: http.IncomingMessage): Record<string, string> {
   const rawOrigin = Array.isArray(req.headers.origin) ? req.headers.origin[0] : req.headers.origin;
   const headers: Record<string, string> = {
@@ -67,9 +83,18 @@ export function handleCastStreamHttpRequest(
   }
 
   if (req.method === 'GET' && rawUrl === '/api/v1/cast/tv-state') {
+    if (!isAllowedTvReceiverOrigin(req)) {
+      res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'FORBIDDEN_ORIGIN', message: 'Cross-origin browser requests are not allowed.' }));
+      return true;
+    }
+    const parsedUrl = new URL(req.url ?? rawUrl, 'http://127.0.0.1');
+    const queryToken = parsedUrl.searchParams.get('t')?.trim() ?? '';
+    const headerToken = (Array.isArray(req.headers['x-cast-token']) ? req.headers['x-cast-token'][0] : req.headers['x-cast-token'])?.trim() ?? '';
+    const token = queryToken || headerToken || null;
     const state = manager
-      ? manager.getWebReceiverState()
-      : { active: false, hlsReady: false, hlsUrl: null, profile: '720p30', webrtcAvailable: false, sessionToken: null };
+      ? manager.getWebReceiverState(token)
+      : { active: false, hlsReady: false, hlsUrl: null, profile: '720p30', webrtcAvailable: false, authRequired: false };
     res.writeHead(200, {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
@@ -80,6 +105,11 @@ export function handleCastStreamHttpRequest(
 
   // LAN-only WebRTC offer/answer signaling for the built-in `/tv` Web Receiver
   if (req.method === 'POST' && rawUrl === '/api/v1/cast/webrtc/offer') {
+    if (!isAllowedTvReceiverOrigin(req)) {
+      res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'FORBIDDEN_ORIGIN', message: 'Cross-origin browser requests are not allowed.' }));
+      return true;
+    }
     if (!manager) {
       res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: 'CAST_UNAVAILABLE' }));
@@ -139,6 +169,13 @@ export function handleCastStreamHttpRequest(
       'Access-Control-Max-Age': '600',
     });
     res.end();
+    return true;
+  }
+
+  const rawOrigin = Array.isArray(req.headers.origin) ? req.headers.origin[0] : req.headers.origin;
+  if (rawOrigin && rawOrigin.trim() && !isAllowedCastCorsOrigin(rawOrigin.trim())) {
+    res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: 'FORBIDDEN_ORIGIN', message: 'Cross-origin browser requests are not allowed.' }));
     return true;
   }
 

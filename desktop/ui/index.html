@@ -19,7 +19,7 @@
           <div class="brand-text">
             <div class="brand-title-row">
               <h1>Nuvio DeskRemote Companion</h1>
-              <span class="chip chip-neutral" data-i18n="nativeWin">Native Windows</span>
+              <span class="chip chip-neutral" data-i18n="nativeDesktop">Native Desktop</span>
             </div>
             <p class="brand-sub" data-i18n="brandSub">HTPC Remote + Trackpad + Screen Share over LAN</p>
           </div>
@@ -35,7 +35,7 @@
             aria-label="Check for updates"
           >
             <span id="updateDot" class="led led-online hidden"></span>
-            <span id="headerVersionLabel">v0.14.0</span>
+            <span id="headerVersionLabel">v0.15.0</span>
           </button>
           <div class="lang-switcher" role="group" aria-label="Language">
             <button id="btnLangEn" type="button" class="lang-btn" data-lang="en">EN</button>
@@ -174,9 +174,9 @@
 
               <label class="opaque-cell toggle-row">
                 <div class="toggle-copy">
-                  <span class="row-title" data-i18n="autostartTitle">Start with Windows</span>
+                  <span class="row-title" data-i18n="autostartTitle">Start at login</span>
                   <span class="helper-text" data-i18n="autostartSub">
-                    Starts minimized in the system tray when signing in to Windows
+                    Starts minimized in the system tray when signing in
                   </span>
                 </div>
                 <input id="toggleAutostart" type="checkbox" class="switch-input" />
@@ -229,24 +229,24 @@
             <span id="updateModalKicker" class="update-kicker">GITHUB RELEASE • AUTO-UPDATE</span>
             <h2 id="updateModalTitle" class="update-title">Update available</h2>
           </div>
-          <span id="updateVersionBadge" class="chip chip-accent update-version-badge">v0.4.3 → v0.5.0</span>
+          <span id="updateVersionBadge" class="chip chip-accent update-version-badge">—</span>
         </div>
 
         <div id="updateViewAvailable" class="update-state-view">
           <p id="updateAvailableSubtitle" class="helper-text">
-            A new official Windows Companion release is ready to install.
+            A new official Desktop Companion release is ready to install.
           </p>
 
           <div class="opaque-card update-notes-box">
             <div class="card-head">
               <h3 id="updateNotesHeading" class="update-notes-heading">WHAT'S NEW</h3>
-              <span id="updatePkgBadge" class="chip chip-online">Windows .exe</span>
+              <span id="updatePkgBadge" class="chip chip-online">Package</span>
             </div>
             <ul id="updateNotesList" class="update-notes-list"></ul>
           </div>
 
           <p id="updatePreserveHint" class="update-preserve-hint">
-            Paired phones, LAN_ONLY PIN policy, and Nuvio.exe path are preserved automatically.
+            Paired phones, LAN_ONLY PIN policy, and Nuvio HTPC path are preserved automatically.
           </p>
 
           <div class="update-actions">
@@ -260,14 +260,14 @@
         <div id="updateViewProgress" class="update-state-view hidden">
           <div class="opaque-cell update-progress-box">
             <div class="update-progress-meta">
-              <span id="updateAssetFileLabel" class="mono-ellipsis">Nuvio-DeskRemote-Setup.exe</span>
+              <span id="updateAssetFileLabel" class="mono-ellipsis">Nuvio-DeskRemote-Companion</span>
               <span id="updateProgressLabel" class="update-progress-pct">0%</span>
             </div>
             <div class="update-progress-track">
               <div id="updateProgressBar" class="update-progress-fill"></div>
             </div>
             <div class="update-progress-foot">
-              <span id="updateProgressStatus" class="helper-text">Downloading Windows installer (.exe)…</span>
+              <span id="updateProgressStatus" class="helper-text">Downloading update package…</span>
               <span id="updateShaBadge" class="chip chip-online hidden">SHA-256 OK</span>
             </div>
           </div>

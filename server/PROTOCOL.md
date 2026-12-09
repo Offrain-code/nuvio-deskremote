@@ -21,7 +21,7 @@ Server -> Client:
 {
   "type": "welcome",
   "server": "nuvio-deskremote-companion",
-  "version": "0.4.0",
+  "version": "0.14.0",
   "state": { "screen": "home", "playerActive": false, "confirmed": false },
   "capabilities": ["nav", "key", "type", "mouse", "mouse_abs", "state", "screen_stream", "screen_audio", "multi_monitor", "log_tail", "window", "webrtc_candidate", "remote_tunnel", "clipboard", "nuvio_bridge"],
   "monitors": [{ "index": 1, "label": "Display 1 (1920x1080)", "x": 0, "y": 0, "width": 1920, "height": 1080, "primary": true }],
@@ -113,7 +113,7 @@ Authentication uses 6-digit PIN pairing over LAN (`POST /api/v1/pair`) followed 
 { "type": "error", "code": "...", "message": "..." }
 ```
 
-Codes: `BAD_JSON`, `UNKNOWN_TYPE`, `AUTH_REQUIRED`, `AUTH_FAILED`, `AUTH_TIMEOUT`, `NUVIO_NOT_RUNNING`, `NUVIO_NOT_FOUND`, `FOREGROUND_FAILED`, `SENDINPUT_FAILED`, `NAV_REFUSED`, `UNKNOWN_KEY`, `MOUSE_EMPTY`, `BAD_SCREEN`, `SCREEN_START_FAILED`, `HANDLER_ERROR`.
+Codes: `BAD_JSON`, `UNKNOWN_TYPE`, `AUTH_REQUIRED`, `AUTH_FAILED`, `AUTH_TIMEOUT`, `NUVIO_NOT_RUNNING`, `NUVIO_NOT_FOUND`, `FOREGROUND_FAILED`, `SENDINPUT_FAILED`, `NAV_REFUSED`, `UNKNOWN_KEY`, `MOUSE_EMPTY`, `BAD_MOUSE_ABS`, `BAD_MOUSE_SCROLL`, `BAD_MOUSE_ZOOM`, `BAD_SCREEN`, `SCREEN_START_FAILED`, `HANDLER_ERROR`.
 
 ## 6. Local CLI Testing
 

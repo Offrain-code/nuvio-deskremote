@@ -1014,6 +1014,8 @@ class NuvioConnection(
             return true
         }
         pendingAbsPacked.set(-1L)
+        pendingUdpDx.set(0)
+        pendingUdpDy.set(0)
         val currentWs = ws ?: return false
         val sb = java.lang.StringBuilder(128)
         sb.append("""{"type":"mouse","abs":{"nx":$cnx,"ny":$cny,"monitor":$monitor}""")
@@ -1025,13 +1027,33 @@ class NuvioConnection(
         return currentWs.send(sb.toString())
     }
 
-    fun sendMouseDoubleClick(button: MouseButtons) = send("mouse") { put("doubleClick", button.name.lowercase()) }
+    private fun drainPendingRelativeDelta(): Pair<Int, Int> {
+        val dx = pendingUdpDx.getAndSet(0).coerceIn(-4000, 4000)
+        val dy = pendingUdpDy.getAndSet(0).coerceIn(-4000, 4000)
+        return dx to dy
+    }
 
-    fun sendMouseClick(button: MouseButtons) = send("mouse") { put("click", button.name.lowercase()) }
+    private fun sendOrderedMouseAction(configure: JSONObject.() -> Unit): Boolean {
+        val (dx, dy) = drainPendingRelativeDelta()
+        return send("mouse") {
+            if (dx != 0 || dy != 0) {
+                put("move", JSONObject().put("dx", dx).put("dy", dy))
+            }
+            configure()
+        }
+    }
+
+    fun sendMouseDoubleClick(button: MouseButtons) =
+        sendOrderedMouseAction { put("doubleClick", button.name.lowercase()) }
+
+    fun sendMouseClick(button: MouseButtons) = sendOrderedMouseAction { put("click", button.name.lowercase()) }
+
     fun sendMouseHold(button: MouseButtons, down: Boolean) =
-        send("mouse") { put(if (down) "down" else "up", button.name.lowercase()) }
-    fun sendMouseScroll(delta: Int) = send("mouse") { put("scroll", delta) }
-    fun sendMouseZoom(delta: Int) = send("mouse") { put("zoom", delta) }
+        sendOrderedMouseAction { put(if (down) "down" else "up", button.name.lowercase()) }
+
+    fun sendMouseScroll(delta: Int) = sendOrderedMouseAction { put("scroll", delta) }
+
+    fun sendMouseZoom(delta: Int) = sendOrderedMouseAction { put("zoom", delta) }
     fun sendSetState(screen: NuvioScreenState) = send("state") { put("screen", screen.name.lowercase()) }
     fun ping() {
         val ts = System.currentTimeMillis()

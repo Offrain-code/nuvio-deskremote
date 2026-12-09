@@ -218,7 +218,7 @@ internal class DoubleTapDragTracker(
 
     companion object {
         const val DEFAULT_DOUBLE_TAP_WINDOW_MS = 340L
-        const val DEFAULT_HOLD_ENGAGE_MS = 140L
+        const val DEFAULT_HOLD_ENGAGE_MS = 280L
         const val DEFAULT_MAX_TAP_DURATION_MS = 260L
     }
 }

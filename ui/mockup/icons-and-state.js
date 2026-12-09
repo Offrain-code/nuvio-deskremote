@@ -128,6 +128,21 @@ const state = {
 };
 
 const SCENARIO_META = {
+  'apps-livetv': {
+    title: 'Aba Apps • Sub-aba Live TV (Populado — 5 sub-abas, Stages Sports & Cards AO VIVO)',
+    sub: 'Barra de 5 sub-abas com scroll horizontal em 360dp, chips de estágios, cards 100% opacos com badge AO VIVO e progresso, e botões de ação.',
+    tab: 'apps', seg: -1
+  },
+  'apps-livetv-empty': {
+    title: 'Aba Apps • Sub-aba Live TV (Fechado na TV — CTA Abrir Live TV na TV)',
+    sub: 'Estado vazio quando liveTv == null no Nuvio HTPC, com card 100% opaco e botão de ação imediata.',
+    tab: 'apps', seg: -1
+  },
+  'remote-player-no-vol': {
+    title: 'Aba Remote • PlayerNowPlayingDock Expandido sem Barra de Volume',
+    sub: 'PlayerVolumeRow removida do dock expandido; volume permanece nos rockers do topo do Remote.',
+    tab: 'remote', seg: 1
+  },
   'apps-youtube': {
     title: 'Aba Apps • Sub-aba YouTube (4 sub-abas em 360dp, Busca YT_SEARCH & Cards 16:9 Opacos)',
     sub: 'Seletor superior [ Assistir | Música | YouTube | Módulos ] sem truncamento em 360dp, chips Início/Inscrições/Histórico e cards 16:9 100% opacos com duração e progresso.',

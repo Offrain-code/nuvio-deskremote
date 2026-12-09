@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
 
+## [0.14.0] - 2026-12-09
+
+### Added
+- **Live TV Sub-Tab in `Apps` (`AppsLiveTvTab.kt`, `AppsScreen.kt`, `NuvioCatalogModels.kt`, `AppsSubTabsSettingsCard.kt`):** Promoted Live TV to a dedicated 5th sub-tab inside `Apps` (alongside `Watch`, `Music`, `YouTube`, and `Modules`), wired to Nuvio HTPC's native `LIVETV` / `LIVETV_DO` bridge protocol with horizontal stage chips (e.g., Sports, Channels, Favorites), 100% opaque channel/event cards with `16:9` thumbnails or slot badges, `LIVE` badges, 3dp progress bars, action buttons, and 4 real states (active, closed on TV with a 1-tap `V` launcher CTA, empty stage, and offline bridge), plus a visibility toggle in Settings.
+- **Scrollable 5-Tab `Apps` Segmented Control (`NuvioRemoteRoot.kt`):** Enabled smooth horizontal scrolling with `12dp` item padding in `AppsSubTabSegmentedControl` when 5 sub-tabs are visible so labels never truncate on `360dp` screens.
+
+### Changed
+- **Cleaner Expanded Player Dock (`PlayerNowPlayingDock.kt`, `DynamicContextDock.kt`, `RemoteScreen.kt`):** Removed the duplicate `PlayerVolumeRow` slider below the seek and transport controls in the expanded `PlayerNowPlayingDock`, keeping volume controls exclusively in the top Remote volume buttons.
+
 ## [0.13.0] - 2026-12-04
 
 ### Added

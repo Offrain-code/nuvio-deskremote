@@ -210,9 +210,12 @@ class NuvioPhase3ModelsTest {
     @Test
     fun appsSubTabVisibleTabs_alwaysKeepsModulesVisible() {
         val allVisible = AppsSubTab.visibleTabs(emptySet())
-        assertEquals(listOf(AppsSubTab.WATCH, AppsSubTab.MUSIC, AppsSubTab.YOUTUBE, AppsSubTab.MODULES), allVisible)
+        assertEquals(
+            listOf(AppsSubTab.WATCH, AppsSubTab.MUSIC, AppsSubTab.YOUTUBE, AppsSubTab.LIVE_TV, AppsSubTab.MODULES),
+            allVisible,
+        )
 
-        val onlyModules = AppsSubTab.visibleTabs(setOf("watch", "music", "youtube", "modules"))
+        val onlyModules = AppsSubTab.visibleTabs(setOf("watch", "music", "youtube", "livetv", "modules"))
         assertEquals(listOf(AppsSubTab.MODULES), onlyModules)
     }
 }

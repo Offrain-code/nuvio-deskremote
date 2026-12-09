@@ -44,6 +44,11 @@ private val APPS_SUBTAB_OPTIONS = listOf(
         "Home, subscriptions, history and search",
         "Início, inscrições, histórico e busca",
     ),
+    AppsSubTabOptionSpec(
+        AppsSubTab.LIVE_TV,
+        "Sports, channels and live events",
+        "Esportes, canais e eventos ao vivo",
+    ),
     AppsSubTabOptionSpec(AppsSubTab.MODULES, "Quick shortcuts for Nuvio HTPC", "Atalhos rápidos do Nuvio HTPC"),
 )
 

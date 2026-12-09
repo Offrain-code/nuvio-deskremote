@@ -55,6 +55,12 @@ function renderPhoneHtml(scen, opts = {}) {
         </div>
       </div>
     `;
+  } else if (scen === 'apps-livetv') {
+    innerBody = renderAppsLiveTv();
+  } else if (scen === 'apps-livetv-empty') {
+    innerBody = renderAppsLiveTvEmpty();
+  } else if (scen === 'remote-player-no-vol') {
+    innerBody = renderRemotePlayerNoVol();
   } else if (scen === 'apps-youtube') {
     innerBody = renderAppsYouTube(opts);
   } else if (scen === 'settings-apps-subtabs') {

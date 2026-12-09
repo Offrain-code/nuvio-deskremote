@@ -114,7 +114,6 @@ fun DynamicContextDock(
     nowPlaying: NuvioNowPlaying? = null,
     bridgeConnected: Boolean = false,
     onSeekTo: (Long) -> Unit = {},
-    onSetVolume: (Int) -> Unit = {},
     onControl: (action: String, value: Int?) -> Unit = { _, _ -> },
     onOpenSheet: (PlayerSheetType) -> Unit = {},
     onOpenCinemaMode: () -> Unit = {},
@@ -179,7 +178,6 @@ fun DynamicContextDock(
                     expanded = isExpanded,
                     onKey = onKey,
                     onSeekTo = onSeekTo,
-                    onSetVolume = onSetVolume,
                     onControl = onControl,
                     onOpenSheet = onOpenSheet,
                 )

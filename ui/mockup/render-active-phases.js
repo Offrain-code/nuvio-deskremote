@@ -1,4 +1,239 @@
-// Nuvio DeskRemote — Entregas em Foco (YouTube em Apps + Sub-abas, Liquid Glass v3, Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+// Nuvio DeskRemote — Entregas em Foco (Live TV + Player sem Volume, YouTube em Apps + Sub-abas, Liquid Glass v3, Temas de Cor & Motion 2.0, TV Cast na Aba Tela, Fase 4 v0.7.0 & Fase 3 v0.6.0)
+
+function renderAppsSubTabBar5(activeId) {
+  const tabs = [
+    { id: 'watch', label: 'Assistir' },
+    { id: 'music', label: 'Música' },
+    { id: 'youtube', label: 'YouTube' },
+    { id: 'livetv', label: 'Live TV' },
+    { id: 'modules', label: 'Módulos' }
+  ];
+  return `
+    <div role="tablist" aria-label="Sub-abas de Apps" style="position:relative;width:100%;height:48px;display:flex;align-items:center;overflow-x:auto;scrollbar-width:none;flex-shrink:0;padding:0 3px;box-sizing:border-box;">
+      <div class="lg3-glass-bar" style="position:absolute;left:0;right:0;top:4px;bottom:4px;border-radius:999px;pointer-events:none;"></div>
+      <div style="position:relative;z-index:2;display:flex;align-items:center;gap:2px;min-width:max-content;width:100%;">
+        ${tabs.map(t => {
+          const active = t.id === activeId;
+          return `
+            <button class="action-btn-48" role="tab" aria-selected="${active}" style="flex:0 0 auto;min-width:64px;padding:0 2px;">
+              <span style="height:32px;padding:0 10px;border-radius:999px;${active ? 'background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);box-shadow:var(--pill-active-inset);color:var(--pill-active-fg);font-weight:700;' : 'color:var(--text-2);font-weight:600;'}display:flex;align-items:center;justify-content:center;font-size:11.5px;white-space:nowrap;">${t.label}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderAppsLiveTv() {
+  const isLight = state.theme === 'light';
+  const cardBg = isLight ? '#FFFFFF' : '#13161E';
+  const cellBg = isLight ? '#F4F6FA' : '#1A1E28';
+  const borderCol = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+  const stages = [
+    { label: 'Sports', active: true },
+    { label: 'Canais', active: false },
+    { label: 'Favoritos', active: false },
+    { label: 'Guia', active: false }
+  ];
+  const items = [
+    {
+      slot: 'ESPN',
+      title: 'Flamengo × Palmeiras • 2º Tempo',
+      sub: 'Brasileirão Série A • ESPN Brasil HD',
+      live: true,
+      progress: 72,
+      grad: 'linear-gradient(135deg, #14532D 0%, #047857 55%, #0F172A 100%)'
+    },
+    {
+      slot: 'NBA',
+      title: 'Lakers × Celtics • Q3 06:42',
+      sub: 'NBA Temporada Regular • Prime Sports',
+      live: true,
+      progress: 58,
+      grad: 'linear-gradient(135deg, #312E81 0%, #6D28D9 55%, #1E1B4B 100%)'
+    },
+    {
+      slot: 'F1',
+      title: 'GP de Interlagos • Pré-corrida',
+      sub: 'Fórmula 1 • BandSports 4K',
+      live: false,
+      progress: 24,
+      grad: 'linear-gradient(135deg, #7F1D1D 0%, #B91C1C 55%, #18181B 100%)'
+    }
+  ];
+
+  return `
+    <div class="tab-body morph-in" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:9px;overflow:hidden;">
+      ${renderAppsSubTabBar5('livetv')}
+
+      <!-- Chips horizontais de stages (100% opacos, hitbox >= 48px) -->
+      <div role="tablist" aria-label="Estágios do Live TV" style="display:flex;gap:6px;flex-shrink:0;overflow-x:auto;scrollbar-width:none;">
+        ${stages.map(s => `
+          <button class="action-btn-48" role="tab" aria-selected="${s.active}" style="flex:0 0 auto;">
+            <span style="height:34px;padding:0 12px;border-radius:999px;${s.active ? 'background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-weight:700;' : `background:${cellBg};border:1px solid ${borderCol};color:var(--text-2);font-weight:600;`}font-size:12px;display:flex;align-items:center;justify-content:center;white-space:nowrap;">${s.label}</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- Cabeçalho heading / sub -->
+      <div style="display:flex;flex-direction:column;gap:1px;padding:0 2px;flex-shrink:0;">
+        <div style="font-size:14.5px;font-weight:700;color:var(--text-1);">Esportes ao vivo</div>
+        <div style="font-size:11.5px;color:var(--text-2);">3 eventos disponíveis no Nuvio HTPC</div>
+      </div>
+
+      <!-- Lista vertical de items (100% opacos, zero vidro) -->
+      <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0;">
+        ${items.map(it => `
+          <button aria-label="Abrir ${it.title}" style="text-align:left;padding:0;border-radius:16px;overflow:hidden;background:${cardBg};border:1px solid ${borderCol};cursor:pointer;font-family:var(--font-ui);width:100%;display:flex;flex-direction:column;">
+            <div style="display:flex;align-items:center;gap:10px;padding:10px 10px 9px;">
+              <div style="width:76px;height:46px;border-radius:10px;background:${it.grad};flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#FFFFFF;font-size:11px;font-weight:700;letter-spacing:0.04em;">${it.slot}</div>
+              <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  ${it.live ? `<span style="padding:2px 6px;border-radius:6px;background:#DC2626;color:#FFFFFF;font-size:9.5px;font-weight:700;letter-spacing:0.04em;flex-shrink:0;">AO VIVO</span>` : ''}
+                  <span style="font-size:12.5px;font-weight:600;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</span>
+                </div>
+                <span style="font-size:11px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.sub}</span>
+              </div>
+            </div>
+            <div style="width:100%;height:3px;background:${borderCol};">
+              <div style="width:${it.progress}%;height:100%;background:#EF4444;"></div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- Linha de botões de ação (buttons, 100% opacos, hitbox >= 48px) -->
+      <div style="display:flex;gap:8px;flex-shrink:0;">
+        <button class="action-btn-48" style="flex:1;">
+          <span style="height:38px;width:100%;border-radius:12px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-1);font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;">Atualizar</span>
+        </button>
+        <button class="action-btn-48" style="flex:1;">
+          <span style="height:38px;width:100%;border-radius:12px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;">Guia completo</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderAppsLiveTvEmpty() {
+  const isLight = state.theme === 'light';
+  const cardBg = isLight ? '#FFFFFF' : '#13161E';
+  const cellBg = isLight ? '#F4F6FA' : '#1A1E28';
+  const borderCol = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+
+  return `
+    <div class="tab-body morph-in" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:14px;overflow:hidden;">
+      ${renderAppsSubTabBar5('livetv')}
+
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:8px 4px 56px;">
+        <div style="width:100%;background:${cardBg};border:1px solid ${borderCol};border-radius:20px;padding:24px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;">
+          <div style="width:52px;height:52px;border-radius:16px;background:${cellBg};border:1px solid ${borderCol};display:flex;align-items:center;justify-content:center;color:var(--text-1);">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:15px;font-weight:700;color:var(--text-1);">Live TV fechado na TV</div>
+            <div style="font-size:12.5px;line-height:1.4;color:var(--text-2);">Abra o módulo Live TV no Nuvio HTPC para ver canais, esportes e programação ao vivo aqui.</div>
+          </div>
+          <button class="action-btn-48" style="width:100%;margin-top:4px;">
+            <span style="height:42px;width:100%;border-radius:14px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;">Abrir Live TV na TV</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRemotePlayerNoVol() {
+  const isLight = state.theme === 'light';
+  const cellBg = isLight ? '#F4F6FA' : '#1A1E28';
+  const borderCol = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+
+  return `
+    <div class="tab-body morph-in" style="padding:4px 10px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;overflow:hidden;">
+      <!-- Cockpit superior com Rockers VOL/CH + D-Pad compacto (volume permanece no topo) -->
+      <div class="cockpit-mid" style="padding:0 4px;flex-shrink:0;">
+        <div class="glass-rocker lg3-glass-bar" style="width:50px;height:148px;">
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Aumentar volume">${ico('plus', 18)}</button>
+          <div class="rocker-sep"></div>
+          <button class="rocker-mid-btn glass-btn" style="width:50px;height:48px;" aria-label="Silenciar">${ico('mute', 15)}</button>
+          <div class="rocker-sep"></div>
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Diminuir volume">${ico('minus', 18)}</button>
+        </div>
+
+        <div class="lg3-glass-bar" style="width:160px;height:160px;border-radius:999px;position:relative;display:flex;align-items:center;justify-content:center;">
+          <button class="action-btn-48" style="position:absolute;top:4px;left:50%;transform:translateX(-50%);color:var(--text-2);" aria-label="Cima">${ico('chevUp', 18)}</button>
+          <button class="action-btn-48" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);color:var(--text-2);" aria-label="Baixo">${ico('chevDown', 18)}</button>
+          <button class="action-btn-48" style="position:absolute;left:4px;top:50%;transform:translateY(-50%);color:var(--text-2);" aria-label="Esquerda">${ico('chevLeft', 18)}</button>
+          <button class="action-btn-48" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--text-2);" aria-label="Direita">${ico('chevRight', 18)}</button>
+          <button class="action-btn-48" aria-label="Confirmar OK" style="width:58px;height:58px;">
+            <span style="width:54px;height:54px;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;">OK</span>
+          </button>
+        </div>
+
+        <div class="glass-rocker lg3-glass-bar" style="width:50px;height:148px;">
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Próximo canal">${ico('chevUp', 18)}</button>
+          <div class="rocker-sep"></div>
+          <div style="font-size:10px;font-weight:700;color:var(--text-3);height:48px;display:flex;align-items:center;justify-content:center;">CH</div>
+          <div class="rocker-sep"></div>
+          <button class="rocker-zone glass-btn" style="width:50px;height:48px;" aria-label="Canal anterior">${ico('chevDown', 18)}</button>
+        </div>
+      </div>
+
+      <!-- PlayerNowPlayingDock EXPANDIDO sem PlayerVolumeRow (GlassVariant.REGULAR) -->
+      <div class="lg3-glass-bar" style="border-radius:24px;padding:12px 12px 10px;display:flex;flex-direction:column;gap:10px;flex-shrink:0;">
+        <!-- Cabeçalho Now Playing -->
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,#312E81,#9333EA);flex-shrink:0;"></div>
+          <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;">
+            <div style="font-size:13px;font-weight:700;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Duna: Parte Dois</div>
+            <div style="font-size:11px;color:var(--text-2);">4K HDR • Dolby Atmos</div>
+          </div>
+          <button class="action-btn-48" aria-label="Recolher player" style="width:48px;height:48px;color:var(--text-2);">${ico('chevDown', 18)}</button>
+        </div>
+
+        <!-- Seek bar (NuvioGlassSlider com lente 3D) -->
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="position:relative;height:14px;display:flex;align-items:center;">
+            <div style="width:100%;height:5px;border-radius:999px;background:${borderCol};overflow:hidden;">
+              <div style="width:38%;height:100%;background:var(--ctx-player);"></div>
+            </div>
+            <div style="position:absolute;left:38%;transform:translateX(-50%);width:22px;height:14px;border-radius:999px;background:#FFFFFF;border:1px solid rgba(15,23,42,0.18);box-shadow:0 2px 6px rgba(0,0,0,0.28);"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3);">
+            <span>36:07</span>
+            <span>2:46:00</span>
+          </div>
+        </div>
+
+        <!-- Linha de Transporte (PlayerTransportRow) -->
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+          <button class="action-btn-48" aria-label="Voltar 10 segundos" style="flex:1;color:var(--text-1);font-size:11.5px;font-weight:600;">-10s</button>
+          <button class="action-btn-48" aria-label="Pausar" style="flex:1.6;">
+            <span style="height:38px;width:100%;border-radius:999px;background-color:var(--pill-active-bg-color);background-image:var(--pill-active-bg);border:1px solid var(--pill-active-border);color:var(--pill-active-fg);font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:center;">Pausar</span>
+          </button>
+          <button class="action-btn-48" aria-label="Avançar 10 segundos" style="flex:1;color:var(--text-1);font-size:11.5px;font-weight:600;">+10s</button>
+        </div>
+
+        <!-- Direto para FilmBottomActionsRow (SEM PlayerVolumeRow) -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+          <button class="action-btn-48" aria-label="Legendas">
+            <span style="height:34px;width:100%;border-radius:12px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-1);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">Legendas</span>
+          </button>
+          <button class="action-btn-48" aria-label="Áudio">
+            <span style="height:34px;width:100%;border-radius:12px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-1);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">Áudio</span>
+          </button>
+          <button class="action-btn-48" aria-label="Fontes">
+            <span style="height:34px;width:100%;border-radius:12px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-1);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">Fontes</span>
+          </button>
+          <button class="action-btn-48" aria-label="Timer">
+            <span style="height:34px;width:100%;border-radius:12px;background:${cellBg};border:1px solid ${borderCol};color:var(--text-1);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;">Timer</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
 
 function renderAppsYouTube(opts = {}) {
   const isLight = state.theme === 'light';

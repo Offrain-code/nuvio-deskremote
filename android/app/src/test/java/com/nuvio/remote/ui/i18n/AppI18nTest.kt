@@ -34,11 +34,11 @@ class AppI18nTest {
         assertEquals("Screen", l10n(ResolvedLanguage.EN, "Screen", "Tela"))
         assertEquals("Tela", l10n(ResolvedLanguage.PT_BR, "Screen", "Tela"))
         assertEquals(
-            listOf("Watch", "Music", "YouTube", "Modules"),
+            listOf("Watch", "Music", "YouTube", "Live TV", "Modules"),
             AppsSubTab.entries.map { it.label(ResolvedLanguage.EN) },
         )
         assertEquals(
-            listOf("Assistir", "Música", "YouTube", "Módulos"),
+            listOf("Assistir", "Música", "YouTube", "Live TV", "Módulos"),
             AppsSubTab.entries.map { it.label(ResolvedLanguage.PT_BR) },
         )
     }

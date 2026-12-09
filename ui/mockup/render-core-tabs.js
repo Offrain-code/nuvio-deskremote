@@ -5,7 +5,7 @@ function renderTopHud(scen, opts = {}) {
   const isOffline = opts.wolOffline ?? state.wolOffline;
   let rightHtml = '';
 
-  if (scen === 'apps-youtube') {
+  if (scen === 'apps-youtube' || scen === 'apps-livetv' || scen === 'apps-livetv-empty') {
     rightHtml = `
       <div class="mode-top-actions">
         <span class="mode-badge-neutral">Modo Nuvio</span>

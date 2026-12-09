@@ -1,12 +1,12 @@
 {
   "en": [
-    "Added the YouTube sub-tab in Apps with Home, Subscriptions, History feeds and native search via Nuvio HTPC, 16:9 video cards with duration and progress bars, and automatic switch to the Remote tab when playing a video.",
-    "Pressing the YouTube shortcut on the Remote tab now automatically opens Apps -> YouTube.",
-    "Added Settings toggles to hide or show Apps sub-tabs (Watch, Music, YouTube) while keeping Modules always visible."
+    "Added the Live TV sub-tab in Apps with horizontal stage chips (such as Sports and Channels), 100% opaque channel/event cards with LIVE badges and progress bars, action buttons, and a Settings visibility toggle.",
+    "Enabled smooth horizontal scrolling on the Apps top sub-tab bar when 5 sub-tabs are visible so labels stay readable on compact screens.",
+    "Removed the duplicate volume slider below the seek bar in the expanded Player dock, keeping volume controls in the top Remote buttons."
   ],
   "pt-BR": [
-    "Adicionada a sub-aba YouTube em Apps com feeds Início, Inscrições, Histórico e busca nativa via Nuvio HTPC, cards 16:9 com duração e barra de progresso, e troca automática para a aba Remote ao abrir um vídeo.",
-    "Tocar no atalho do YouTube na aba Remote agora muda automaticamente para Apps -> YouTube.",
-    "Adicionada opção em Ajustes para ocultar ou exibir sub-abas de Apps (Assistir, Música, YouTube), mantendo Módulos sempre visível."
+    "Adicionada a sub-aba Live TV em Apps com chips horizontais de estágios (como Sports e Canais), cards 100% opacos com selo AO VIVO e barra de progresso, botões de ação e toggle de visibilidade em Ajustes.",
+    "Adicionada rolagem horizontal suave na barra superior de sub-abas de Apps quando há 5 sub-abas visíveis, evitando truncamento em telas compactas.",
+    "Removida a barra de volume duplicada abaixo da barra de seek no dock expandido do Player, mantendo o volume apenas nos botões superiores do Remote."
   ]
 }

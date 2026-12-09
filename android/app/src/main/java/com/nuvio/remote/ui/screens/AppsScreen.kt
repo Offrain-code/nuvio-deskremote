@@ -204,6 +204,12 @@ fun AppsScreen(
                 onOpenRemoteTab = onOpenRemoteTab,
                 extraBottom = miniPlayerExtraBottom,
             )
+            AppsSubTab.LIVE_TV -> AppsLiveTvTabHost(
+                bridgeConnected = bridgeConnected,
+                bridge = bridge,
+                onKey = onKey,
+                extraBottom = miniPlayerExtraBottom,
+            )
             AppsSubTab.MODULES -> AppsModulesTab(
                 onKey = onKey,
                 onWindowAction = onWindowAction,
@@ -319,6 +325,7 @@ private fun requestSubTabCatalogData(
         }
         AppsSubTab.MUSIC -> catalog.requestLibrary("music")
         AppsSubTab.YOUTUBE -> Unit
+        AppsSubTab.LIVE_TV -> Unit
         AppsSubTab.MODULES -> Unit
     }
 }

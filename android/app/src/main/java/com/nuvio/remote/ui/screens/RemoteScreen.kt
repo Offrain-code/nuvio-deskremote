@@ -362,7 +362,6 @@ fun RemoteScreen(
                     nowPlaying = nowPlaying,
                     bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
                     onSeekTo = { bridge.seekTo(it) },
-                    onSetVolume = { bridge.setVolume(it) },
                     onControl = { action, value -> bridge.sendControl(action, value) },
                     onOpenSheet = { target ->
                         if (target == PlayerSheetType.SOURCES) {

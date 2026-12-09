@@ -24,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Favorite
@@ -47,7 +45,6 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,7 +110,6 @@ fun PlayerNowPlayingDock(
     expanded: Boolean,
     onKey: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
-    onSetVolume: (Int) -> Unit,
     onControl: (action: String, value: Int?) -> Unit,
     onOpenSheet: (PlayerSheetType) -> Unit,
 ) {
@@ -150,14 +146,6 @@ fun PlayerNowPlayingDock(
         )
 
         if (expanded) {
-            PlayerVolumeRow(
-                volume = nowPlaying?.volume,
-                volumeMax = nowPlaying?.volumeMax ?: 100,
-                onMute = { onKey("M") },
-                onSetVolume = onSetVolume,
-                onVolStep = { delta -> onKey(if (delta > 0) "Up" else "Down") },
-            )
-
             if (isMusic) {
                 MusicBottomActionsRow(
                     nowPlaying = nowPlaying,
@@ -404,82 +392,6 @@ private fun PlayerTransportRow(
                 modifier = Modifier.weight(1f),
             )
         }
-    }
-}
-
-@Composable
-private fun PlayerVolumeRow(
-    volume: Int?,
-    volumeMax: Int,
-    onMute: () -> Unit,
-    onSetVolume: (Int) -> Unit,
-    onVolStep: (Int) -> Unit,
-) {
-    val scheme = LocalNuvioColors.current
-    val context = LocalContext.current
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val maxVal = volumeMax.coerceAtLeast(1)
-    var localVol by remember(volume) { mutableFloatStateOf((volume ?: 70).toFloat() / maxVal.toFloat()) }
-    val pct = (localVol * maxVal).toInt().coerceIn(0, maxVal)
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    onMute()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(scheme.contentCellSurface)
-                    .border(1.dp, scheme.contentBorder, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                NuvioIcon(
-                    imageVector = if (pct == 0) {
-                        Icons.AutoMirrored.Rounded.VolumeOff
-                    } else {
-                        Icons.AutoMirrored.Rounded.VolumeUp
-                    },
-                    contentDescription = l10n("Mute audio", "Silenciar áudio"),
-                    tint = scheme.textPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        NuvioGlassSlider(
-            value = localVol,
-            onValueChange = { next ->
-                val prevPct = (localVol * maxVal).toInt()
-                localVol = next
-                val nextPct = (next * maxVal).toInt().coerceIn(0, maxVal)
-                if (volume != null) {
-                    onSetVolume(nextPct)
-                } else if (nextPct != prevPct) {
-                    onVolStep(if (nextPct > prevPct) 1 else -1)
-                }
-            },
-            modifier = Modifier.weight(1f),
-        )
-        NuvioText(
-            text = "$pct%",
-            style = NuvioTypography.KeyShortcutBadge,
-            color = scheme.textSecondary,
-            maxLines = 1,
-            modifier = Modifier.width(34.dp),
-        )
     }
 }
 

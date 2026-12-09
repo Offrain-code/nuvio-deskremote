@@ -15,6 +15,7 @@ enum class AppsSubTab(
     WATCH("watch", "Watch", "Assistir"),
     MUSIC("music", "Music", "Música"),
     YOUTUBE("youtube", "YouTube", "YouTube"),
+    LIVE_TV("livetv", "Live TV", "Live TV"),
     MODULES("modules", "Modules", "Módulos", canHide = false),
     ;
 

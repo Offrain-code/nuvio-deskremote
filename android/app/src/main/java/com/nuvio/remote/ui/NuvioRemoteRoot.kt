@@ -8,6 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1127,17 +1129,31 @@ private fun AppsSubTabSegmentedControl(
         }
         return
     }
-    com.nuvio.remote.ui.components.LiquidSegmentedControl(
-        labels = visibleTabs.map { it.label(lang) },
-        selectedIndex = visibleTabs.indexOf(selectedTab).coerceAtLeast(0),
-        onSelectIndex = { idx ->
-            visibleTabs.getOrNull(idx)?.let { target ->
-                if (target != selectedTab) onSelect(target)
-            }
-        },
-        pillHeight = 30.dp,
-        itemHorizontalPadding = if (visibleTabs.size >= 4) 6.dp else 10.dp,
-    )
+    val isScrollable = visibleTabs.size >= 5
+    val segmented = @Composable {
+        com.nuvio.remote.ui.components.LiquidSegmentedControl(
+            labels = visibleTabs.map { it.label(lang) },
+            selectedIndex = visibleTabs.indexOf(selectedTab).coerceAtLeast(0),
+            onSelectIndex = { idx ->
+                visibleTabs.getOrNull(idx)?.let { target ->
+                    if (target != selectedTab) onSelect(target)
+                }
+            },
+            pillHeight = 30.dp,
+            itemHorizontalPadding = when {
+                isScrollable -> 12.dp
+                visibleTabs.size >= 4 -> 6.dp
+                else -> 10.dp
+            },
+        )
+    }
+    if (isScrollable) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            segmented()
+        }
+    } else {
+        segmented()
+    }
 }
 
 @Composable

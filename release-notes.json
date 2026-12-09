@@ -1,16 +1,8 @@
 {
   "en": [
-    "Improved Trackpad and Mouse precision with strict move-before-click ordering, a dp/s acceleration curve for fine aim and fast flicks, visible speed controls, and dp-normalized gesture thresholds.",
-    "Added a clear Offline Connection Banner in the Android app with 1-tap Reconnect and Wake PC actions, and aligned the Remote volume rocker to dedicated VolumeUp/VolumeDown/VolumeMute keys.",
-    "Hardened Linux Companion parity (safe Nuvio restart, .AppImage/.deb updater fixes, XDG config storage, xdg-open, and pinned Linux cloudflared downloads).",
-    "Hardened TV Cast (/tv) origin checks, ephemeral token handling, and automatic HLS fallback if WebRTC negotiation fails.",
-    "Made the Windows Audio Mixer ~26x faster after warm-up using an on-demand persistent PowerShell worker and updated Desktop Companion labels for Windows and Linux."
+    "Collapsed the Trackpad Cursor Speed panel by default so the PC touch surface gets maximum space for mouse control, while keeping sensitivity settings accessible in 1 tap."
   ],
   "pt-BR": [
-    "Melhorada a precisão do Trackpad e Mouse com ordenação estrita de movimento antes do clique, curva de aceleração em dp/s para mira fina e flicks rápidos, controle de velocidade visível e limiares de gestos em dp.",
-    "Adicionado banner claro de conexão offline no Android com ações rápidas Reconectar e Acordar PC, e alinhado o rocker de volume do Remote para VolumeUp/VolumeDown/VolumeMute.",
-    "Corrigida a paridade Linux do Companion (reinício seguro do Nuvio sem fechar o Companion, correções no atualizador .AppImage/.deb, pasta XDG, xdg-open e download fixado do cloudflared).",
-    "Reforçada a segurança do TV Cast (/tv) com bloqueio de origem externa, token efêmero na URL e restauração automática de HLS em caso de falha no WebRTC.",
-    "Mixer de áudio do Windows ~26x mais rápido após o primeiro uso com worker PowerShell persistente sob demanda e textos multiplataforma (Windows/Linux) no Companion Desktop."
+    "Painel de velocidade do cursor do Trackpad agora inicia recolhido por padrão para dar o máximo de espaço à área tátil do mouse, mantendo o ajuste acessível com 1 toque."
   ]
 }

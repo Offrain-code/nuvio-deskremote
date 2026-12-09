@@ -2,6 +2,11 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.15.1] - 2026-12-09
+
+### Fixed
+- **Trackpad Touch Surface & Sensitivity Panel (`TrackpadScreen.kt`, `TrackpadAndThemeTest.kt`):** Collapsed the Cursor Speed / Sensitivity card by default (`DEFAULT_SENSITIVITY_EXPANDED = false`) so the PC touch surface keeps maximum vertical space for mouse control, while keeping the header toggleable in 1 tap.
+
 ## [0.15.0] - 2026-12-09
 
 ### Added

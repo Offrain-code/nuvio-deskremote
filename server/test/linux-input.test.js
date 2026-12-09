@@ -90,3 +90,47 @@ test('Linux clipboard helpers select wl-clipboard on Wayland and xclip on X11', 
   assert.deepEqual(x11Runner.calls[0], { cmd: 'xclip', args: ['-selection', 'clipboard'], stdin: 'xyz' });
   assert.equal(await getLinuxClipboard(1024, { session: 'x11', runner: x11Runner }), 'hello x11');
 });
+
+test('selectNuvioPidsToTerminate targets only Nuvio HTPC and never Companion processes', () => {
+  const { selectNuvioPidsToTerminate } = require('../dist/injection/linuxInput');
+  const pgrepOut = [
+    '1001 node /opt/nuvio-deskremote/server/dist/index.js',
+    '1002 /usr/bin/nuvio-deskremote-companion',
+    '2045 /opt/nuvio-htpc/nuvio --fullscreen',
+    '2046 /opt/nuvio-htpc/nuvio --child',
+  ].join('\n');
+  const pids = selectNuvioPidsToTerminate(pgrepOut, '/opt/nuvio-htpc/nuvio', new Set([2046]));
+  assert.deepEqual(pids, [2045]);
+});
+
+test('LinuxInputInjector.scroll uses direct notches for -10..10 deltas', async () => {
+  const runner = createMockRunner(['xdotool']);
+  const injector = new LinuxInputInjector(createStubWin32Bindings(), 'Nuvio HTPC', null, {
+    session: 'x11',
+    runner,
+  });
+  assert.equal((await injector.scroll(4)).ok, true);
+  assert.deepEqual(runner.calls[0], { cmd: 'xdotool', args: ['click', '--repeat', '4', '4'], stdin: undefined });
+  assert.equal((await injector.scroll(-3)).ok, true);
+  assert.deepEqual(runner.calls[1], { cmd: 'xdotool', args: ['click', '--repeat', '3', '5'], stdin: undefined });
+});
+
+test('resolveCloudflaredDownloadSpec returns pinned Linux and Windows binaries', () => {
+  const { resolveCloudflaredDownloadSpec, CLOUDFLARED_PINNED_VERSION } = require('../dist/tunnel');
+  const linuxX64 = resolveCloudflaredDownloadSpec('linux', 'x64');
+  assert.ok(linuxX64);
+  assert.equal(linuxX64.binName, 'cloudflared');
+  assert.equal(
+    linuxX64.url,
+    `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_PINNED_VERSION}/cloudflared-linux-amd64`,
+  );
+
+  const linuxArm = resolveCloudflaredDownloadSpec('linux', 'arm64');
+  assert.ok(linuxArm);
+  assert.equal(linuxArm.assetName, 'cloudflared-linux-arm64');
+
+  const win = resolveCloudflaredDownloadSpec('win32', 'x64');
+  assert.ok(win);
+  assert.equal(win.binName, 'cloudflared.exe');
+  assert.ok(!win.url.includes('/latest/'));
+});

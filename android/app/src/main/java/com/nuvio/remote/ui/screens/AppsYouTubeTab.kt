@@ -80,8 +80,6 @@ private val YOUTUBE_FEEDS = listOf(
 )
 
 private const val YOUTUBE_TIMEOUT_MS = 8_000L
-private val DURATION_BADGE_BG = Color(0xE00D1117)
-private val WATCHED_BAR_FILL = Color(0xFFEF4444)
 
 /**
  * YouTube sub-tab inside Apps (DESIGN-SPEC.md section 5.19).
@@ -594,7 +592,7 @@ private fun YouTubeVideoCard(video: NuvioYouTubeVideo, onClick: () -> Unit) {
                         .align(Alignment.BottomEnd)
                         .padding(8.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .background(DURATION_BADGE_BG)
+                        .background(scheme.mediaDurationBadgeBg)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     NuvioText(
@@ -621,7 +619,7 @@ private fun YouTubeVideoCard(video: NuvioYouTubeVideo, onClick: () -> Unit) {
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth((watched / 100f).coerceIn(0f, 1f))
-                            .background(WATCHED_BAR_FILL),
+                            .background(scheme.mediaProgressRed),
                     )
                 }
             }

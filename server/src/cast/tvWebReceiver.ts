@@ -245,8 +245,16 @@ export function renderTvWebReceiverHtml(): string {
           });
       }
 
+      var pageToken = '';
+      try {
+        pageToken = (new URLSearchParams(window.location.search).get('t') || '').trim();
+      } catch (_) {}
+
       function poll() {
-        fetch('/api/v1/cast/tv-state', { cache: 'no-store' })
+        var stateUrl = pageToken
+          ? '/api/v1/cast/tv-state?t=' + encodeURIComponent(pageToken)
+          : '/api/v1/cast/tv-state';
+        fetch(stateUrl, { cache: 'no-store' })
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.active) {
@@ -254,14 +262,18 @@ export function renderTvWebReceiverHtml(): string {
               stopPlayback();
               return;
             }
+            if (data.authRequired || !pageToken) {
+              stopPlayback();
+              statusEl.textContent = 'Abra a URL completa com token (/tv?t=...) exibida no app Android.';
+              return;
+            }
             var canWebRtc =
               typeof RTCPeerConnection !== 'undefined' &&
               data.webrtcAvailable &&
-              data.sessionToken &&
-              webrtcFailedToken !== data.sessionToken;
+              webrtcFailedToken !== pageToken;
 
             if (canWebRtc) {
-              startWebRtcPlayback(data.sessionToken, data.hlsReady ? data.hlsUrl : null);
+              startWebRtcPlayback(pageToken, data.hlsReady ? data.hlsUrl : null);
               return;
             }
             if (data.hlsUrl) {

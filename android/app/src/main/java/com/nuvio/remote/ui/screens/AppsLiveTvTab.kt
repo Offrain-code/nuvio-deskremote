@@ -58,8 +58,6 @@ import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
 
-private val LIVE_BADGE_BG = Color(0xFFDC2626)
-private val LIVE_PROGRESS_FILL = Color(0xFFEF4444)
 private const val LIVETV_THUMB_MAX_PX = 256
 
 /**
@@ -362,7 +360,7 @@ private fun LiveTvEventCard(item: NuvioLiveTvItem, onClick: () -> Unit) {
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(LIVE_BADGE_BG)
+                                .background(scheme.liveBadgeBg)
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -406,7 +404,7 @@ private fun LiveTvEventCard(item: NuvioLiveTvItem, onClick: () -> Unit) {
                         .fillMaxWidth(clampedProgress / 100f)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(LIVE_PROGRESS_FILL),
+                        .background(scheme.mediaProgressRed),
                 )
             }
         }

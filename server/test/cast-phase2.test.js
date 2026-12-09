@@ -12,9 +12,12 @@ const {
   ChromecastSession,
 } = require('../dist/cast');
 
-function requestHttp(port, reqPath, method = 'GET', bodyStr = null) {
+function requestHttp(port, reqPath, method = 'GET', bodyStr = null, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
-    const headers = bodyStr ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) } : {};
+    const headers = {
+      ...(bodyStr ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) } : {}),
+      ...extraHeaders,
+    };
     const req = http.request({ host: '127.0.0.1', port, path: reqPath, method, headers, timeout: 6000 }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
@@ -143,14 +146,33 @@ async function run() {
     const ready = await manager.muxer.waitForHlsReady(8000);
     assert.equal(ready, true, 'Web Receiver HLS should become ready');
 
-    const activeState = JSON.parse((await requestHttp(boundPort, '/api/v1/cast/tv-state')).body);
+    // Cross-origin requests to /api/v1/cast/tv-state must be blocked
+    const evilOriginState = await requestHttp(boundPort, '/api/v1/cast/tv-state', 'GET', null, {
+      Origin: 'https://evil.example',
+    });
+    assert.equal(evilOriginState.status, 403, 'External Origin must be blocked on tv-state');
+
+    // Unauthenticated tv-state must NOT expose sessionToken or hlsUrl
+    const unauthState = JSON.parse((await requestHttp(boundPort, '/api/v1/cast/tv-state')).body);
+    assert.equal(unauthState.active, true);
+    assert.equal(unauthState.authRequired, true);
+    assert.equal(unauthState.hlsUrl, null);
+    assert.equal(unauthState.sessionToken, undefined);
+
+    // Ephemeral token is embedded in webReceiverUrl (/tv?t=<48-hex>)
+    const webUrl = new URL(startRes.state.webReceiverUrl);
+    const sessionToken = webUrl.searchParams.get('t');
+    assert.ok(sessionToken && /^[a-f0-9]{48}$/.test(sessionToken), 'webReceiverUrl must embed 48-hex token');
+
+    const activeState = JSON.parse((await requestHttp(boundPort, `/api/v1/cast/tv-state?t=${sessionToken}`)).body);
     assert.equal(activeState.active, true);
+    assert.equal(activeState.authRequired, false);
     assert.equal(activeState.hlsReady, true);
     assert.ok(activeState.hlsUrl && activeState.hlsUrl.endsWith('/index.m3u8'));
     assert.equal(activeState.webrtcAvailable, true);
-    assert.ok(activeState.sessionToken && activeState.sessionToken.length === 48);
+    assert.equal(activeState.sessionToken, undefined);
 
-    // 5b. WebRTC /tv offer/answer signaling (invalid token -> 403; valid offer -> 200 answerSdp)
+    // 5b. WebRTC /tv offer/answer signaling (invalid token -> 403; broken SDP restores HLS; valid offer -> 200 answerSdp)
     const ndc = require('node-datachannel');
     const badOffer = await requestHttp(
       boundPort,
@@ -159,6 +181,15 @@ async function run() {
       JSON.stringify({ token: '0'.repeat(48), sdp: 'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\n' }),
     );
     assert.equal(badOffer.status, 403, 'Invalid WebRTC cast token must return 403');
+
+    const brokenSdpOffer = await requestHttp(
+      boundPort,
+      '/api/v1/cast/webrtc/offer',
+      'POST',
+      JSON.stringify({ token: sessionToken, sdp: 'not-a-valid-sdp' }),
+    );
+    assert.equal(brokenSdpOffer.status, 400, 'Broken SDP must fail with 400');
+    assert.equal(manager.muxer.isRunning(), true, 'Failed WebRTC offer must restore HLS fallback muxer');
 
     const clientPc = new ndc.PeerConnection('test-tv-browser', { iceServers: [] });
     const vMedia = new ndc.Video('0', 'RecvOnly');
@@ -175,7 +206,7 @@ async function run() {
       boundPort,
       '/api/v1/cast/webrtc/offer',
       'POST',
-      JSON.stringify({ token: activeState.sessionToken, sdp: offerSdp }),
+      JSON.stringify({ token: sessionToken, sdp: offerSdp }),
     );
     assert.equal(okOffer.status, 200, `Valid WebRTC offer should return 200, got ${okOffer.status}: ${okOffer.body}`);
     const offerJson = JSON.parse(okOffer.body);

@@ -269,9 +269,9 @@ fun RemoteScreen(
                             VolumeGlassRocker(
                                 rockerWidth = metrics.rockerWidth,
                                 rockerHeight = metrics.rockerHeight,
-                                onVolUp = { onKey("Up") },
-                                onMute = { onKey("M") },
-                                onVolDown = { onKey("Down") },
+                                onVolUp = { onKey("VolumeUp") },
+                                onMute = { onKey("VolumeMute") },
+                                onVolDown = { onKey("VolumeDown") },
                             )
                             LiquidCircleButton(
                                 icon = Icons.Rounded.Info,

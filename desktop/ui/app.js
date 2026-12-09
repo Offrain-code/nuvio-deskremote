@@ -4,21 +4,55 @@ const listen = window.__TAURI__?.event?.listen;
 const LANG_STORAGE_KEY = 'nuvio_companion_lang';
 const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
+function detectHostPlatform() {
+  const ua = `${navigator.userAgentData?.platform || ''} ${navigator.platform || ''} ${navigator.userAgent || ''}`.toLowerCase();
+  if (ua.includes('win')) return 'windows';
+  if (ua.includes('mac') || ua.includes('darwin')) return 'macos';
+  if (ua.includes('linux')) return 'linux';
+  return 'desktop';
+}
+
+const HOST_PLATFORM = detectHostPlatform();
+const IS_LINUX = HOST_PLATFORM === 'linux';
+const IS_WINDOWS = HOST_PLATFORM === 'windows';
+
+function formatUpdatePackageBadge(assetName) {
+  const lower = String(assetName || '').toLowerCase();
+  if (lower.endsWith('.appimage')) return 'Linux .AppImage';
+  if (lower.endsWith('.deb')) return 'Linux .deb';
+  if (lower.endsWith('.exe')) return 'Windows .exe';
+  if (IS_LINUX) return 'Linux';
+  if (IS_WINDOWS) return 'Windows .exe';
+  return 'Desktop';
+}
+
+function formatUpdateExtKicker(assetName) {
+  const lower = String(assetName || '').toLowerCase();
+  if (lower.endsWith('.appimage')) return '.APPIMAGE';
+  if (lower.endsWith('.deb')) return '.DEB';
+  if (lower.endsWith('.exe')) return '.EXE';
+  return IS_LINUX ? 'LINUX' : IS_WINDOWS ? '.EXE' : 'PACKAGE';
+}
+
 const I18N = {
   en: {
     checkUpdateTitle: 'Check for updates',
     upToDateToast: (v) => `v${v} • Up to date`,
     checkingUpdates: 'Checking…',
     updateKickerAvailable: 'GITHUB RELEASE • AUTO-UPDATE',
-    updateKickerProgress: 'INSTALLER DOWNLOAD (.EXE)',
+    updateKickerProgress: (ext) => `INSTALLER DOWNLOAD (${ext})`,
     updateKickerError: 'UPDATE ERROR',
     updateTitleAvailable: 'Update available',
-    updateTitleDownloading: 'Downloading Windows installer…',
+    updateTitleDownloading: IS_LINUX ? 'Downloading Linux package…' : 'Downloading Windows installer…',
     updateTitleReady: 'Ready to install',
     updateTitleError: 'Update download failed',
-    updateSubtitleAvailable: 'A new official Windows Companion release is ready to install.',
+    updateSubtitleAvailable: IS_LINUX
+      ? 'A new official Linux Companion release is ready to install.'
+      : IS_WINDOWS
+        ? 'A new official Windows Companion release is ready to install.'
+        : 'A new official Desktop Companion release is ready to install.',
     updateNotesHeading: (v) => `WHAT'S NEW IN v${v}`,
-    updatePreserveHint: 'Paired phones, LAN_ONLY PIN policy, and Nuvio.exe path are preserved automatically.',
+    updatePreserveHint: 'Paired phones, LAN_ONLY PIN policy, and Nuvio HTPC path are preserved automatically.',
     updateFallbackNote: 'Stability improvements and refinements for Nuvio DeskRemote Companion.',
     updateLaterBtn: 'Later',
     updateNowBtn: 'Update now',
@@ -26,13 +60,13 @@ const I18N = {
     updateInstallBtn: 'Install & Restart',
     updateCloseBtn: 'Close',
     updateRetryBtn: 'Retry',
-    updateDownloadingSub: 'Downloading Windows installer (.exe)…',
+    updateDownloadingSub: (pkg) => `Downloading ${pkg}…`,
     updateReadySub: 'Ready to install • The Companion will launch the installer and restart.',
     updateErrorNetwork:
       'Could not download the package from GitHub Releases. Check your internet connection and try again.',
     updateErrorIntegrity:
       'SHA-256 verification failed and the downloaded file was discarded. Please try again.',
-    nativeWin: 'Native Windows',
+    nativeDesktop: IS_LINUX ? 'Native Linux' : IS_WINDOWS ? 'Native Windows' : 'Native Desktop',
     brandSub: 'HTPC Remote + Trackpad + Screen Share over LAN',
     restartServerTitle: 'Restart server',
     hideTrayTitle: 'Minimize to system tray',
@@ -51,8 +85,10 @@ const I18N = {
     pcControlsHeading: 'COMPUTER CONTROLS',
     nuvioExeLabel: 'NUVIO HTPC PATH',
     browseBtn: 'Browse…',
-    autostartTitle: 'Start with Windows',
-    autostartSub: 'Starts minimized in the system tray when signing in to Windows',
+    autostartTitle: IS_WINDOWS ? 'Start with Windows' : 'Start at login',
+    autostartSub: IS_WINDOWS
+      ? 'Starts minimized in the system tray when signing in to Windows'
+      : 'Starts minimized in the system tray when signing in',
     tunnelTitle: 'Remote Access (away from home)',
     copyUrlBtn: 'Copy URL',
     copiedBtn: 'Copied',
@@ -80,13 +116,17 @@ const I18N = {
     exeConfigured: 'Configured',
     exeAutodetected: 'Auto-detected',
     exeNotFound: 'Not found',
-    exeBrowseHint: 'Click Browse… to locate Nuvio.exe',
+    exeBrowseHint: IS_WINDOWS
+      ? 'Click Browse… to locate Nuvio.exe'
+      : 'Click Browse… to locate the Nuvio HTPC executable',
     tunnelOnSub: 'On • Cloudflare tunnel active (PIN stays LAN_ONLY)',
     tunnelDownloadingSub: 'On • Downloading Cloudflare tunnel module…',
     tunnelStartingSub: 'On • Connecting Cloudflare tunnel…',
     tunnelErrorSub: 'Error • Could not start Cloudflare tunnel',
     tunnelOffSub: 'Off by default • Restricted to local Wi-Fi network',
-    tunnelDownloading: 'Downloading cloudflared.exe (first use)…',
+    tunnelDownloading: IS_WINDOWS
+      ? 'Downloading cloudflared.exe (first use)…'
+      : 'Downloading cloudflared (first use)…',
     tunnelGenerating: 'Generating Cloudflare tunnel URL…',
     tunnelErrorDownload: 'Failed to download cloudflared. Check internet and retry.',
     tunnelErrorProcess: 'Failed to start cloudflared tunnel. Click Retry.',
@@ -98,15 +138,19 @@ const I18N = {
     upToDateToast: (v) => `v${v} • Atualizado`,
     checkingUpdates: 'Verificando…',
     updateKickerAvailable: 'GITHUB RELEASE • ATUALIZAÇÃO',
-    updateKickerProgress: 'DOWNLOAD DO INSTALADOR (.EXE)',
+    updateKickerProgress: (ext) => `DOWNLOAD DO PACOTE (${ext})`,
     updateKickerError: 'ERRO DE ATUALIZAÇÃO',
     updateTitleAvailable: 'Atualização disponível',
-    updateTitleDownloading: 'Baixando instalador do Windows…',
+    updateTitleDownloading: IS_LINUX ? 'Baixando pacote Linux…' : 'Baixando instalador do Windows…',
     updateTitleReady: 'Pronto para instalar',
     updateTitleError: 'Falha ao baixar atualização',
-    updateSubtitleAvailable: 'Uma nova versão oficial do Companion para Windows está pronta para instalar.',
+    updateSubtitleAvailable: IS_LINUX
+      ? 'Uma nova versão oficial do Companion para Linux está pronta para instalar.'
+      : IS_WINDOWS
+        ? 'Uma nova versão oficial do Companion para Windows está pronta para instalar.'
+        : 'Uma nova versão oficial do Desktop Companion está pronta para instalar.',
     updateNotesHeading: (v) => `NOVIDADES DA VERSÃO v${v}`,
-    updatePreserveHint: 'Celulares pareados, política LAN_ONLY do PIN e caminho do Nuvio.exe são mantidos.',
+    updatePreserveHint: 'Celulares pareados, política LAN_ONLY do PIN e caminho do Nuvio HTPC são mantidos.',
     updateFallbackNote: 'Melhorias de estabilidade e ajustes gerais para o Nuvio DeskRemote Companion.',
     updateLaterBtn: 'Mais tarde',
     updateNowBtn: 'Atualizar agora',
@@ -114,13 +158,13 @@ const I18N = {
     updateInstallBtn: 'Instalar e reiniciar',
     updateCloseBtn: 'Fechar',
     updateRetryBtn: 'Tentar novamente',
-    updateDownloadingSub: 'Baixando instalador do Windows (.exe)…',
+    updateDownloadingSub: (pkg) => `Baixando ${pkg}…`,
     updateReadySub: 'Pronto para instalar • O Companion executará o instalador e reiniciará.',
     updateErrorNetwork:
       'Não foi possível baixar o pacote do GitHub Releases. Verifique sua conexão e tente novamente.',
     updateErrorIntegrity:
       'A verificação SHA-256 falhou e o arquivo foi descartado. Tente novamente.',
-    nativeWin: 'Windows Nativo',
+    nativeDesktop: IS_LINUX ? 'Linux Nativo' : IS_WINDOWS ? 'Windows Nativo' : 'Desktop Nativo',
     brandSub: 'Controle HTPC + Trackpad + Tela na rede local',
     restartServerTitle: 'Reiniciar servidor',
     hideTrayTitle: 'Minimizar para a bandeja',
@@ -139,8 +183,10 @@ const I18N = {
     pcControlsHeading: 'CONTROLES DO COMPUTADOR',
     nuvioExeLabel: 'CAMINHO DO NUVIO HTPC',
     browseBtn: 'Procurar…',
-    autostartTitle: 'Iniciar com o Windows',
-    autostartSub: 'Executa silenciosamente na bandeja ao entrar no Windows',
+    autostartTitle: IS_WINDOWS ? 'Iniciar com o Windows' : 'Iniciar com o sistema',
+    autostartSub: IS_WINDOWS
+      ? 'Executa silenciosamente na bandeja ao entrar no Windows'
+      : 'Executa silenciosamente na bandeja ao iniciar a sessão',
     tunnelTitle: 'Acesso Remoto (fora de casa)',
     copyUrlBtn: 'Copiar URL',
     copiedBtn: 'Copiado',
@@ -168,13 +214,17 @@ const I18N = {
     exeConfigured: 'Configurado',
     exeAutodetected: 'Autodetectado',
     exeNotFound: 'Não encontrado',
-    exeBrowseHint: 'Clique em Procurar… para apontar o Nuvio.exe',
+    exeBrowseHint: IS_WINDOWS
+      ? 'Clique em Procurar… para apontar o Nuvio.exe'
+      : 'Clique em Procurar… para apontar o executável do Nuvio HTPC',
     tunnelOnSub: 'Ligado • Túnel Cloudflare ativo (PIN continua LAN_ONLY)',
     tunnelDownloadingSub: 'Ligado • Baixando módulo do túnel Cloudflare…',
     tunnelStartingSub: 'Ligado • Conectando túnel Cloudflare…',
     tunnelErrorSub: 'Erro • Não foi possível iniciar o túnel Cloudflare',
     tunnelOffSub: 'Desligado por padrão • Conexão restrita à rede Wi-Fi local',
-    tunnelDownloading: 'Baixando cloudflared.exe (primeiro uso)…',
+    tunnelDownloading: IS_WINDOWS
+      ? 'Baixando cloudflared.exe (primeiro uso)…'
+      : 'Baixando cloudflared (primeiro uso)…',
     tunnelGenerating: 'Gerando URL do túnel Cloudflare…',
     tunnelErrorDownload: 'Falha ao baixar o cloudflared. Verifique a internet e tente novamente.',
     tunnelErrorProcess: 'Falha ao iniciar o túnel cloudflared. Clique em Tentar novamente.',
@@ -265,7 +315,7 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '0.7.1';
+let installedVersion = '0.15.0';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
 let dismissedVersionThisSession = null;
@@ -673,7 +723,8 @@ function renderUpdateModal() {
     els.updateAvailableSubtitle.textContent = dict.updateSubtitleAvailable;
     els.updateNotesHeading.textContent = dict.updateNotesHeading(updateInfo.latest_version);
     const sizeLabel = updateInfo.asset_size > 0 ? ` • ${formatBytesLocalized(updateInfo.asset_size)}` : '';
-    els.updatePkgBadge.textContent = `Windows .exe${sizeLabel}`;
+    const pkgLabel = formatUpdatePackageBadge(updateInfo.asset_name);
+    els.updatePkgBadge.textContent = `${pkgLabel}${sizeLabel}`;
     els.updatePreserveHint.textContent = dict.updatePreserveHint;
     els.btnUpdateLater.textContent = dict.updateLaterBtn;
     els.btnUpdateNow.textContent = dict.updateNowBtn;
@@ -688,17 +739,19 @@ function renderUpdateModal() {
     }
   } else if (updateState === 'downloading' || updateState === 'ready') {
     const isReady = updateState === 'ready';
-    els.updateModalKicker.textContent = dict.updateKickerProgress;
+    const pkgLabel = formatUpdatePackageBadge(updateInfo.asset_name);
+    const extKicker = formatUpdateExtKicker(updateInfo.asset_name);
+    els.updateModalKicker.textContent = dict.updateKickerProgress(extKicker);
     els.updateModalTitle.textContent = isReady ? dict.updateTitleReady : dict.updateTitleDownloading;
     els.updateVersionBadge.textContent = `v${updateInfo.latest_version}`;
-    els.updateAssetFileLabel.textContent = updateInfo.asset_name || 'Nuvio-DeskRemote-Setup.exe';
+    els.updateAssetFileLabel.textContent = updateInfo.asset_name || 'Nuvio-DeskRemote-Companion';
     const pct = isReady ? 100 : updateProgress.percent;
     const total = updateProgress.total || updateInfo.asset_size || 0;
     const dl = isReady ? total : updateProgress.downloaded;
     els.updateProgressLabel.textContent =
       total > 0 ? `${pct}% • ${formatBytesLocalized(dl)} / ${formatBytesLocalized(total)}` : `${pct}%`;
     els.updateProgressBar.style.width = `${Math.max(isReady ? 100 : 2, pct)}%`;
-    els.updateProgressStatus.textContent = isReady ? dict.updateReadySub : dict.updateDownloadingSub;
+    els.updateProgressStatus.textContent = isReady ? dict.updateReadySub : dict.updateDownloadingSub(pkgLabel);
     els.updateShaBadge.classList.toggle('hidden', !isReady || !updateShaVerified);
     els.btnUpdateCancel.textContent = dict.updateCancelBtn;
     els.btnUpdateInstall.textContent = dict.updateInstallBtn;

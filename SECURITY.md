@@ -31,7 +31,7 @@ The Android app automatically discovers the Windows Companion on the local Wi-Fi
 - **Default Ports:** `8787` (primary WebSocket/HTTP), `8765` (pairing compatibility HTTP/WebSocket)
 - **TXT Records:**
   - `name=Nuvio-HTPC` (human-readable hostname)
-  - `version=0.4.0`
+  - `version=0.14.0` (derived from `server/package.json`)
   - `api_version=1`
   - `paired=false|true`
 
@@ -142,8 +142,9 @@ Pairing establishes trust between a specific mobile device and the Windows Compa
 - **Persistence:** Valid until explicitly revoked from the Windows Companion or replaced by re-pairing the same `device_id`.
 
 ### 4.2. Secure Storage
-1. **Windows Server:**
-   - File: `%APPDATA%\NuvioRemote\paired-devices.json`
+1. **Companion Server:**
+   - Windows: `%APPDATA%\NuvioDeskRemote\paired-devices.json` (transparently migrated from legacy `%APPDATA%\NuvioRemote\paired-devices.json`)
+   - Linux: `${XDG_CONFIG_HOME:-~/.config}/nuvio-deskremote/paired-devices.json`
    - The server **never stores the raw token**, only its **SHA-256** hash:
      `tokenHash = SHA256(token)`
    - Structure:
@@ -230,7 +231,7 @@ The PC owner retains full control over authorized mobile clients from the **Wind
 
 - [x] CSPRNG 6-digit PIN generator with 120s TTL and single-use invalidation.
 - [x] `POST /api/v1/pair` with `crypto.timingSafeEqual` and 3-attempt / 300s IP lockout.
-- [x] SHA-256 hashed token storage in `%APPDATA%\NuvioRemote\paired-devices.json`.
+- [x] SHA-256 hashed token storage in `%APPDATA%\NuvioDeskRemote\paired-devices.json` (Windows) and `~/.config/nuvio-deskremote/paired-devices.json` (Linux).
 - [x] Private LAN subnet validation and `LAN_ONLY` enforcement on pairing and `/apk`.
 - [x] `LOOPBACK_ONLY` protection on `/api/v1/local/*` desktop companion routes.
 - [x] WebSocket handshake authentication with 3-second timeout and code `1008` closure.

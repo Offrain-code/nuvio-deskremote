@@ -76,7 +76,22 @@ export class CastManager extends EventEmitter {
   }
 
   public getWebReceiverUrl(): string {
-    return `http://${this.getLanIp()}:${this.getPort()}/tv`;
+    const base = `http://${this.getLanIp()}:${this.getPort()}/tv`;
+    if (this.activeDevice?.protocol === 'web' && this.webSessionToken && (this.stateStatus === 'starting' || this.stateStatus === 'running')) {
+      return `${base}?t=${this.webSessionToken}`;
+    }
+    return base;
+  }
+
+  public validateWebSessionToken(token: string | null | undefined): boolean {
+    if (!token || !this.webSessionToken || token.length !== this.webSessionToken.length) {
+      return false;
+    }
+    try {
+      return crypto.timingSafeEqual(Buffer.from(token, 'utf8'), Buffer.from(this.webSessionToken, 'utf8'));
+    } catch {
+      return false;
+    }
   }
 
   public getState(): CastSessionState {
@@ -94,32 +109,53 @@ export class CastManager extends EventEmitter {
     };
   }
 
-  /** State exposed to the LAN-only `/tv` Web Receiver page. */
-  public getWebReceiverState(): {
+  /** State exposed to the LAN-only `/tv` Web Receiver page (requires ephemeral token for stream URLs). */
+  public getWebReceiverState(token?: string | null): {
     active: boolean;
     hlsReady: boolean;
     hlsUrl: string | null;
     profile: CastProfile;
     webrtcAvailable: boolean;
-    sessionToken: string | null;
+    authRequired: boolean;
   } {
     const isWebActive =
       this.activeDevice?.protocol === 'web' &&
       (this.stateStatus === 'starting' || this.stateStatus === 'running');
+    if (!isWebActive) {
+      return {
+        active: false,
+        hlsReady: false,
+        hlsUrl: null,
+        profile: this.activeProfile,
+        webrtcAvailable: false,
+        authRequired: false,
+      };
+    }
+    if (!this.validateWebSessionToken(token)) {
+      return {
+        active: true,
+        hlsReady: false,
+        hlsUrl: null,
+        profile: this.activeProfile,
+        webrtcAvailable: false,
+        authRequired: true,
+      };
+    }
     const snap = this.muxer.snapshot();
     return {
-      active: isWebActive,
-      hlsReady: isWebActive && snap.hlsReady,
-      hlsUrl: isWebActive ? snap.urls.hls : null,
+      active: true,
+      hlsReady: snap.hlsReady,
+      hlsUrl: snap.urls.hls,
       profile: this.activeProfile,
-      webrtcAvailable: isWebActive && Boolean(this.webSessionToken),
-      sessionToken: isWebActive ? this.webSessionToken : null,
+      webrtcAvailable: Boolean(this.webSessionToken),
+      authRequired: false,
     };
   }
 
   /**
    * Upgrades an active `/tv` Web Receiver session to ultra-low-latency WebRTC (H.264 + Opus).
-   * Stops the HLS fallback muxer first so only a single capture/audio pipeline runs.
+   * Stops the HLS fallback muxer first so only a single capture/audio pipeline runs, and restores
+   * HLS automatically if WebRTC session creation fails.
    */
   public async acceptWebRtcOffer(
     token: string,
@@ -128,14 +164,7 @@ export class CastManager extends EventEmitter {
     if (this.activeDevice?.protocol !== 'web' || !this.webSessionToken) {
       return { ok: false, error: 'Web Receiver cast session is not active' };
     }
-    if (!token || token.length !== this.webSessionToken.length) {
-      return { ok: false, error: 'Invalid cast session token' };
-    }
-    try {
-      if (!crypto.timingSafeEqual(Buffer.from(token, 'utf8'), Buffer.from(this.webSessionToken, 'utf8'))) {
-        return { ok: false, error: 'Invalid cast session token' };
-      }
-    } catch {
+    if (!this.validateWebSessionToken(token)) {
       return { ok: false, error: 'Invalid cast session token' };
     }
 
@@ -144,7 +173,8 @@ export class CastManager extends EventEmitter {
       this.activeWebRtc = null;
     }
     // Release HLS muxer so ddagrab + WASAPI audio helper are not duplicated
-    if (this.muxer.isRunning()) {
+    const hadHlsMuxer = this.muxer.isRunning();
+    if (hadHlsMuxer) {
       this.muxer.stop('upgraded to WebRTC /tv');
     }
 
@@ -172,6 +202,22 @@ export class CastManager extends EventEmitter {
     } catch (err) {
       const msg = (err as Error).message || 'WebRTC offer failed';
       warn(`cast-webrtc: acceptWebRtcOffer failed: ${msg}`);
+      if (hadHlsMuxer && this.activeDevice?.protocol === 'web') {
+        try {
+          this.muxer.start({
+            profile: this.activeProfile,
+            monitor: this.activeMonitor,
+            audio: this.activeAudio,
+            format: 'hls',
+            videoSource: this.activeVideoSource,
+          });
+          this.stateStatus = 'running';
+          this.lastDetail = 'Fallback HLS restaurado apos falha WebRTC';
+          this.emitState();
+        } catch (restoreErr) {
+          warn(`cast-webrtc: failed to restore HLS fallback: ${(restoreErr as Error).message}`);
+        }
+      }
       return { ok: false, error: msg };
     }
   }

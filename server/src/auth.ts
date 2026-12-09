@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawn } from 'child_process';
+import { userConfigDir } from './config';
 import { info, warn } from './logger';
 
 export interface PairedDevice {
@@ -237,6 +238,7 @@ export class PinManager {
   }
 
   private notifyWindowsDesktop(pin: string): void {
+    if (process.platform !== 'win32') return;
     try {
       // Native dialog shown above active desktop windows (SECURITY.md §3.1)
       const psScript = `
@@ -254,6 +256,9 @@ export class PinManager {
         windowsHide: true,
         detached: true,
         stdio: 'ignore',
+      });
+      child.on('error', () => {
+        // ignore missing powershell.exe
       });
       child.unref();
     } catch {
@@ -295,7 +300,7 @@ export class TokenStore {
   private lastPersistedSeenAt: Map<string, number> = new Map();
 
   constructor(storageDir?: string) {
-    const baseDir = storageDir || (process.env.APPDATA ? path.join(process.env.APPDATA, 'NuvioRemote') : path.resolve(__dirname, '..'));
+    const baseDir = storageDir || userConfigDir();
     try {
       if (!fs.existsSync(baseDir)) {
         fs.mkdirSync(baseDir, { recursive: true });
@@ -304,6 +309,17 @@ export class TokenStore {
       // ignore
     }
     this.filePath = path.join(baseDir, 'paired-devices.json');
+    if (!storageDir && process.platform === 'win32' && !fs.existsSync(this.filePath) && process.env.APPDATA) {
+      const legacyPath = path.join(process.env.APPDATA, 'NuvioRemote', 'paired-devices.json');
+      try {
+        if (fs.existsSync(legacyPath)) {
+          fs.copyFileSync(legacyPath, this.filePath);
+          info(`[AUTH] Migrated paired-devices.json from legacy %APPDATA%\\NuvioRemote to ${baseDir}`);
+        }
+      } catch (err) {
+        warn(`[AUTH] Legacy paired-devices.json migration skipped: ${(err as Error).message}`);
+      }
+    }
     this.load();
   }
 

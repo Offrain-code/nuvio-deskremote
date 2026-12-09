@@ -97,9 +97,13 @@ import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.MultiPcSheetDialog
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
+import com.nuvio.remote.ui.components.OfflineConnectionBanner
 import com.nuvio.remote.ui.components.PrivateListeningBanner
 import com.nuvio.remote.ui.components.PrivateListeningSheetDialog
 import com.nuvio.remote.ui.components.StatusLed
+import com.nuvio.remote.ui.components.reconnectOrOpenSettings
+import com.nuvio.remote.ui.components.shouldEnableRouteHaptics
+import com.nuvio.remote.ui.components.shouldShowOfflineBanner
 import com.nuvio.remote.ui.i18n.AppLanguage
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
@@ -322,76 +326,79 @@ fun NuvioRemoteRoot(
                                 label = "nuvio_route_transition",
                                 modifier = Modifier.fillMaxSize(),
                             ) { route ->
-                                NuvioRouteHost(
-                                    route = route,
-                                    isScreenImmersive = isScreenImmersive,
-                                    conn = conn,
-                                    pairing = pairing,
-                                    appPrefs = appPrefs,
-                                    controller = controller,
-                                    connState = connState,
-                                    serverState = serverState,
-                                    appsSubTab = activeAppsSubTab,
-                                    wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
-                                    activeMonitor = activeMonitor,
-                                    onMonitorChange = { monitor ->
-                                        activeMonitor = monitor
-                                        appPrefs.screenMonitor = monitor
-                                    },
-                                    curtainActive = curtainActive,
-                                    onCurtainChange = { curtainActive = it },
-                                    textInputFocusTick = textInputFocusTick,
-                                    appLanguage = appLanguage,
-                                    onAppLanguageChange = onAppLanguageChange,
-                                    appThemeMode = appThemeMode,
-                                    onAppThemeModeChange = { nextTheme ->
-                                        appThemeMode = nextTheme
-                                        appPrefs.appThemeMode = nextTheme.wire
-                                    },
-                                    appColorTheme = appColorTheme,
-                                    onAppColorThemeChange = { nextColor ->
-                                        appColorTheme = nextColor
-                                        appPrefs.appColorTheme = nextColor.wire
-                                    },
-                                    trackpadLeftHanded = trackpadLeftHanded,
-                                    onTrackpadLeftHandedChange = { left ->
-                                        trackpadLeftHanded = left
-                                        appPrefs.trackpadLeftHanded = left
-                                    },
-                                    remoteSwipeMode = remoteSwipeMode,
-                                    onRemoteSwipeModeChange = { swipe ->
-                                        remoteSwipeMode = swipe
-                                        appPrefs.remoteSwipeMode = swipe
-                                    },
-                                    hapticsEnabled = hapticsEnabled,
-                                    onHapticsChange = onHapticsChange,
-                                    defaultProfile = defaultProfile,
-                                    onDefaultProfileChange = onDefaultProfileChange,
-                                    discovered = discovered,
-                                    onRefreshDiscovery = onRefreshDiscovery,
-                                    onConnect = onConnect,
-                                    onImmersiveChange = { isScreenImmersive = it },
-                                    onOpenPrivateListening = { showPrivateListeningSheet = true },
-                                    onOpenCinemaMode = { isCinemaMode = true },
-                                    onNavigateTab = ::navigateToTab,
-                                    onOpenYouTubeTab = {
-                                        activeAppsSubTab = AppsSubTab.YOUTUBE
-                                        navigateToTab(NuvioTab.APPS)
-                                    },
-                                    hiddenAppsSubTabs = hiddenAppsSubTabs,
-                                    onToggleAppsSubTab = { prefKey, visible ->
-                                        val next = if (visible) {
-                                            hiddenAppsSubTabs - prefKey
-                                        } else {
-                                            hiddenAppsSubTabs + prefKey
-                                        }
-                                        hiddenAppsSubTabs = next
-                                        appPrefs.hiddenAppsSubTabs = next
-                                    },
-                                    installedVersion = updateController.installedVersion,
-                                    manualUpdateStatus = manualUpdateStatus,
-                                    onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
-                                )
+                                val routeHapticsEnabled = shouldEnableRouteHaptics(hapticsEnabled, route, connState)
+                                CompositionLocalProvider(LocalHapticsEnabled provides routeHapticsEnabled) {
+                                    NuvioRouteHost(
+                                        route = route,
+                                        isScreenImmersive = isScreenImmersive,
+                                        conn = conn,
+                                        pairing = pairing,
+                                        appPrefs = appPrefs,
+                                        controller = controller,
+                                        connState = connState,
+                                        serverState = serverState,
+                                        appsSubTab = activeAppsSubTab,
+                                        wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
+                                        activeMonitor = activeMonitor,
+                                        onMonitorChange = { monitor ->
+                                            activeMonitor = monitor
+                                            appPrefs.screenMonitor = monitor
+                                        },
+                                        curtainActive = curtainActive,
+                                        onCurtainChange = { curtainActive = it },
+                                        textInputFocusTick = textInputFocusTick,
+                                        appLanguage = appLanguage,
+                                        onAppLanguageChange = onAppLanguageChange,
+                                        appThemeMode = appThemeMode,
+                                        onAppThemeModeChange = { nextTheme ->
+                                            appThemeMode = nextTheme
+                                            appPrefs.appThemeMode = nextTheme.wire
+                                        },
+                                        appColorTheme = appColorTheme,
+                                        onAppColorThemeChange = { nextColor ->
+                                            appColorTheme = nextColor
+                                            appPrefs.appColorTheme = nextColor.wire
+                                        },
+                                        trackpadLeftHanded = trackpadLeftHanded,
+                                        onTrackpadLeftHandedChange = { left ->
+                                            trackpadLeftHanded = left
+                                            appPrefs.trackpadLeftHanded = left
+                                        },
+                                        remoteSwipeMode = remoteSwipeMode,
+                                        onRemoteSwipeModeChange = { swipe ->
+                                            remoteSwipeMode = swipe
+                                            appPrefs.remoteSwipeMode = swipe
+                                        },
+                                        hapticsEnabled = hapticsEnabled,
+                                        onHapticsChange = onHapticsChange,
+                                        defaultProfile = defaultProfile,
+                                        onDefaultProfileChange = onDefaultProfileChange,
+                                        discovered = discovered,
+                                        onRefreshDiscovery = onRefreshDiscovery,
+                                        onConnect = onConnect,
+                                        onImmersiveChange = { isScreenImmersive = it },
+                                        onOpenPrivateListening = { showPrivateListeningSheet = true },
+                                        onOpenCinemaMode = { isCinemaMode = true },
+                                        onNavigateTab = ::navigateToTab,
+                                        onOpenYouTubeTab = {
+                                            activeAppsSubTab = AppsSubTab.YOUTUBE
+                                            navigateToTab(NuvioTab.APPS)
+                                        },
+                                        hiddenAppsSubTabs = hiddenAppsSubTabs,
+                                        onToggleAppsSubTab = { prefKey, visible ->
+                                            val next = if (visible) {
+                                                hiddenAppsSubTabs - prefKey
+                                            } else {
+                                                hiddenAppsSubTabs + prefKey
+                                            }
+                                            hiddenAppsSubTabs = next
+                                            appPrefs.hiddenAppsSubTabs = next
+                                        },
+                                        installedVersion = updateController.installedVersion,
+                                        manualUpdateStatus = manualUpdateStatus,
+                                        onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -436,6 +443,17 @@ fun NuvioRemoteRoot(
                                 onStopPrivateListening = {
                                     conn.stopPrivateListening()
                                     showPrivateListeningSheet = false
+                                },
+                            )
+                            OfflineConnectionBanner(
+                                visible = shouldShowOfflineBanner(currentRoute, connState),
+                                connState = connState,
+                                wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
+                                hapticsEnabled = hapticsEnabled,
+                                onReconnect = {
+                                    reconnectOrOpenSettings(conn, pairing, appPrefs) {
+                                        navigateToTab(NuvioTab.SETTINGS)
+                                    }
                                 },
                             )
                         }

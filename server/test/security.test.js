@@ -451,3 +451,48 @@ test('isAllowedCloudflaredUrl restricts cloudflared downloads to official HTTPS 
   );
   assert.equal(isAllowedCloudflaredUrl('https://evil.example/cloudflared.exe'), false);
 });
+
+test('SERVER_VERSION matches server/package.json as single source of truth', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const { SERVER_VERSION } = require('../dist/wsServer.js');
+  assert.equal(SERVER_VERSION, pkg.version);
+});
+
+test('buildBridgeStatusPayload always includes liveTv and tonight fields', () => {
+  const { buildBridgeStatusPayload } = require('../dist/wsServer.js');
+  const disconnected = buildBridgeStatusPayload(null);
+  assert.equal(disconnected.type, 'nuvio_bridge');
+  assert.equal(disconnected.status, 'disconnected');
+  assert.equal(disconnected.liveTv, null);
+  assert.equal(disconnected.tonight, null);
+
+  const liveTv = { open: true, stage: 'sports', stages: [], heading: 'Sports', sub: '', items: [], buttons: [] };
+  const tonight = { open: true, heading: 'Tonight', items: [] };
+  const connected = buildBridgeStatusPayload({
+    status: 'connected',
+    pcName: 'HTPC',
+    nowPlaying: null,
+    sources: null,
+    wake: null,
+    liveTv,
+    tonight,
+  });
+  assert.deepEqual(connected.liveTv, liveTv);
+  assert.deepEqual(connected.tonight, tonight);
+});
+
+test('InputInjector.mouseMoveAbs rejects NaN and Infinity coordinates', async () => {
+  const { InputInjector } = require('../dist/injection/input.js');
+  const injector = new InputInjector({
+    MapVirtualKeyW: () => 0,
+    SetCursorPos: () => { throw new Error('should not be called'); },
+  });
+  const rect = { x: 0, y: 0, width: 1920, height: 1080 };
+  const nanRes = await injector.mouseMoveAbs(Number.NaN, 0.5, rect);
+  assert.equal(nanRes.ok, false);
+  assert.equal(nanRes.code, 'BAD_MOUSE_ABS');
+
+  const infRes = await injector.mouseMoveAbs(0.5, Number.POSITIVE_INFINITY, rect);
+  assert.equal(infRes.ok, false);
+  assert.equal(infRes.code, 'BAD_MOUSE_ABS');
+});

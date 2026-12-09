@@ -117,7 +117,7 @@ fun TrackpadScreen(
     var keyboardVisible by remember { mutableStateOf(false) }
     var dragLocked by remember { mutableStateOf(false) }
     var gestureDragActive by remember { mutableStateOf(false) }
-    var sensitivityExpanded by rememberSaveable { mutableStateOf(false) }
+    var sensitivityExpanded by rememberSaveable { mutableStateOf(true) }
     var showPowerDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
@@ -150,9 +150,10 @@ fun TrackpadScreen(
                 onMutePc = { conn.sendWindow("mute_toggle") },
                 onToggleDragLock = {
                     val next = !dragLocked
-                    dragLocked = next
-                    conn.sendMouseHold(MouseButtons.LEFT, next)
-                    if (hapticsEnabled) Haptics.toggle(context)
+                    if (conn.sendMouseHold(MouseButtons.LEFT, next)) {
+                        dragLocked = next
+                        if (hapticsEnabled) Haptics.toggle(context)
+                    }
                 },
                 onOpenPowerMenu = { showPowerDialog = true },
             )
@@ -163,8 +164,7 @@ fun TrackpadScreen(
                 leftHanded = leftHanded,
                 callbacks = gestureCallbacks,
                 onScroll = { delta ->
-                    if (hapticsEnabled) Haptics.scroll(context)
-                    conn.sendMouseScroll(delta)
+                    if (conn.sendMouseScroll(delta) && hapticsEnabled) Haptics.scroll(context)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,8 +174,7 @@ fun TrackpadScreen(
             MouseButtonsRow(
                 dragLocked = dragLocked,
                 onClickButton = { btn ->
-                    if (hapticsEnabled) Haptics.action(context)
-                    conn.sendMouseClick(btn)
+                    if (conn.sendMouseClick(btn) && hapticsEnabled) Haptics.action(context)
                 },
             )
 
@@ -224,35 +223,31 @@ private fun rememberTrackpadGestureCallbacks(
     return TrackpadGestureCallbacks(
         onMove = { dx, dy -> conn.sendMouseMove(dx, dy) },
         onTap = {
-            if (hapticsEnabled) Haptics.action(context)
-            conn.sendMouseClick(MouseButtons.LEFT)
+            if (conn.sendMouseClick(MouseButtons.LEFT) && hapticsEnabled) Haptics.action(context)
         },
         onTwoFingerTap = {
-            if (hapticsEnabled) Haptics.action(context)
-            conn.sendMouseClick(MouseButtons.RIGHT)
+            if (conn.sendMouseClick(MouseButtons.RIGHT) && hapticsEnabled) Haptics.action(context)
         },
         onGestureDragChange = { active ->
             onGestureDragChange(active)
-            conn.sendMouseHold(MouseButtons.LEFT, active)
-            if (hapticsEnabled) {
+            val sent = conn.sendMouseHold(MouseButtons.LEFT, active)
+            if (sent && hapticsEnabled) {
                 if (active) Haptics.toggle(context) else Haptics.action(context)
             }
         },
         onScroll = { delta ->
-            if (hapticsEnabled) Haptics.scroll(context)
-            conn.sendMouseScroll(delta)
+            if (conn.sendMouseScroll(delta) && hapticsEnabled) Haptics.scroll(context)
         },
         onZoom = { delta ->
-            if (hapticsEnabled) Haptics.scroll(context)
-            conn.sendMouseZoom(delta)
+            if (conn.sendMouseZoom(delta) && hapticsEnabled) Haptics.scroll(context)
         },
         onThreeFingerSwipe = { dir ->
-            if (hapticsEnabled) Haptics.toggle(context)
-            when (dir) {
-                ThreeFingerDirection.UP -> conn.sendKey("WinTab")
-                ThreeFingerDirection.DOWN -> conn.sendKey("WinD")
-                ThreeFingerDirection.LEFT, ThreeFingerDirection.RIGHT -> conn.sendKey("AltTab")
+            val key = when (dir) {
+                ThreeFingerDirection.UP -> "WinTab"
+                ThreeFingerDirection.DOWN -> "WinD"
+                ThreeFingerDirection.LEFT, ThreeFingerDirection.RIGHT -> "AltTab"
             }
+            if (conn.sendKey(key) && hapticsEnabled) Haptics.toggle(context)
         },
     )
 }
@@ -515,11 +510,14 @@ private fun TrackpadTouchSurface(
     val density = LocalDensity.current
     val doubleTapTracker = remember(density) {
         DoubleTapDragTracker(
-            maxDoubleTapDistancePx = with(density) { 48.dp.toPx() },
-            engageMovePx = with(density) { 8.dp.toPx() },
-            maxTapMovePx = with(density) { 12.dp.toPx() },
+            holdEngageMs = DoubleTapDragTracker.DEFAULT_HOLD_ENGAGE_MS,
+            maxDoubleTapDistancePx = with(density) { 44.dp.toPx() },
+            engageMovePx = with(density) { 10.dp.toPx() },
+            maxTapMovePx = with(density) { 10.dp.toPx() },
         )
     }
+    val threeFingerThresholdPx = remember(density) { with(density) { THREE_FINGER_THRESHOLD_DP.toPx() } }
+    val twoFingerMoveSlopPx = remember(density) { with(density) { TWO_FINGER_MOVE_SLOP_DP.toPx() } }
 
     Box(
         modifier = modifier
@@ -534,6 +532,9 @@ private fun TrackpadTouchSurface(
             )
             .trackpadGestures(
                 sensitivity = sensitivity,
+                density = density.density,
+                threeFingerThresholdPx = threeFingerThresholdPx,
+                twoFingerMoveSlopPx = twoFingerMoveSlopPx,
                 tracker = doubleTapTracker,
                 callbacks = callbacks,
             ),
@@ -979,19 +980,62 @@ internal fun classifyThreeFingerSwipe(dx: Float, dy: Float, thresholdPx: Float =
 
 private const val PINCH_ZOOM_DEADZONE = 0.025f
 private const val PINCH_ZOOM_GAIN = 14f
-private const val THREE_FINGER_THRESHOLD_PX = 48f
+private val THREE_FINGER_THRESHOLD_DP = 40.dp
+private val TWO_FINGER_MOVE_SLOP_DP = 4.dp
+private const val TWO_FINGER_SCROLL_DP_GAIN = 0.36f
+private const val ACCEL_MIN_DT_MS = 4L
+private const val ACCEL_MAX_DT_MS = 120L
+private const val ACCEL_SLOW_SPEED_DP_S = 120f
+private const val ACCEL_FAST_SPEED_DP_S = 420f
+private const val ACCEL_PEAK_SPEED_DP_S = 1100f
+private const val ACCEL_SLOW_MIN_GAIN = 0.62f
+private const val ACCEL_MID_MAX_GAIN = 1.55f
+private const val ACCEL_PEAK_GAIN = 2.20f
+
+internal fun computeAcceleratedMouseDelta(panPx: Offset, dtMs: Long, density: Float, sensitivity: Float): Offset {
+    if (panPx == Offset.Zero) return Offset.Zero
+    val safeDensity = density.coerceAtLeast(1f)
+    val safeDtSec = dtMs.coerceIn(ACCEL_MIN_DT_MS, ACCEL_MAX_DT_MS) / 1000f
+    val speedDpPerSec = (panPx.getDistance() / safeDensity) / safeDtSec
+    val gain = when {
+        speedDpPerSec < ACCEL_SLOW_SPEED_DP_S -> {
+            val t = (speedDpPerSec / ACCEL_SLOW_SPEED_DP_S).coerceIn(0f, 1f)
+            ACCEL_SLOW_MIN_GAIN + (1f - ACCEL_SLOW_MIN_GAIN) * t
+        }
+        speedDpPerSec < ACCEL_FAST_SPEED_DP_S -> {
+            val t = ((speedDpPerSec - ACCEL_SLOW_SPEED_DP_S) / (ACCEL_FAST_SPEED_DP_S - ACCEL_SLOW_SPEED_DP_S))
+                .coerceIn(0f, 1f)
+            1f + (ACCEL_MID_MAX_GAIN - 1f) * t
+        }
+        else -> {
+            val t = ((speedDpPerSec - ACCEL_FAST_SPEED_DP_S) / (ACCEL_PEAK_SPEED_DP_S - ACCEL_FAST_SPEED_DP_S))
+                .coerceIn(0f, 1f)
+            ACCEL_MID_MAX_GAIN + (ACCEL_PEAK_GAIN - ACCEL_MID_MAX_GAIN) * t
+        }
+    }
+    val scale = sensitivity * gain
+    return Offset(panPx.x * scale, panPx.y * scale)
+}
 
 private fun Modifier.trackpadGestures(
     sensitivity: Float,
+    density: Float,
+    threeFingerThresholdPx: Float,
+    twoFingerMoveSlopPx: Float,
     tracker: DoubleTapDragTracker,
     callbacks: TrackpadGestureCallbacks,
 ): Modifier = this
-    .pointerInput(sensitivity, tracker, callbacks) {
-        val state = TrackpadMotionAccumulator()
+    .pointerInput(sensitivity, density, threeFingerThresholdPx, twoFingerMoveSlopPx, tracker, callbacks) {
+        val state = TrackpadMotionAccumulator(
+            density = density,
+            threeFingerThresholdPx = threeFingerThresholdPx,
+            twoFingerMoveSlopPx = twoFingerMoveSlopPx,
+        )
         awaitEachGesture {
             val firstDown = awaitFirstDown(requireUnconsumed = false)
-            tracker.onPointerDown(firstDown.position, SystemClock.elapsedRealtime())
-            val session = TrackpadGestureSession(lastPos = firstDown.position)
+            val downMs = SystemClock.elapsedRealtime()
+            tracker.onPointerDown(firstDown.position, downMs)
+            val session = TrackpadGestureSession(lastPos = firstDown.position, lastMoveMs = downMs)
             try {
                 var active = true
                 while (active) {
@@ -1039,6 +1083,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awa
 
 private class TrackpadGestureSession(
     var lastPos: Offset,
+    var lastMoveMs: Long = 0L,
     var maxPointers: Int = 1,
     var twoFingerMoved: Boolean = false,
     var threeFingerDx: Float = 0f,
@@ -1047,7 +1092,11 @@ private class TrackpadGestureSession(
     var finishedNormally: Boolean = false,
 )
 
-private class TrackpadMotionAccumulator {
+private class TrackpadMotionAccumulator(
+    private val density: Float,
+    private val threeFingerThresholdPx: Float,
+    private val twoFingerMoveSlopPx: Float,
+) {
     private var accX = 0f
     private var accY = 0f
     private var scrollAcc = 0f
@@ -1082,13 +1131,16 @@ private class TrackpadMotionAccumulator {
                 val primary = event.changes.first { it.pressed }
                 session.lastPos = primary.position
                 if (pan != Offset.Zero) {
+                    val nowMs = SystemClock.elapsedRealtime()
+                    val dtMs = if (session.lastMoveMs > 0L) nowMs - session.lastMoveMs else 16L
+                    session.lastMoveMs = nowMs
                     val engaged = tracker.onPointerMove(
                         primary.position,
                         pan.getDistance(),
-                        SystemClock.elapsedRealtime(),
+                        nowMs,
                     )
                     if (engaged) callbacks.onGestureDragChange(true)
-                    dispatchSingleFinger(pan, sensitivity, callbacks.onMove)
+                    dispatchSingleFinger(pan, dtMs, sensitivity, callbacks.onMove)
                 }
             }
         }
@@ -1132,7 +1184,7 @@ private class TrackpadMotionAccumulator {
         if (session.threeFingerTriggered) return
         session.threeFingerDx += pan.x
         session.threeFingerDy += pan.y
-        val dir = classifyThreeFingerSwipe(session.threeFingerDx, session.threeFingerDy, THREE_FINGER_THRESHOLD_PX)
+        val dir = classifyThreeFingerSwipe(session.threeFingerDx, session.threeFingerDy, threeFingerThresholdPx)
         if (dir != null) {
             session.threeFingerTriggered = true
             onThreeFingerSwipe(dir)
@@ -1146,7 +1198,7 @@ private class TrackpadMotionAccumulator {
         callbacks: TrackpadGestureCallbacks,
     ): Boolean {
         val isPinch = abs(zoom - 1f) > PINCH_ZOOM_DEADZONE
-        val moved = alreadyMoved || isPinch || abs(pan.x) > 1f || abs(pan.y) > 1f
+        val moved = alreadyMoved || isPinch || pan.getDistance() > twoFingerMoveSlopPx
         if (isPinch) {
             zoomAcc += (zoom - 1f) * PINCH_ZOOM_GAIN
             val step = zoomAcc.toInt()
@@ -1156,7 +1208,7 @@ private class TrackpadMotionAccumulator {
             }
             return moved
         }
-        scrollAcc += pan.y * 0.14f
+        scrollAcc += (pan.y / density.coerceAtLeast(1f)) * TWO_FINGER_SCROLL_DP_GAIN
         val step = scrollAcc.toInt()
         if (step != 0) {
             scrollAcc -= step
@@ -1165,9 +1217,10 @@ private class TrackpadMotionAccumulator {
         return moved
     }
 
-    fun dispatchSingleFinger(pan: Offset, sensitivity: Float, onMove: (Int, Int) -> Unit) {
-        accX += pan.x * sensitivity
-        accY += pan.y * sensitivity
+    fun dispatchSingleFinger(pan: Offset, dtMs: Long, sensitivity: Float, onMove: (Int, Int) -> Unit) {
+        val accelerated = computeAcceleratedMouseDelta(pan, dtMs, density, sensitivity)
+        accX += accelerated.x
+        accY += accelerated.y
         val dx = accX.roundToInt()
         val dy = accY.roundToInt()
         if (dx != 0 || dy != 0) {

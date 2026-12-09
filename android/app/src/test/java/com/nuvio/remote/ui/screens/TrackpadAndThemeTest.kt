@@ -1,11 +1,13 @@
 package com.nuvio.remote.ui.screens
 
+import androidx.compose.ui.geometry.Offset
 import com.nuvio.remote.MainActivity
 import com.nuvio.remote.connection.NuvioTab
 import com.nuvio.remote.ui.components.resolveSwipeStepDirection
 import com.nuvio.remote.ui.theme.AppThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackpadAndThemeTest {
@@ -44,5 +46,21 @@ class TrackpadAndThemeTest {
         assertEquals(NuvioTab.REMOTE, MainActivity.resolveTabFromShortcutExtra("remote"))
         assertNull(MainActivity.resolveTabFromShortcutExtra("invalid"))
         assertNull(MainActivity.resolveTabFromShortcutExtra(null))
+    }
+
+    @Test
+    fun computeAcceleratedMouseDeltaDampsSlowMovesAndBoostsFastFlicks() {
+        assertEquals(
+            Offset.Zero,
+            computeAcceleratedMouseDelta(Offset.Zero, dtMs = 16L, density = 3f, sensitivity = 1.6f),
+        )
+
+        val slow = computeAcceleratedMouseDelta(Offset(1.5f, 0f), dtMs = 16L, density = 3f, sensitivity = 1.6f)
+        val linearSlow = 1.5f * 1.6f
+        assertTrue("slow movement should be damped for precision", slow.x > 0f && slow.x < linearSlow)
+
+        val fast = computeAcceleratedMouseDelta(Offset(45f, 0f), dtMs = 16L, density = 3f, sensitivity = 1.6f)
+        val linearFast = 45f * 1.6f
+        assertTrue("fast flick should accelerate above linear sensitivity", fast.x > linearFast)
     }
 }

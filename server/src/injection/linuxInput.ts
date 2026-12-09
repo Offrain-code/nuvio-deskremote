@@ -315,6 +315,9 @@ export class LinuxInputInjector extends InputInjector {
     ny: number,
     monitorRect: { x: number; y: number; width: number; height: number },
   ): Promise<InputOutcome> {
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
+      return fail('BAD_MOUSE_ABS', 'abs.nx and abs.ny must be finite numbers');
+    }
     const backend = this.resolveBackend();
     if (!backend) return this.missingToolOutcome();
     const x = Math.round(monitorRect.x + Math.max(0, Math.min(1, nx)) * Math.max(1, monitorRect.width - 1));
@@ -378,10 +381,12 @@ export class LinuxInputInjector extends InputInjector {
   }
 
   override async scroll(delta: number): Promise<InputOutcome> {
-    if (!delta) return okOutcome;
+    if (!Number.isFinite(delta) || !delta) return okOutcome;
     const backend = this.resolveBackend();
     if (!backend) return this.missingToolOutcome();
-    const steps = Math.max(1, Math.min(10, Math.round(Math.abs(delta) / 120) || 1));
+    const absDelta = Math.abs(delta);
+    const rawSteps = absDelta >= 120 ? Math.round(absDelta / 120) : Math.round(absDelta);
+    const steps = Math.max(1, Math.min(10, rawSteps || 1));
 
     if (backend === 'xdotool') {
       const btn = delta > 0 ? '4' : '5';
@@ -418,10 +423,20 @@ export class LinuxInputInjector extends InputInjector {
         return fail('NUVIO_EXE_NOT_FOUND', 'Nuvio HTPC executable not found on Linux.');
       }
       if (action === 'restart_nuvio') {
-        await this.runner.run('pkill', ['-f', 'nuvio']);
+        const listRes = await this.runner.run('pgrep', ['-a', '-f', path.basename(exe)]);
+        if (listRes.ok && listRes.stdout) {
+          const parentPid = Number(process.env.NUVIO_COMPANION_PARENT_PID);
+          const exclude = new Set<number>([process.pid, process.ppid]);
+          if (Number.isInteger(parentPid) && parentPid > 0) exclude.add(parentPid);
+          const pids = selectNuvioPidsToTerminate(listRes.stdout, exe, exclude);
+          if (pids.length > 0) {
+            await this.runner.run('kill', ['-TERM', ...pids.map(String)]);
+          }
+        }
       }
       try {
         const child = spawn(exe, [], { detached: true, stdio: 'ignore' });
+        child.on('error', () => {});
         child.unref();
         return okOutcome;
       } catch (err) {
@@ -538,4 +553,35 @@ export async function getLinuxClipboard(
     return Buffer.from(res.stdout, 'utf8').subarray(0, maxBytes).toString('utf8');
   }
   return res.stdout;
+}
+
+/**
+ * Filters `pgrep -a -f` output to select only PIDs belonging to the Nuvio HTPC executable,
+ * excluding Companion Server / Tauri processes and any explicitly excluded PIDs.
+ */
+export function selectNuvioPidsToTerminate(
+  pgrepOutput: string,
+  targetExe: string,
+  excludePids: Set<number> = new Set(),
+): number[] {
+  const targetNorm = targetExe.trim().toLowerCase();
+  const targetBase = path.basename(targetNorm);
+  if (!targetBase) return [];
+  const pids: number[] = [];
+  for (const rawLine of pgrepOutput.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = /^(\d+)\s+(.+)$/.exec(line);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    if (!Number.isInteger(pid) || pid <= 0 || excludePids.has(pid)) continue;
+    const cmd = match[2].trim().toLowerCase();
+    if (cmd.includes('nuvio-deskremote') || cmd.includes('deskremote-companion')) continue;
+    const firstArg = cmd.split(/\s+/)[0] ?? '';
+    const firstBase = path.basename(firstArg);
+    if (firstArg === targetNorm || firstBase === targetBase) {
+      pids.push(pid);
+    }
+  }
+  return pids;
 }

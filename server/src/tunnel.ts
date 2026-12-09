@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
 import type { ClientRequest } from 'node:http';
@@ -14,8 +15,32 @@ export interface TunnelSnapshot {
   error: string | null;
 }
 
-const CLOUDFLARED_DOWNLOAD_URL =
-  'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
+export const CLOUDFLARED_PINNED_VERSION = '2025.4.0';
+
+export interface CloudflaredDownloadSpec {
+  binName: string;
+  assetName: string;
+  url: string;
+  expectedSha256: string | null;
+}
+
+export function resolveCloudflaredDownloadSpec(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): CloudflaredDownloadSpec | null {
+  const base = `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_PINNED_VERSION}`;
+  const envSha = (process.env.NUVIO_CLOUDFLARED_SHA256 ?? '').trim().toLowerCase();
+  const expectedSha256 = /^[a-f0-9]{64}$/.test(envSha) ? envSha : null;
+  if (platform === 'win32') {
+    const assetName = 'cloudflared-windows-amd64.exe';
+    return { binName: 'cloudflared.exe', assetName, url: `${base}/${assetName}`, expectedSha256 };
+  }
+  if (platform === 'linux') {
+    const assetName = arch === 'arm64' ? 'cloudflared-linux-arm64' : 'cloudflared-linux-amd64';
+    return { binName: 'cloudflared', assetName, url: `${base}/${assetName}`, expectedSha256 };
+  }
+  return null;
+}
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
   'github.com',
   'objects.githubusercontent.com',
@@ -124,18 +149,28 @@ export class TunnelManager {
   }
 
   private resolveCloudflaredExe(): string | null {
-    const localAppData = process.env.LOCALAPPDATA ?? '';
-    const programFiles = process.env.ProgramFiles ?? 'C:\\Program Files';
-    const programFilesX86 = process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)';
-    const managedBin = path.join(userConfigDir(), 'bin', 'cloudflared.exe');
-    const candidates = [
-      path.resolve(__dirname, '..', 'bin', 'cloudflared.exe'),
-      path.resolve(process.cwd(), 'bin', 'cloudflared.exe'),
+    const isWin = process.platform === 'win32';
+    const binName = isWin ? 'cloudflared.exe' : 'cloudflared';
+    const managedBin = path.join(userConfigDir(), 'bin', binName);
+    const candidates: string[] = [
+      path.resolve(__dirname, '..', 'bin', binName),
+      path.resolve(process.cwd(), 'bin', binName),
       managedBin,
-      localAppData ? path.join(localAppData, 'Microsoft', 'WinGet', 'Links', 'cloudflared.exe') : '',
-      path.join(programFiles, 'cloudflared', 'cloudflared.exe'),
-      path.join(programFilesX86, 'cloudflared', 'cloudflared.exe'),
     ];
+    if (isWin) {
+      const localAppData = process.env.LOCALAPPDATA ?? '';
+      const programFiles = process.env.ProgramFiles ?? 'C:\\Program Files';
+      const programFilesX86 = process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)';
+      if (localAppData) {
+        candidates.push(path.join(localAppData, 'Microsoft', 'WinGet', 'Links', binName));
+      }
+      candidates.push(
+        path.join(programFiles, 'cloudflared', binName),
+        path.join(programFilesX86, 'cloudflared', binName),
+      );
+    } else {
+      candidates.push('/usr/local/bin/cloudflared', '/usr/bin/cloudflared');
+    }
     for (const candidate of candidates) {
       if (candidate && fs.existsSync(candidate)) {
         return candidate;
@@ -146,7 +181,7 @@ export class TunnelManager {
     for (const dir of pathEnv.split(path.delimiter)) {
       const clean = dir.trim();
       if (!clean) continue;
-      const inPath = path.join(clean, 'cloudflared.exe');
+      const inPath = path.join(clean, binName);
       if (fs.existsSync(inPath)) {
         return inPath;
       }
@@ -158,10 +193,16 @@ export class TunnelManager {
     if (this.stopped) return;
     let exe = this.resolveCloudflaredExe();
     if (!exe) {
+      const spec = resolveCloudflaredDownloadSpec();
+      if (!spec) {
+        warn(`tunnel: automatic cloudflared download is not supported on ${process.platform}/${process.arch}`);
+        this.emitState('error', null, 'unsupported_platform');
+        return;
+      }
       this.emitState('downloading', null, null);
-      info('tunnel: cloudflared.exe not found locally; downloading official Windows binary on demand');
+      info(`tunnel: ${spec.binName} not found locally; downloading pinned ${CLOUDFLARED_PINNED_VERSION} (${spec.assetName})`);
       try {
-        exe = await this.downloadCloudflared();
+        exe = await this.downloadCloudflared(spec);
         if (this.stopped) return;
         info(`tunnel: cloudflared downloaded to ${exe}`);
       } catch (err) {
@@ -175,11 +216,11 @@ export class TunnelManager {
     this.spawnTunnel(exe);
   }
 
-  private downloadCloudflared(): Promise<string> {
+  private downloadCloudflared(spec: CloudflaredDownloadSpec): Promise<string> {
     const binDir = path.join(userConfigDir(), 'bin');
     fs.mkdirSync(binDir, { recursive: true });
-    const finalPath = path.join(binDir, 'cloudflared.exe');
-    const partPath = path.join(binDir, 'cloudflared.exe.part');
+    const finalPath = path.join(binDir, spec.binName);
+    const partPath = path.join(binDir, `${spec.binName}.part`);
 
     const cleanupPart = () => {
       try {
@@ -227,6 +268,7 @@ export class TunnelManager {
 
             cleanupPart();
             const out = fs.createWriteStream(partPath);
+            const sha256 = crypto.createHash('sha256');
             let received = 0;
             let settled = false;
 
@@ -245,6 +287,7 @@ export class TunnelManager {
                 return;
               }
               received += chunk.length;
+              sha256.update(chunk);
               if (received > MAX_DOWNLOAD_BYTES) {
                 fail(new Error('cloudflared download exceeded size limit'));
               }
@@ -261,9 +304,19 @@ export class TunnelManager {
                   reject(new Error(this.stopped ? 'cancelled' : 'Incomplete cloudflared binary'));
                   return;
                 }
+                const digest = sha256.digest('hex');
+                if (spec.expectedSha256 && digest !== spec.expectedSha256) {
+                  cleanupPart();
+                  settled = true;
+                  reject(new Error(`cloudflared SHA-256 mismatch (got ${digest})`));
+                  return;
+                }
                 try {
                   if (fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
                   fs.renameSync(partPath, finalPath);
+                  if (process.platform !== 'win32') {
+                    fs.chmodSync(finalPath, 0o755);
+                  }
                   settled = true;
                   this.activeDownloadReq = null;
                   resolve(finalPath);
@@ -290,7 +343,7 @@ export class TunnelManager {
         });
       });
 
-    return follow(CLOUDFLARED_DOWNLOAD_URL, 0);
+    return follow(spec.url, 0);
   }
 
   private spawnTunnel(exe: string): void {

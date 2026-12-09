@@ -1,6 +1,24 @@
 # Changelog
 
-All notable changes to **Nuvio DeskRemote** (Android app + Windows Companion) are documented in this file.
+All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
+
+## [0.15.0] - 2026-12-09
+
+### Added
+- **Offline Connection Banner & Haptic Suppression (`OfflineConnectionBanner.kt`, `NuvioRemoteRoot.kt`, `TrackpadScreen.kt`):** Added a Liquid Glass top banner when disconnected or reconnecting (outside Settings) with 1-tap `Reconnect` and `Wake PC` actions, and suppressed positive haptic feedback when command sends fail offline.
+- **On-Demand Persistent Windows Audio Mixer Worker (`windowsAudioMixer.ts`, `audio-mixer.test.js`):** Replaced per-call PowerShell C# compilation with an on-demand persistent worker process (serialized JSON-line queue, 90s idle shutdown, automatic crash recovery, and clean shutdown disposal), reducing subsequent mixer calls from ~1.7s to ~65ms.
+- **Single-Source Server Version (`generate-version.js`, `wsServer.ts`):** Derived `SERVER_VERSION` automatically from `server/package.json` during `prebuild` instead of a hardcoded constant.
+
+### Changed
+- **Trackpad & Mouse Precision (`TrackpadScreen.kt`, `ScreenShareGestureClassifier.kt`, `NuvioConnection.kt`, `wsServer.ts`):** Embedded pending relative mouse deltas into WS click/hold/scroll/zoom commands for strict ordering, added a `dp/s` acceleration curve (`0.62x` slow aim to `2.2x` fast flick), kept the cursor speed card expanded by default, normalized gesture thresholds in `dp`, and raised `holdEngageMs` to `280ms` to reduce accidental drags.
+- **Cross-Platform Desktop UI & Design Tokens (`desktop/ui/index.html`, `desktop/ui/app.js`, `NuvioColors.kt`, `AppsLiveTvTab.kt`, `AppsYouTubeTab.kt`, `NuvioPrimitives.kt`):** Adapted Desktop Companion labels, autostart copy, and update modal badges dynamically for Windows and Linux, migrated remaining hardcoded Android UI colors into `NuvioColorScheme`, and extracted `serverUtils.ts` from `wsServer.ts`.
+
+### Fixed
+- **Linux Companion Parity (`linuxInput.ts`, `updater.rs`, `auth.ts`, `wsServer.ts`, `tunnel.ts`):** Scoped `restart_nuvio` via `pgrep` so it never terminates the Companion Server or Tauri app, fixed Linux `.AppImage`/`.deb` asset selection and filename sanitization in `updater.rs`, added platform guards + `xdg-open` + pinned Linux `cloudflared` binary support, moved `TokenStore` to `XDG_CONFIG_HOME/nuvio-deskremote` (with transparent Windows migration from `%APPDATA%\NuvioRemote`), and switched Linux scroll to direct notches.
+- **Remote Volume Rocker & Bridge Status (`RemoteScreen.kt`, `wsServer.ts`):** Aligned `VolumeGlassRocker` to `VolumeUp`/`VolumeDown`/`VolumeMute`, included `liveTv` and `tonight` in all `nuvio_bridge` status broadcasts, validated `Number.isFinite()` on mouse coordinates/scroll/zoom, gated UDP cursor broadcasts on `_wantsScreen`, and released held mouse buttons + stopped private audio before clearing `_authed` on device revocation.
+
+### Security
+- **TV Cast `/tv` Hardening & HLS Fallback (`castHttpHandler.ts`, `castManager.ts`, `tvWebReceiver.ts`):** Enforced `FORBIDDEN_ORIGIN` on cast routes, removed `sessionToken`/`hlsUrl` exposure from unauthenticated `/api/v1/cast/tv-state` responses (passing ephemeral token via `/tv?t=<token>`), and automatically restored the HLS muxer if `TvWebRtcCastSession.create()` fails.
 
 ## [0.14.0] - 2026-12-09
 

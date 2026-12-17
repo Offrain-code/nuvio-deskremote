@@ -2,6 +2,18 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.16.1] - 2026-12-17
+
+### Added
+- **Automatic Cloudflare Realtime TURN Credential Refresh (`config.ts`, `wsServer.ts`, `screenServer.ts`, `adaptive-bitrate.test.js`):** Added native support for local `cloudflareTurnKeyId` and `cloudflareTurnApiToken` (via `config.json` or `NUVIO_CF_TURN_KEY_ID` / `NUVIO_CF_TURN_API_TOKEN`) to automatically generate and cache short-lived 24h TURN credentials on the PC (refreshed every 12h) so WebRTC H.264 + Opus reliably traverses mobile carrier CGNAT without ever exposing the permanent TURN key to clients.
+
+### Fixed
+- **Remote Tunnel Fallback Black Screen & Ping Spikes (`screenServer.ts`, `encoder.ts`, `wsServer.ts`):**
+  - Remembered WebRTC tunnel failure per client session (`tunnelWebRtcFailedOwners`) so monitor switches no longer repeat the 4.5s WebRTC timeout black screen when TURN is not configured, while stopping idle H.264 and Opus encoders on fallback.
+  - Capped tunnel MJPEG fallback to `1280x720 @ 20 fps (q=10)` (~80% less bandwidth than `1080p @ 45 fps`) and lowered Private Listening audio buffer cap on tunnel from `448 KB` to `64 KB` to prevent TCP bufferbloat and 1000 ms ping spikes.
+  - Added `scale=out_range=full` and `-strict -1` to `MjpegEncoder` `ddagrab` arguments to prevent FFmpeg `-22 Invalid argument` failures on `yuvj420p` and unnecessary fallback restarts to `gdigrab`.
+- **Bundled FFmpeg Opus Transcoding (`opusTranscoder.ts`):** Added `-fflags nobuffer -probesize 32 -analyzeduration 0` so older bundled FFmpeg binaries emit Opus packets immediately without buffering the live PCM stream.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

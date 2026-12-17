@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import * as ws from 'ws';
-import { Config, resolveIceServers, saveUserConfig } from './config';
+import { Config, resolveIceServersAsync, saveUserConfig } from './config';
 import { error, info, warn } from './logger';
 import { ClientMessage, ServerMessage, parseClientMessage, ScreenName } from './protocol';
 import { ScreenStateMachine } from './state';
@@ -1157,7 +1157,7 @@ export class CompanionServer {
       if (this.privateAudioOwnerId !== ownerId) return;
       for (const s of this.sockets) {
         if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsPrivateAudio && socketId(s) === ownerId) {
-          const maxAudioBuffered = s._isTunnel ? 448 * 1024 : 1024 * 1024;
+          const maxAudioBuffered = s._isTunnel ? 64 * 1024 : 1024 * 1024;
           if (s.bufferedAmount < maxAudioBuffered) {
             s.send(pcmPacket, { binary: true });
           }
@@ -1507,7 +1507,7 @@ export class CompanionServer {
           tunnelUrl: this.tunnel?.getUrl() ?? null,
           tunnelStatus: this.tunnel ? this.tunnel.getStatus() : 'off',
           tunnelError: this.tunnel?.getError() ?? null,
-          iceServers: resolveIceServers(this.cfg),
+          iceServers: await resolveIceServersAsync(this.cfg),
         };
         this.reply(socket, msgOut);
         if (this.bridge) {

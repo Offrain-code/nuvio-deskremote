@@ -140,3 +140,50 @@ test('OpusAudioTranscoder encodes 24kHz stereo PCM into Opus packets', async () 
     transcoder.stop();
   }
 });
+
+test('resolveIceServersAsync fetches Cloudflare TURN credentials, caches them, and falls back on error', async () => {
+  const { resolveIceServersAsync, clearCloudflareTurnCacheForTest, DEFAULT_ICE_SERVERS } = require('../dist/config');
+  clearCloudflareTurnCacheForTest();
+
+  let calls = 0;
+  const mockFetchOk = async (url, init) => {
+    calls += 1;
+    assert.match(String(url), /\/v1\/turn\/keys\/test-key-id\/credentials\/generate-ice-servers$/);
+    assert.equal(init.headers.Authorization, 'Bearer test-token');
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({
+        iceServers: [
+          { urls: ['stun:stun.cloudflare.com:3478'] },
+          {
+            urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:5349?transport=tcp'],
+            username: 'cf-user',
+            credential: 'cf-pass',
+          },
+        ],
+      }),
+    };
+  };
+
+  const cfg = {
+    screen: {
+      iceServers: DEFAULT_ICE_SERVERS,
+      cloudflareTurnKeyId: 'test-key-id',
+      cloudflareTurnApiToken: 'test-token',
+    },
+  };
+
+  const first = await resolveIceServersAsync(cfg, mockFetchOk);
+  const second = await resolveIceServersAsync(cfg, mockFetchOk);
+  assert.equal(calls, 1, 'second call should use cached credentials');
+  assert.equal(first.length, 2);
+  assert.equal(second[1].username, 'cf-user');
+
+  // Fallback on HTTP error when cache is empty
+  clearCloudflareTurnCacheForTest();
+  const mockFetchFail = async () => ({ ok: false, status: 500, json: async () => ({}) });
+  const fallback = await resolveIceServersAsync(cfg, mockFetchFail);
+  assert.deepEqual(fallback, DEFAULT_ICE_SERVERS);
+  clearCloudflareTurnCacheForTest();
+});

@@ -30,8 +30,8 @@ android {
         applicationId = "com.nuvio.remote"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.16.0"
+        versionCode = 30
+        versionName = "0.16.1"
     }
 
     val releaseKeystorePath = System.getenv("NUVIO_KEYSTORE_PATH")?.trim().orEmpty()

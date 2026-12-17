@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { Worker } from 'node:worker_threads';
-import { Config, ScreenProfile, formatNodeDataChannelIceUrls, resolveIceServers } from '../config';
+import { Config, ScreenProfile, formatNodeDataChannelIceUrls, resolveIceServersAsync } from '../config';
 import { info, warn } from '../logger';
 import { GdiCapture } from './capture';
 import {
@@ -49,6 +49,8 @@ interface ScreenSession {
   rect: { x: number; y: number; width: number; height: number };
   outW: number;
   outH: number;
+  mjpegOutW: number;
+  mjpegOutH: number;
   mjpegFps: number;
   qscale: number;
   targetFps: number;
@@ -104,6 +106,7 @@ export class ScreenServer {
   private currentMonitor = 1;
   private startGeneration = 0;
   private pendingOwnerId: string | null = null;
+  private tunnelWebRtcFailedOwners = new Set<string>();
 
   constructor(cfg: Config, bind: Win32Bindings) {
     this.cfg = cfg;
@@ -316,9 +319,10 @@ export class ScreenServer {
       const h264CodecPromise = offerSdp.trim() ? resolveH264StreamCodec() : Promise.resolve<'h264_amf' | 'libx264'>('libx264');
 
       let sessionRef: ScreenSession | null = null;
-      if (offerSdp && offerSdp.trim()) {
+      const skipWebRtcForOwner = onTunnel && this.tunnelWebRtcFailedOwners.has(ownerId);
+      if (offerSdp && offerSdp.trim() && !skipWebRtcForOwner) {
         try {
-          const iceUrls = onTunnel ? formatNodeDataChannelIceUrls(resolveIceServers(this.cfg)) : [];
+          const iceUrls = onTunnel ? formatNodeDataChannelIceUrls(await resolveIceServersAsync(this.cfg)) : [];
           webrtc = await WebRtcScreenSession.create(peerId, {
             offerSdp,
             fps: dims.fps,
@@ -358,6 +362,11 @@ export class ScreenServer {
               cur.webrtcLive = false;
               if (!cur.mjpeg.isRunning() && !cur.fallbackTimer && (st === 'failed' || st === 'disconnected')) {
                 warn(`screen: WebRTC ${st}; stopping H.264 and enabling MJPEG fallback`);
+                if (cur.isTunnel) {
+                  this.markTunnelWebRtcFailed(cur.ownerId);
+                  cur.opus?.stop();
+                  cur.opus = null;
+                }
                 this.stopH264Only(cur);
                 this.ensureMjpegFallback(cur);
               }
@@ -381,8 +390,14 @@ export class ScreenServer {
       const ratio = Math.min(maxW / native.width, maxH / native.height, 1);
       const outW = Math.max(2, Math.round(native.width * ratio) & ~1);
       const outH = Math.max(2, Math.round(native.height * ratio) & ~1);
-      const mjpegFps = onTunnel ? Math.min(dims.fps, profile.endsWith('60') ? 45 : 30) : dims.fps;
-      const qscale = onTunnel ? 6 : 5;
+      // Over remote TCP tunnel, cap MJPEG fallback to 720p@20fps q=10 to avoid saturating 4G and spiking ping.
+      const mjpegMaxW = onTunnel ? 1280 : maxW;
+      const mjpegMaxH = onTunnel ? 720 : maxH;
+      const mjpegRatio = Math.min(mjpegMaxW / native.width, mjpegMaxH / native.height, 1);
+      const mjpegOutW = Math.max(2, Math.round(native.width * mjpegRatio) & ~1);
+      const mjpegOutH = Math.max(2, Math.round(native.height * mjpegRatio) & ~1);
+      const mjpegFps = onTunnel ? Math.min(dims.fps, 20) : dims.fps;
+      const qscale = onTunnel ? 10 : 5;
 
       let ddaOutputIdx: number | null = null;
       if (ddaPromise) {
@@ -438,6 +453,8 @@ export class ScreenServer {
         rect: native,
         outW,
         outH,
+        mjpegOutW,
+        mjpegOutH,
         mjpegFps,
         qscale,
         targetFps: dims.fps,
@@ -472,6 +489,12 @@ export class ScreenServer {
           session.fallbackTimer = null;
           if (this.session === session && !session.webrtcLive && !session.mjpeg.isRunning()) {
             warn(`screen: WebRTC still has no confirmed frame after ${fallbackMs}ms; enabling MJPEG fallback`);
+            if (session.isTunnel) {
+              this.markTunnelWebRtcFailed(session.ownerId);
+              this.stopH264Only(session);
+              session.opus?.stop();
+              session.opus = null;
+            }
             this.ensureMjpegFallback(session);
           }
         }, fallbackMs);
@@ -518,6 +541,7 @@ export class ScreenServer {
       }
       if (!s.webrtcLive) {
         s.webrtcLive = true;
+        this.tunnelWebRtcFailedOwners.delete(ownerId);
         this.stopMjpegOnly(s);
         this.statusCb?.('running', s.profile, 'webrtc-h264', s.monitor);
         info('screen: WebRTC H.264 live on client (MJPEG fallback paused; TCP channel free)');
@@ -582,7 +606,14 @@ export class ScreenServer {
       this.startWorkerCapture(session);
     }
 
-    return `${encRes.detail} (mon=${session.monitor}, lan)`;
+    return `${encRes.detail} (mon=${session.monitor}${session.isTunnel ? ', tunnel' : ', lan'})`;
+  }
+
+  private markTunnelWebRtcFailed(ownerId: string): void {
+    if (this.tunnelWebRtcFailedOwners.size > 64) {
+      this.tunnelWebRtcFailedOwners.clear();
+    }
+    this.tunnelWebRtcFailedOwners.add(ownerId);
   }
 
   private fallbackH264Capture(session: ScreenSession, reason: string): void {
@@ -621,7 +652,7 @@ export class ScreenServer {
         srcY: session.rect.y,
         ddaOutputIdx: session.ddaOutputIdx ?? 0,
         fps: session.mjpegFps,
-        scaleTo: { width: session.outW, height: session.outH },
+        scaleTo: { width: session.mjpegOutW, height: session.mjpegOutH },
         qscale: session.qscale,
       },
       (jpg) => {
@@ -778,6 +809,7 @@ export class ScreenServer {
 
   stopIfOwner(ownerId: string, reason = 'client disconnected'): boolean {
     if (!ownerId) return false;
+    this.tunnelWebRtcFailedOwners.delete(ownerId);
     if (this.pendingOwnerId === ownerId) {
       this.startGeneration += 1;
       this.pendingOwnerId = null;

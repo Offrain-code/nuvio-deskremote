@@ -1,12 +1,12 @@
 {
   "en": [
-    "WebRTC H.264 Screen Share now works outside LAN (mobile data / tunnel) with STUN/TURN support, trickle ICE, automatic ICE Restart on antenna handovers, and a 100–250 ms jitter buffer for smoother video playback.",
-    "Adaptive H.264 bitrate (ABR) adjusts video quality dynamically between 600 and 3800 kbps based on live packet loss, RTT, and jitter reports.",
-    "PC Screen Share audio outside LAN now streams in 80 kbps Opus over WebRTC UDP (~90% less bandwidth than raw PCM over WebSocket TCP), keeping ping and controls responsive."
+    "Added automatic Cloudflare Realtime TURN credential refresh (local config.json or env vars) so WebRTC H.264 + Opus reliably traverses mobile carrier CGNAT without exposing the permanent TURN key.",
+    "Eliminated repeated 4.5s black screens on monitor switches and 1000 ms ping spikes during tunnel fallback by capping MJPEG fallback to 720p@20fps, stopping idle H.264/Opus encoders, and fixing ddagrab MJPEG color-range encoding.",
+    "Fixed bundled FFmpeg Opus transcoding startup flags (-fflags nobuffer -probesize 32 -analyzeduration 0) for instant low-latency audio over WebRTC."
   ],
   "pt-BR": [
-    "Screenshare em WebRTC H.264 agora funciona fora da LAN (dados móveis / túnel) com suporte a STUN/TURN, trickle ICE, ICE Restart automático em trocas de antena e jitter buffer de 100–250 ms para assistir vídeo com estabilidade.",
-    "Bitrate adaptativo (ABR) ajusta o H.264 dinamicamente entre 600 e 3800 kbps conforme perda de pacotes, RTT e jitter em tempo real.",
-    "Áudio do Screenshare fora da LAN agora vai em Opus 80 kbps pelo WebRTC UDP (~90% menos banda que PCM cru no WebSocket TCP), mantendo o ping e o controle responsivos."
+    "Adicionada renovação automática de credenciais Cloudflare Realtime TURN (via config.json local ou variáveis de ambiente) para o WebRTC H.264 + Opus atravessar o CGNAT das operadoras 4G/5G sem expor a chave permanente.",
+    "Eliminada a tela preta repetida de 4,5s ao trocar de monitor e os picos de 1000 ms no ping durante o fallback do túnel, limitando o MJPEG remoto a 720p@20fps, parando encoders ociosos e corrigindo o erro do ddagrab no MJPEG.",
+    "Corrigida a inicialização do transcodificador Opus no FFmpeg empacotado para áudio imediato em baixa latência no WebRTC."
   ]
 }

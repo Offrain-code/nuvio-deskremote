@@ -326,8 +326,8 @@ export class MjpegEncoder {
       this.isDirectCapture = false;
       const ddaIdx = opts.ddaOutputIdx ?? 0;
       const vfChain = isUnscaled
-        ? 'hwdownload,format=bgra,format=yuvj420p'
-        : `hwdownload,format=bgra,scale=${sw}:${sh}:flags=fast_bilinear,format=yuvj420p`;
+        ? 'hwdownload,format=bgra,scale=out_range=full,format=yuvj420p'
+        : `hwdownload,format=bgra,scale=${sw}:${sh}:flags=fast_bilinear:out_range=full,format=yuvj420p`;
       args = [
         '-hide_banner', '-loglevel', 'error',
         '-probesize', '32', '-analyzeduration', '0', '-fpsprobesize', '0',
@@ -337,7 +337,7 @@ export class MjpegEncoder {
         '-vf', vfChain,
         ...fpsModeArgs(ff.supportsFpsMode),
         '-thread_type', 'slice', '-threads', '4',
-        '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-huffman', 'default', '-q:v', String(q),
+        '-c:v', 'mjpeg', '-strict', '-1', '-pix_fmt', 'yuvj420p', '-huffman', 'default', '-q:v', String(q),
         '-f', 'image2pipe', '-flush_packets', '1', 'pipe:1',
       ];
       detail = `mjpeg GPU-ddagrab[${ddaIdx}] ${sw}x${sh}@${opts.fps}fps (q=${q})`;

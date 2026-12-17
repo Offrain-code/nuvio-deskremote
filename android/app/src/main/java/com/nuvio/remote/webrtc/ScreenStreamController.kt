@@ -55,6 +55,10 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         java.util.WeakHashMap<SurfaceViewRenderer, Boolean>(),
     )
 
+    private val remoteCandidatesLock = Any()
+    private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
+    private var remoteDescriptionSet = false
+
     val status = MutableStateFlow("idle") // idle | offering | waiting_answer | live | closed
     val hasFirstFrame = MutableStateFlow(false)
 
@@ -147,6 +151,10 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         pc = null
         disposePeerConnection(oldPc)
         conn.clearAnswerSdp()
+        synchronized(remoteCandidatesLock) {
+            pendingRemoteCandidates.clear()
+            remoteDescriptionSet = false
+        }
         conn.setRemoteIceCandidateListener { candidate, mid ->
             addRemoteIceCandidate(candidate, mid, myGen)
         }
@@ -202,7 +210,27 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     fun applyAnswer(sdp: String) {
         if (sdp.isBlank()) return
         val currentPc = this.pc ?: return
-        currentPc.setRemoteDescription(NoopSdp, SessionDescription(SessionDescription.Type.ANSWER, sdp))
+        val expectedGen = sessionGen.get()
+        currentPc.setRemoteDescription(
+            object : SdpObserver {
+                override fun onCreateSuccess(desc: SessionDescription) = Unit
+                override fun onCreateFailure(error: String) = Unit
+                override fun onSetFailure(error: String) = Unit
+                override fun onSetSuccess() {
+                    if (sessionGen.get() != expectedGen) return
+                    val toFlush = synchronized(remoteCandidatesLock) {
+                        remoteDescriptionSet = true
+                        val copy = pendingRemoteCandidates.toList()
+                        pendingRemoteCandidates.clear()
+                        copy
+                    }
+                    toFlush.forEach { cand ->
+                        runCatching { currentPc.addIceCandidate(cand) }
+                    }
+                }
+            },
+            SessionDescription(SessionDescription.Type.ANSWER, sdp),
+        )
         status.value = "live"
     }
 
@@ -211,6 +239,10 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         cancelPendingIceRestart()
         stopStatsPolling()
         conn.setRemoteIceCandidateListener(null)
+        synchronized(remoteCandidatesLock) {
+            pendingRemoteCandidates.clear()
+            remoteDescriptionSet = false
+        }
         val wasFirstFrame = firstFrameNotified.getAndSet(false)
         hasFirstFrame.value = false
         activeProfile = null
@@ -340,9 +372,22 @@ class ScreenStreamController(private val conn: NuvioConnection) {
 
     private fun addRemoteIceCandidate(candidate: String, mid: String, expectedGen: Int) {
         if (sessionGen.get() != expectedGen) return
+        val normalized = candidate.trim().removePrefix("a=")
+        if (normalized.isEmpty()) return
+        val ice = IceCandidate(mid.ifBlank { "0" }, 0, normalized)
         val currentPc = this.pc ?: return
-        runCatching {
-            currentPc.addIceCandidate(IceCandidate(mid, 0, candidate))
+        val canAddNow = synchronized(remoteCandidatesLock) {
+            if (remoteDescriptionSet) {
+                true
+            } else {
+                if (pendingRemoteCandidates.size < MAX_PENDING_REMOTE_CANDIDATES) {
+                    pendingRemoteCandidates.add(ice)
+                }
+                false
+            }
+        }
+        if (canAddNow) {
+            runCatching { currentPc.addIceCandidate(ice) }
         }
     }
 
@@ -453,6 +498,7 @@ class ScreenStreamController(private val conn: NuvioConnection) {
 
     companion object {
         private const val MAX_ICE_RESTART_ATTEMPTS = 2
+        private const val MAX_PENDING_REMOTE_CANDIDATES = 64
         private const val ICE_RESTART_DEBOUNCE_MS = 600L
         private const val STATS_POLL_INTERVAL_MS = 2000L
         private const val MS_PER_SECOND = 1000.0

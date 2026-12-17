@@ -279,7 +279,8 @@ const defaults: Config = {
 function readJsonOverrides(file: string): Partial<Config> {
   if (!fs.existsSync(file)) return {};
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8')) as Partial<Config>;
+    const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+    return JSON.parse(raw) as Partial<Config>;
   } catch (err) {
     throw new Error(`Invalid config.json at ${file}: ${(err as Error).message}`);
   }

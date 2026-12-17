@@ -169,9 +169,14 @@ export class WebRtcScreenSession {
 
       let sessionRef: WebRtcScreenSession | null = null;
       let gatherCandidateCb: ((cand: string) => void) | null = null;
+      const hasTurn = Boolean(p.iceServers?.some((u) => /^turns?:/i.test(u)));
+      const localCands = { host: 0, srflx: 0, relay: 0 };
       pc.onGatheringStateChange((st) => info(`webrtc: gathering ${st}`));
       pc.onLocalCandidate((candidate: string, mid: string) => {
         if (candidate) {
+          if (/\btyp\s+relay\b/i.test(candidate)) localCands.relay += 1;
+          else if (/\btyp\s+srflx\b/i.test(candidate)) localCands.srflx += 1;
+          else if (/\btyp\s+host\b/i.test(candidate)) localCands.host += 1;
           gatherCandidateCb?.(candidate);
           p.onLocalCandidate?.(candidate, mid || videoMid);
         }
@@ -193,11 +198,14 @@ export class WebRtcScreenSession {
 
       pc.setRemoteDescription(p.offerSdp, 'offer');
 
-      // On LAN, resolve quickly; off-LAN, allow extra time for STUN/TURN reflexive candidates
-      await waitForGatheringFast(pc, isTunnel ? 1500 : 400, isTunnel, (cb) => {
+      // On LAN, resolve quickly; off-LAN with TURN, wait for relay candidates so answer.sdp carries them directly
+      const waitMode: 'lan' | 'srflx' | 'relay' = isTunnel ? (hasTurn ? 'relay' : 'srflx') : 'lan';
+      const gatherTimeoutMs = waitMode === 'relay' ? 2500 : waitMode === 'srflx' ? 1500 : 400;
+      await waitForGatheringFast(pc, gatherTimeoutMs, waitMode, (cb) => {
         gatherCandidateCb = cb;
       });
       gatherCandidateCb = null;
+      info(`webrtc: answer ready (mode=${waitMode}, relay=${localCands.relay}, srflx=${localCands.srflx}, host=${localCands.host})`);
 
       const answer = pc.localDescription();
       if (!answer || !answer.sdp) {
@@ -347,7 +355,7 @@ function pickSsrc(seed: string): number {
 function waitForGatheringFast(
   pc: ndc.PeerConnection,
   timeoutMs: number,
-  waitForSrflx = false,
+  waitMode: 'lan' | 'srflx' | 'relay' = 'lan',
   registerCandidateHook?: (cb: (cand: string) => void) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
@@ -368,11 +376,15 @@ function waitForGatheringFast(
       if (st === 'complete') finish();
     });
     const onCand = (cand: string) => {
-      if (waitForSrflx && !/\btyp\s+(?:srflx|relay)\b/i.test(cand)) {
+      if (waitMode === 'relay' && !/\btyp\s+relay\b/i.test(cand)) {
+        return;
+      }
+      if (waitMode === 'srflx' && !/\btyp\s+(?:srflx|relay)\b/i.test(cand)) {
         return;
       }
       if (!settleAfterCandidate) {
-        settleAfterCandidate = setTimeout(finish, waitForSrflx ? 200 : 80);
+        const settleMs = waitMode === 'relay' ? 150 : waitMode === 'srflx' ? 200 : 80;
+        settleAfterCandidate = setTimeout(finish, settleMs);
         settleAfterCandidate.unref?.();
       }
     };

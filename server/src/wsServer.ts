@@ -1820,7 +1820,7 @@ export class CompanionServer {
         this.screen.setWebRtcLive(socketId(socket), Boolean(msg.live));
         return;
       case 'webrtc_candidate':
-        this.screen.addRemoteCandidate(msg.candidate, msg.mid ?? '0');
+        this.screen.addRemoteCandidate(msg.candidate, msg.mid ?? '0', socketId(socket));
         return;
       case 'webrtc_stats':
         this.screen.reportWebRtcStats?.(socketId(socket), {

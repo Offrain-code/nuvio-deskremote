@@ -4,6 +4,68 @@ import * as path from 'path';
 
 export type ScreenProfile = '720p30' | '720p60' | '1080p30' | '1080p60';
 
+export interface IceServerConfig {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+export const DEFAULT_ICE_SERVERS: IceServerConfig[] = [
+  { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] },
+];
+
+/** Resolves configured ICE servers (STUN defaults + optional TURN via config.json or NUVIO_TURN_* env vars). */
+export function resolveIceServers(cfg: Config): IceServerConfig[] {
+  const list: IceServerConfig[] = [];
+  const configured = cfg.screen.iceServers && cfg.screen.iceServers.length > 0
+    ? cfg.screen.iceServers
+    : DEFAULT_ICE_SERVERS;
+  for (const entry of configured) {
+    const urls = (Array.isArray(entry.urls) ? entry.urls : []).map((u) => u.trim()).filter(Boolean);
+    if (urls.length > 0) {
+      list.push({
+        urls,
+        ...(entry.username ? { username: entry.username } : {}),
+        ...(entry.credential ? { credential: entry.credential } : {}),
+      });
+    }
+  }
+  const envTurnUrls = (process.env.NUVIO_TURN_URLS ?? '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+  if (envTurnUrls.length > 0) {
+    const username = process.env.NUVIO_TURN_USERNAME?.trim() || undefined;
+    const credential = process.env.NUVIO_TURN_CREDENTIAL?.trim() || undefined;
+    list.push({
+      urls: envTurnUrls,
+      ...(username ? { username } : {}),
+      ...(credential ? { credential } : {}),
+    });
+  }
+  return list;
+}
+
+/** Converts IceServerConfig entries into libdatachannel URL strings (embedding TURN user:pass@ when present). */
+export function formatNodeDataChannelIceUrls(servers: IceServerConfig[]): string[] {
+  const out: string[] = [];
+  for (const srv of servers) {
+    for (const raw of srv.urls) {
+      const url = raw.trim();
+      if (!url) continue;
+      if (srv.username && srv.credential && /^turns?:/i.test(url) && !url.includes('@')) {
+        const schemeIdx = url.indexOf(':');
+        const scheme = url.slice(0, schemeIdx + 1);
+        const rest = url.slice(schemeIdx + 1).replace(/^\/\//, '');
+        out.push(`${scheme}${encodeURIComponent(srv.username)}:${encodeURIComponent(srv.credential)}@${rest}`);
+      } else {
+        out.push(url);
+      }
+    }
+  }
+  return out;
+}
+
 export interface Config {
   /** Primary WebSocket / HTTP TCP port. */
   port: number;
@@ -33,6 +95,7 @@ export interface Config {
     gopSeconds: number;
     portRangeBegin: number;
     portRangeEnd: number;
+    iceServers?: IceServerConfig[];
   };
 }
 
@@ -90,6 +153,7 @@ const defaults: Config = {
     gopSeconds: 2,
     portRangeBegin: 60000,
     portRangeEnd: 60100,
+    iceServers: DEFAULT_ICE_SERVERS,
   },
 };
 

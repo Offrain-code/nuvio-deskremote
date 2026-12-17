@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { Worker } from 'node:worker_threads';
-import { Config, ScreenProfile } from '../config';
+import { Config, ScreenProfile, formatNodeDataChannelIceUrls, resolveIceServers } from '../config';
 import { info, warn } from '../logger';
 import { GdiCapture } from './capture';
 import {
@@ -12,7 +12,9 @@ import {
   warmUpCaptureCapabilities,
 } from './encoder';
 import { WebRtcScreenSession } from './webrtc';
+import { AdaptiveBitrateController, WebRtcQualitySample } from './adaptiveBitrate';
 import { AudioLoopbackStreamer } from './audioLoopback';
+import { OpusAudioTranscoder } from './opusTranscoder';
 import { Win32Bindings, attachToInteractiveDesktop } from '../injection/win32';
 
 /**
@@ -37,6 +39,7 @@ export function profileDims(profile: ScreenProfile): ProfileDims {
 type StatusCb = (status: 'starting' | 'running' | 'stopped' | 'error', profile?: ScreenProfile, detail?: string, monitor?: number) => void;
 type FrameCb = (ownerId: string, jpg: Buffer, width: number, height: number, monitor: number, directCursorEmbedded: boolean) => void;
 type AudioCb = (ownerId: string, pcmPacket: Buffer) => void;
+type IceCandidateCb = (ownerId: string, candidate: string, mid: string) => void;
 
 interface ScreenSession {
   ownerId: string;
@@ -64,10 +67,21 @@ interface ScreenSession {
   mjpeg: MjpegEncoder;
   worker: Worker | null;
   audio: AudioLoopbackStreamer | null;
+  opus: OpusAudioTranscoder | null;
   webrtc: WebRtcScreenSession | null;
+  abr: AdaptiveBitrateController | null;
 }
 
-export function profileBitrateKbps(profile: ScreenProfile): number {
+export function profileBitrateKbps(profile: ScreenProfile, isTunnel = false): number {
+  if (isTunnel) {
+    switch (profile) {
+      case '720p30': return 1800;
+      case '720p60': return 2600;
+      case '1080p30': return 2800;
+      case '1080p60': return 3800;
+      default: return 1800;
+    }
+  }
   switch (profile) {
     case '720p30': return 2500;
     case '720p60': return 4000;
@@ -84,6 +98,7 @@ export class ScreenServer {
   private statusCb: StatusCb | null = null;
   private frameCb: FrameCb | null = null;
   private audioCb: AudioCb | null = null;
+  private iceCandidateCb: IceCandidateCb | null = null;
   private audioEnabled = true;
   private idCounter = 0;
   private currentMonitor = 1;
@@ -108,25 +123,50 @@ export class ScreenServer {
     this.audioCb = cb;
   }
 
+  setIceCandidateCb(cb: IceCandidateCb): void {
+    this.iceCandidateCb = cb;
+  }
+
   setAudioEnabled(enabled: boolean): void {
     this.audioEnabled = enabled;
     const s = this.session;
     if (!s) return;
     if (enabled) {
+      if (s.isTunnel && s.webrtc?.hasAudioTrack() && !s.opus) {
+        s.opus = new OpusAudioTranscoder((opusPkt) => {
+          if (this.session === s && this.audioEnabled) {
+            s.webrtc?.feedOpusPacket(opusPkt);
+          }
+        });
+        s.opus.start();
+      }
       if (!s.audio) {
         const ownerId = s.ownerId;
         s.audio = new AudioLoopbackStreamer((pkt) => {
-          if (this.session && this.session.ownerId === ownerId && this.audioEnabled) {
-            this.audioCb?.(ownerId, pkt);
-          }
+          this.handleLoopbackAudioPacket(ownerId, pkt);
         });
       }
       s.audio.start();
       info('screen: PC loopback audio enabled for Screen Share');
     } else {
       s.audio?.stop();
+      s.opus?.stop();
+      s.opus = null;
       info('screen: PC loopback audio muted for Screen Share');
     }
+  }
+
+  private handleLoopbackAudioPacket(ownerId: string, pkt: Buffer): void {
+    const s = this.session;
+    if (!s || s.ownerId !== ownerId || !this.audioEnabled) return;
+    if (s.isTunnel && s.webrtc?.hasAudioTrack() && s.opus?.isRunning() && !s.mjpeg.isRunning()) {
+      // Strip the 4-byte WS PCM header (0x06 0x01 lenHi lenLo) and feed raw 24kHz s16le PCM to Opus
+      if (pkt.length > 4) {
+        s.opus.writePcm(pkt.subarray(4));
+      }
+      return;
+    }
+    this.audioCb?.(ownerId, pkt);
   }
 
   isRunning(): boolean {
@@ -273,11 +313,12 @@ export class ScreenServer {
       if (monIdx !== 0) {
         ddaPromise = probeDdaOutputs();
       }
-      const h264CodecPromise = !onTunnel && offerSdp.trim() ? resolveH264StreamCodec() : Promise.resolve<'h264_amf' | 'libx264'>('libx264');
+      const h264CodecPromise = offerSdp.trim() ? resolveH264StreamCodec() : Promise.resolve<'h264_amf' | 'libx264'>('libx264');
 
       let sessionRef: ScreenSession | null = null;
-      if (!onTunnel && offerSdp && offerSdp.trim()) {
+      if (offerSdp && offerSdp.trim()) {
         try {
+          const iceUrls = onTunnel ? formatNodeDataChannelIceUrls(resolveIceServers(this.cfg)) : [];
           webrtc = await WebRtcScreenSession.create(peerId, {
             offerSdp,
             fps: dims.fps,
@@ -285,6 +326,14 @@ export class ScreenServer {
             height: dims.height,
             portRangeBegin: this.cfg.screen.portRangeBegin,
             portRangeEnd: this.cfg.screen.portRangeEnd,
+            iceServers: iceUrls,
+            isTunnel: onTunnel,
+            enableAudio: onTunnel,
+            onLocalCandidate: (candidate, mid) => {
+              if (this.startGeneration === gen) {
+                this.iceCandidateCb?.(ownerId, candidate, mid);
+              }
+            },
             onTrackOpen: () => {
               const cur = sessionRef;
               if (!cur || this.session !== cur) return;
@@ -364,15 +413,23 @@ export class ScreenServer {
       }
 
       let audio: AudioLoopbackStreamer | null = null;
+      let opus: OpusAudioTranscoder | null = null;
       if (this.audioEnabled) {
+        if (onTunnel && webrtc?.hasAudioTrack()) {
+          opus = new OpusAudioTranscoder((opusPkt) => {
+            if (this.session && this.session.ownerId === ownerId && this.audioEnabled) {
+              this.session.webrtc?.feedOpusPacket(opusPkt);
+            }
+          });
+          opus.start();
+        }
         audio = new AudioLoopbackStreamer((pkt) => {
-          if (this.session && this.session.ownerId === ownerId && this.audioEnabled) {
-            this.audioCb?.(ownerId, pkt);
-          }
+          this.handleLoopbackAudioPacket(ownerId, pkt);
         });
         audio.start();
       }
 
+      const initialBitrate = profileBitrateKbps(profile, onTunnel);
       const session: ScreenSession = {
         ownerId,
         profile,
@@ -384,7 +441,7 @@ export class ScreenServer {
         mjpegFps,
         qscale,
         targetFps: dims.fps,
-        h264BitrateKbps: profileBitrateKbps(profile),
+        h264BitrateKbps: initialBitrate,
         h264Codec,
         h264Tier: initialTier,
         hasH264Frame: false,
@@ -399,7 +456,9 @@ export class ScreenServer {
         mjpeg: new MjpegEncoder(),
         worker: null,
         audio,
+        opus,
         webrtc,
+        abr: onTunnel ? new AdaptiveBitrateController(initialBitrate, initialBitrate) : null,
       };
       sessionRef = session;
       this.session = session;
@@ -407,14 +466,15 @@ export class ScreenServer {
       let encDetail: string;
       if (webrtc) {
         encDetail = this.launchH264Tier(session, initialTier, h264Codec);
-        // Enable MJPEG fallback only if WebRTC does not confirm a decoded frame within 1500ms
+        const fallbackMs = onTunnel ? 4500 : 1500;
+        // Enable MJPEG fallback only if WebRTC does not confirm a decoded frame within fallbackMs
         session.fallbackTimer = setTimeout(() => {
           session.fallbackTimer = null;
           if (this.session === session && !session.webrtcLive && !session.mjpeg.isRunning()) {
-            warn('screen: WebRTC still has no confirmed frame after 1500ms; enabling MJPEG fallback');
+            warn(`screen: WebRTC still has no confirmed frame after ${fallbackMs}ms; enabling MJPEG fallback`);
             this.ensureMjpegFallback(session);
           }
-        }, 1500);
+        }, fallbackMs);
         session.fallbackTimer.unref?.();
         this.statusCb?.('running', profile, 'webrtc-h264', monIdx);
       } else {
@@ -428,6 +488,23 @@ export class ScreenServer {
         this.pendingOwnerId = null;
       }
     }
+  }
+
+  /** Adjusts off-LAN H.264 encoder bitrate smoothly based on periodic WebRTC stats from the client. */
+  reportWebRtcStats(ownerId: string, sample: WebRtcQualitySample): void {
+    const s = this.session;
+    if (!s || s.ownerId !== ownerId || !s.isTunnel || !s.webrtcLive || !s.abr || !s.webrtc?.isOpen()) {
+      return;
+    }
+    const nextKbps = s.abr.evaluate(sample);
+    if (nextKbps === null || nextKbps === s.h264BitrateKbps) return;
+    const prevKbps = s.h264BitrateKbps;
+    s.h264BitrateKbps = nextKbps;
+    this.launchH264Tier(s, s.h264Tier, s.h264Codec);
+    info(
+      `screen: ABR adjusted H.264 bitrate ${prevKbps} -> ${nextKbps} kbps ` +
+      `(loss=${sample.lossPct.toFixed(1)}%, rtt=${Math.round(sample.rttMs)}ms, jitter=${Math.round(sample.jitterMs)}ms)`,
+    );
   }
 
   /** Android client confirms SurfaceViewRenderer decoded and displayed a real H.264 frame -> stops MJPEG TCP stream. */
@@ -691,6 +768,8 @@ export class ScreenServer {
     this.session = null;
     this.stopSessionCaptureOnly(s);
     s.audio?.stop();
+    s.opus?.stop();
+    s.opus = null;
     s.webrtc?.close();
     this.emit('stopped', s.profile, reason);
     info(`screen: stopped (${reason})`);

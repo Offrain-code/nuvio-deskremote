@@ -37,10 +37,16 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     private val rendererLock = Any()
     private val firstFrameNotified = AtomicBoolean(false)
     private val sessionGen = AtomicInteger(0)
+    private val iceRestartAttempts = AtomicInteger(0)
+    private var pendingIceRestart: Runnable? = null
+    private var statsPoller: Runnable? = null
+    private var prevPacketsReceived: Long = -1L
+    private var prevPacketsLost: Long = -1L
     private var factory: PeerConnectionFactory? = null
     private var pc: PeerConnection? = null
     private var egl: EglBase? = null
     private var videoTrack: VideoTrack? = null
+    private var audioTrack: AudioTrack? = null
     private var renderer: SurfaceViewRenderer? = null
     private var activeProfile: ScreenProfile? = null
     private var activeMonitor: Int = 1
@@ -130,21 +136,33 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         activeMonitor = monitorIndex
         firstFrameNotified.set(false)
         hasFirstFrame.value = false
+        iceRestartAttempts.set(0)
+        cancelPendingIceRestart()
+        stopStatsPolling()
 
         videoTrack?.let { t -> runCatching { t.removeSink(frameForwardingSink) } }
         videoTrack = null
+        audioTrack = null
         val oldPc = pc
         pc = null
         disposePeerConnection(oldPc)
         conn.clearAnswerSdp()
+        conn.setRemoteIceCandidateListener { candidate, mid ->
+            addRemoteIceCandidate(candidate, mid, myGen)
+        }
 
         synchronized(rendererLock) {
             renderer = surface
         }
         initSurfaceOnce(surface)
 
-        val rtcConfig = PeerConnection.RTCConfiguration(emptyList()).apply {
+        val isTunnel = conn.isTunnelActive.value
+        val rtcIceServers = if (isTunnel) buildRtcIceServers() else emptyList()
+        val rtcConfig = PeerConnection.RTCConfiguration(rtcIceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            if (isTunnel) {
+                continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            }
         }
         val createdPc = factory?.createPeerConnection(rtcConfig, PeerObserver(myGen)) ?: run {
             status.value = "closed"
@@ -155,6 +173,12 @@ class ScreenStreamController(private val conn: NuvioConnection) {
             RtpTransceiver.RtpTransceiverDirection.RECV_ONLY,
         )
         createdPc.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, init)
+        if (isTunnel) {
+            createdPc.addTransceiver(
+                MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO,
+                RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY),
+            )
+        }
 
         status.value = "offering"
         createdPc.createOffer(
@@ -184,12 +208,16 @@ class ScreenStreamController(private val conn: NuvioConnection) {
 
     fun stop() {
         sessionGen.incrementAndGet()
+        cancelPendingIceRestart()
+        stopStatsPolling()
+        conn.setRemoteIceCandidateListener(null)
         val wasFirstFrame = firstFrameNotified.getAndSet(false)
         hasFirstFrame.value = false
         activeProfile = null
         activeRestartTick = -1
         videoTrack?.let { t -> runCatching { t.removeSink(frameForwardingSink) } }
         videoTrack = null
+        audioTrack = null
         val currentRenderer = synchronized(rendererLock) {
             val prev = renderer
             renderer = null
@@ -242,17 +270,24 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
             if (sessionGen.get() != myGen) return
             when (newState) {
-                PeerConnection.PeerConnectionState.CONNECTED -> status.value = "live"
+                PeerConnection.PeerConnectionState.CONNECTED -> {
+                    cancelPendingIceRestart()
+                    iceRestartAttempts.set(0)
+                    status.value = "live"
+                    if (conn.isTunnelActive.value) {
+                        startStatsPolling(myGen)
+                    }
+                }
                 PeerConnection.PeerConnectionState.DISCONNECTED,
                 PeerConnection.PeerConnectionState.FAILED,
-                PeerConnection.PeerConnectionState.CLOSED,
                 -> {
-                    if (firstFrameNotified.getAndSet(false)) {
-                        conn.sendWebRtcLive(false)
+                    if (conn.isTunnelActive.value && iceRestartAttempts.get() < MAX_ICE_RESTART_ATTEMPTS) {
+                        scheduleIceRestart(myGen)
+                    } else {
+                        markConnectionClosed()
                     }
-                    hasFirstFrame.value = false
-                    status.value = "closed"
                 }
+                PeerConnection.PeerConnectionState.CLOSED -> markConnectionClosed()
                 else -> Unit
             }
         }
@@ -269,7 +304,9 @@ class ScreenStreamController(private val conn: NuvioConnection) {
                     runCatching { track.addSink(frameForwardingSink) }
                 }
             } else if (track is AudioTrack) {
-                track.setVolume(0.0) // screen track is video-only (PCM audio arrives over dedicated stream)
+                audioTrack = track
+                val vol = if (conn.isTunnelActive.value && conn.screenAudioEnabled.value) 1.0 else 0.0
+                track.setVolume(vol)
             }
         }
         override fun onSignalingChange(state: PeerConnection.SignalingState) = Unit
@@ -289,6 +326,123 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         override fun onSetFailure(error: String) = Unit
     }
 
+    private fun buildRtcIceServers(): List<PeerConnection.IceServer> {
+        val configured = conn.iceServers.value
+        val source = configured.ifEmpty { DEFAULT_TUNNEL_ICE_SERVERS }
+        return source.mapNotNull { entry ->
+            if (entry.urls.isEmpty()) return@mapNotNull null
+            val builder = PeerConnection.IceServer.builder(entry.urls)
+            if (entry.username.isNotEmpty()) builder.setUsername(entry.username)
+            if (entry.credential.isNotEmpty()) builder.setPassword(entry.credential)
+            builder.createIceServer()
+        }
+    }
+
+    private fun addRemoteIceCandidate(candidate: String, mid: String, expectedGen: Int) {
+        if (sessionGen.get() != expectedGen) return
+        val currentPc = this.pc ?: return
+        runCatching {
+            currentPc.addIceCandidate(IceCandidate(mid, 0, candidate))
+        }
+    }
+
+    private fun cancelPendingIceRestart() {
+        pendingIceRestart?.let { mainHandler.removeCallbacks(it) }
+        pendingIceRestart = null
+    }
+
+    private fun scheduleIceRestart(expectedGen: Int) {
+        if (pendingIceRestart != null) return
+        val task = Runnable {
+            pendingIceRestart = null
+            if (sessionGen.get() != expectedGen) return@Runnable
+            val currentPc = this.pc ?: return@Runnable
+            val profile = activeProfile ?: return@Runnable
+            if (iceRestartAttempts.incrementAndGet() > MAX_ICE_RESTART_ATTEMPTS) {
+                markConnectionClosed()
+                return@Runnable
+            }
+            val constraints = MediaConstraints().apply {
+                mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+            }
+            status.value = "offering"
+            currentPc.createOffer(
+                object : SdpObserver {
+                    override fun onCreateSuccess(desc: SessionDescription) {
+                        if (sessionGen.get() != expectedGen) return
+                        currentPc.setLocalDescription(NoopSdp, desc)
+                        conn.screenStart(profile, activeMonitor, desc.description)
+                        status.value = "waiting_answer"
+                    }
+                    override fun onCreateFailure(error: String) {
+                        if (sessionGen.get() == expectedGen) markConnectionClosed()
+                    }
+                    override fun onSetSuccess() = Unit
+                    override fun onSetFailure(error: String) = Unit
+                },
+                constraints,
+            )
+        }
+        pendingIceRestart = task
+        mainHandler.postDelayed(task, ICE_RESTART_DEBOUNCE_MS)
+    }
+
+    private fun markConnectionClosed() {
+        stopStatsPolling()
+        if (firstFrameNotified.getAndSet(false)) {
+            conn.sendWebRtcLive(false)
+        }
+        hasFirstFrame.value = false
+        status.value = "closed"
+    }
+
+    private fun startStatsPolling(expectedGen: Int) {
+        stopStatsPolling()
+        val task = object : Runnable {
+            override fun run() {
+                if (sessionGen.get() != expectedGen) return
+                val currentPc = pc ?: return
+                currentPc.getStats { report ->
+                    if (sessionGen.get() != expectedGen) return@getStats
+                    processWebRtcStatsReport(report)
+                }
+                mainHandler.postDelayed(this, STATS_POLL_INTERVAL_MS)
+            }
+        }
+        statsPoller = task
+        mainHandler.postDelayed(task, STATS_POLL_INTERVAL_MS)
+    }
+
+    private fun stopStatsPolling() {
+        statsPoller?.let { mainHandler.removeCallbacks(it) }
+        statsPoller = null
+        prevPacketsReceived = -1L
+        prevPacketsLost = -1L
+    }
+
+    private fun processWebRtcStatsReport(report: org.webrtc.RTCStatsReport) {
+        val videoStat = report.statsMap.values.firstOrNull { isVideoInboundStat(it) } ?: return
+        val rxPackets = (videoStat.members["packetsReceived"] as? Number)?.toLong() ?: return
+        val lostPackets = (videoStat.members["packetsLost"] as? Number)?.toLong() ?: return
+        val jitterMs = ((videoStat.members["jitter"] as? Number)?.toDouble() ?: 0.0) * MS_PER_SECOND
+        val fps = (videoStat.members["framesPerSecond"] as? Number)?.toInt() ?: 0
+        val rttMs = extractCandidateRttMs(report)
+
+        val prevRx = prevPacketsReceived
+        val prevLost = prevPacketsLost
+        prevPacketsReceived = rxPackets
+        prevPacketsLost = lostPackets
+        if (prevRx < 0L || prevLost < 0L) return
+
+        val dRx = (rxPackets - prevRx).coerceAtLeast(0L)
+        val dLost = (lostPackets - prevLost).coerceAtLeast(0L)
+        val total = dRx + dLost
+        if (total <= 0L) return
+
+        val lossPct = (dLost.toDouble() / total.toDouble()) * PERCENT_SCALE
+        conn.sendWebRtcStats(lossPct, rttMs, jitterMs, fps)
+    }
+
     /** Stream HUD telemetry (status and ICE state). */
     fun hud(): JSONObject {
         val currentPc = this.pc ?: return JSONObject().put("status", "closed")
@@ -296,4 +450,34 @@ class ScreenStreamController(private val conn: NuvioConnection) {
             .put("status", status.value)
             .put("ice", currentPc.iceConnectionState().name)
     }
+
+    companion object {
+        private const val MAX_ICE_RESTART_ATTEMPTS = 2
+        private const val ICE_RESTART_DEBOUNCE_MS = 600L
+        private const val STATS_POLL_INTERVAL_MS = 2000L
+        private const val MS_PER_SECOND = 1000.0
+        private const val PERCENT_SCALE = 100.0
+        private val DEFAULT_TUNNEL_ICE_SERVERS = listOf(
+            NuvioConnection.IceServerConfig(
+                urls = listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"),
+            ),
+        )
+    }
+}
+
+private fun isVideoInboundStat(stat: org.webrtc.RTCStats): Boolean {
+    if (stat.type != "inbound-rtp") return false
+    val kind = stat.members["kind"]?.toString() ?: stat.members["mediaType"]?.toString()
+    return kind == "video"
+}
+
+private fun extractCandidateRttMs(report: org.webrtc.RTCStatsReport): Int {
+    val pairs = report.statsMap.values.filter { it.type == "candidate-pair" }
+    val preferred = pairs.firstOrNull { stat ->
+        val nominated = stat.members["nominated"] as? Boolean ?: false
+        val succeeded = stat.members["state"]?.toString() == "succeeded"
+        (nominated || succeeded) && stat.members["currentRoundTripTime"] is Number
+    } ?: pairs.firstOrNull { it.members["currentRoundTripTime"] is Number }
+    val rttSec = (preferred?.members?.get("currentRoundTripTime") as? Number)?.toDouble() ?: return 0
+    return (rttSec * 1000.0).toInt()
 }

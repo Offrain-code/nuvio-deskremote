@@ -2,6 +2,15 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.16.2] - 2026-12-17
+
+### Fixed
+- **WebRTC TURN Trickle ICE Race Conditions (`webrtc.ts`, `screenServer.ts`, `wsServer.ts`, `ScreenStreamController.kt`):**
+  - Buffered early Android ICE candidates received while `ScreenServer.start()` is awaiting `WebRtcScreenSession.create()` instead of dropping them while `this.session` is `null`.
+  - Extended off-LAN gathering to wait for `typ relay` candidates (up to `2500 ms`) whenever TURN servers are configured so `answer.sdp` directly includes TURN relay candidates, and logged gathered candidate counts (`relay`, `srflx`, `host`).
+  - Queued incoming server ICE candidates on Android until `setRemoteDescription(ANSWER)` succeeds and stripped any leading `"a="` prefix before calling `addIceCandidate()`.
+- **UTF-8 BOM Tolerance in `config.json` (`config.ts`, `adaptive-bitrate.test.js`):** Stripped leading UTF-8 BOM (`\uFEFF`) when loading `config.json` so files edited with Windows tools never crash server startup.
+
 ## [0.16.1] - 2026-12-17
 
 ### Added

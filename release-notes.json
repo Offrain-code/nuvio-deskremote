@@ -1,12 +1,10 @@
 {
   "en": [
-    "Added automatic Cloudflare Realtime TURN credential refresh (local config.json or env vars) so WebRTC H.264 + Opus reliably traverses mobile carrier CGNAT without exposing the permanent TURN key.",
-    "Eliminated repeated 4.5s black screens on monitor switches and 1000 ms ping spikes during tunnel fallback by capping MJPEG fallback to 720p@20fps, stopping idle H.264/Opus encoders, and fixing ddagrab MJPEG color-range encoding.",
-    "Fixed bundled FFmpeg Opus transcoding startup flags (-fflags nobuffer -probesize 32 -analyzeduration 0) for instant low-latency audio over WebRTC."
+    "Fixed WebRTC TURN trickle ICE race conditions on both server and Android: buffered early ICE candidates before session/answer setup, waited for TURN relay candidates in answer SDP, and normalized candidate prefixes so 4G/5G WebRTC H.264 + Opus connects reliably over Cloudflare TURN.",
+    "Made config.json parsing tolerant to UTF-8 BOM so Windows edits never prevent Companion startup."
   ],
   "pt-BR": [
-    "Adicionada renovação automática de credenciais Cloudflare Realtime TURN (via config.json local ou variáveis de ambiente) para o WebRTC H.264 + Opus atravessar o CGNAT das operadoras 4G/5G sem expor a chave permanente.",
-    "Eliminada a tela preta repetida de 4,5s ao trocar de monitor e os picos de 1000 ms no ping durante o fallback do túnel, limitando o MJPEG remoto a 720p@20fps, parando encoders ociosos e corrigindo o erro do ddagrab no MJPEG.",
-    "Corrigida a inicialização do transcodificador Opus no FFmpeg empacotado para áudio imediato em baixa latência no WebRTC."
+    "Corrigidas as corridas de trickle ICE no WebRTC TURN no servidor e no Android: candidatos antecipados agora são enfileirados antes do answer/setRemoteDescription e o servidor aguarda candidatos relay TURN no answer SDP, garantindo conexão WebRTC H.264 + Opus no 4G/5G via Cloudflare TURN.",
+    "Leitura do config.json agora ignora UTF-8 BOM automaticamente para evitar falhas no boot após edição no Windows."
   ]
 }

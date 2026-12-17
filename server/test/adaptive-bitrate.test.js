@@ -187,3 +187,18 @@ test('resolveIceServersAsync fetches Cloudflare TURN credentials, caches them, a
   assert.deepEqual(fallback, DEFAULT_ICE_SERVERS);
   clearCloudflareTurnCacheForTest();
 });
+
+test('loadConfig strips UTF-8 BOM from config.json', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { loadConfig } = require('../dist/config');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuvio-bom-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'config.json'), '\uFEFF{"port":9999}', 'utf8');
+    const cfg = loadConfig(tmpDir);
+    assert.equal(cfg.port, 9999);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

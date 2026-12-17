@@ -107,6 +107,7 @@ export class ScreenServer {
   private startGeneration = 0;
   private pendingOwnerId: string | null = null;
   private tunnelWebRtcFailedOwners = new Set<string>();
+  private pendingRemoteCandidates: Array<{ ownerId: string; candidate: string; mid: string }> = [];
 
   constructor(cfg: Config, bind: Win32Bindings) {
     this.cfg = cfg;
@@ -225,8 +226,21 @@ export class ScreenServer {
     return this.lastCursor;
   }
 
-  addRemoteCandidate(candidate: string, mid = '0'): void {
-    this.session?.webrtc?.addRemoteCandidate(candidate, mid);
+  addRemoteCandidate(candidate: string, mid = '0', ownerId?: string): void {
+    if (!candidate) return;
+    if (this.session?.webrtc && (!ownerId || this.session.ownerId === ownerId)) {
+      this.session.webrtc.addRemoteCandidate(candidate, mid);
+      return;
+    }
+    if (this.pendingOwnerId && (!ownerId || this.pendingOwnerId === ownerId)) {
+      if (this.pendingRemoteCandidates.length < 64) {
+        this.pendingRemoteCandidates.push({
+          ownerId: ownerId ?? this.pendingOwnerId,
+          candidate,
+          mid,
+        });
+      }
+    }
   }
 
   private ensureCursorInRect(rect: { x: number; y: number; width: number; height: number }): void {
@@ -285,6 +299,7 @@ export class ScreenServer {
     }
     const gen = ++this.startGeneration;
     this.pendingOwnerId = ownerId;
+    this.pendingRemoteCandidates = this.pendingRemoteCandidates.filter((c) => c.ownerId === ownerId);
     let webrtc: WebRtcScreenSession | null = null;
     try {
       attachToInteractiveDesktop(this.bind);
@@ -479,6 +494,13 @@ export class ScreenServer {
       };
       sessionRef = session;
       this.session = session;
+      if (webrtc && this.pendingRemoteCandidates.length > 0) {
+        const queued = this.pendingRemoteCandidates.filter((c) => c.ownerId === ownerId);
+        this.pendingRemoteCandidates = [];
+        for (const item of queued) {
+          webrtc.addRemoteCandidate(item.candidate, item.mid);
+        }
+      }
 
       let encDetail: string;
       if (webrtc) {
@@ -794,6 +816,7 @@ export class ScreenServer {
   stop(reason: string): boolean {
     this.startGeneration += 1;
     this.pendingOwnerId = null;
+    this.pendingRemoteCandidates = [];
     const s = this.session;
     if (!s) return false;
     this.session = null;
@@ -810,6 +833,7 @@ export class ScreenServer {
   stopIfOwner(ownerId: string, reason = 'client disconnected'): boolean {
     if (!ownerId) return false;
     this.tunnelWebRtcFailedOwners.delete(ownerId);
+    this.pendingRemoteCandidates = this.pendingRemoteCandidates.filter((c) => c.ownerId !== ownerId);
     if (this.pendingOwnerId === ownerId) {
       this.startGeneration += 1;
       this.pendingOwnerId = null;

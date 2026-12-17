@@ -1,8 +1,12 @@
 {
   "en": [
-    "Collapsed the Trackpad Cursor Speed panel by default so the PC touch surface gets maximum space for mouse control, while keeping sensitivity settings accessible in 1 tap."
+    "WebRTC H.264 Screen Share now works outside LAN (mobile data / tunnel) with STUN/TURN support, trickle ICE, automatic ICE Restart on antenna handovers, and a 100–250 ms jitter buffer for smoother video playback.",
+    "Adaptive H.264 bitrate (ABR) adjusts video quality dynamically between 600 and 3800 kbps based on live packet loss, RTT, and jitter reports.",
+    "PC Screen Share audio outside LAN now streams in 80 kbps Opus over WebRTC UDP (~90% less bandwidth than raw PCM over WebSocket TCP), keeping ping and controls responsive."
   ],
   "pt-BR": [
-    "Painel de velocidade do cursor do Trackpad agora inicia recolhido por padrão para dar o máximo de espaço à área tátil do mouse, mantendo o ajuste acessível com 1 toque."
+    "Screenshare em WebRTC H.264 agora funciona fora da LAN (dados móveis / túnel) com suporte a STUN/TURN, trickle ICE, ICE Restart automático em trocas de antena e jitter buffer de 100–250 ms para assistir vídeo com estabilidade.",
+    "Bitrate adaptativo (ABR) ajusta o H.264 dinamicamente entre 600 e 3800 kbps conforme perda de pacotes, RTT e jitter em tempo real.",
+    "Áudio do Screenshare fora da LAN agora vai em Opus 80 kbps pelo WebRTC UDP (~90% menos banda que PCM cru no WebSocket TCP), mantendo o ping e o controle responsivos."
   ]
 }

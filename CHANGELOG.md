@@ -2,6 +2,16 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.16.0] - 2026-12-17
+
+### Added
+- **WebRTC H.264 Over Mobile Data / Tunnel (`config.ts`, `protocol.ts`, `webrtc.ts`, `screenServer.ts`, `wsServer.ts`, `NuvioConnection.kt`, `ScreenStreamController.kt`):** Enabled WebRTC H.264 Screen Share outside LAN with configurable STUN/TURN `iceServers` (defaulting to Cloudflare/Google STUN plus optional `config.json` or `NUVIO_TURN_*` TURN), bidirectional trickle ICE (`webrtc_candidate`), automatic ICE Restart on cellular handovers, and a 100–250 ms adaptive jitter buffer for smoother mobile video playback.
+- **Adaptive H.264 Bitrate Control (ABR) (`adaptiveBitrate.ts`, `screenServer.ts`, `ScreenStreamController.kt`, `adaptive-bitrate.test.js`):** Added an asymmetric AIMD bitrate controller (`600`–`3800 kbps`) driven by 2-second Android WebRTC `getStats()` reports (packet loss, RTT, and jitter) so remote video steps down smoothly on weak cellular signal and recovers automatically when signal stabilizes.
+- **Opus Audio Over WebRTC UDP (`opusTranscoder.ts`, `webrtc.ts`, `screenServer.ts`, `ScreenStreamController.kt`):** Added real-time 80 kbps Opus audio transcoding over the WebRTC session when streaming outside LAN (~90% less audio bandwidth than raw PCM over WebSocket TCP), keeping the WebSocket free for control/ping while preserving automatic WebSocket audio fallback on MJPEG.
+
+### Changed
+- **Tunnel Audio Buffer Cap (`wsServer.ts`):** Lowered the WebSocket audio backpressure cap from `448 KB` to `64 KB` on tunnel sessions to prevent multi-second latency buildup on congested mobile networks.
+
 ## [0.15.1] - 2026-12-09
 
 ### Fixed

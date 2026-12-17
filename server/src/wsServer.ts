@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import * as ws from 'ws';
-import { Config, saveUserConfig } from './config';
+import { Config, resolveIceServers, saveUserConfig } from './config';
 import { error, info, warn } from './logger';
 import { ClientMessage, ServerMessage, parseClientMessage, ScreenName } from './protocol';
 import { ScreenStateMachine } from './state';
@@ -239,11 +239,19 @@ export class CompanionServer {
     this.screen.setAudioCb((ownerId, pcmPacket) => {
       for (const s of this.sockets) {
         if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsScreen && ownerId && socketId(s) === ownerId) {
-          // Keep higher send-buffer headroom for audio so playback never stutters during 1080p streaming.
-          const maxAudioBuffered = s._isTunnel ? 448 * 1024 : 1024 * 1024;
+          // Keep higher send-buffer headroom on LAN, and tight headroom on tunnel to avoid mobile bufferbloat.
+          const maxAudioBuffered = s._isTunnel ? 64 * 1024 : 1024 * 1024;
           if (s.bufferedAmount < maxAudioBuffered) {
             s.send(pcmPacket, { binary: true });
           }
+        }
+      }
+    });
+    this.screen.setIceCandidateCb?.((ownerId, candidate, mid) => {
+      for (const s of this.sockets) {
+        if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsScreen && ownerId && socketId(s) === ownerId) {
+          this.reply(s, { type: 'webrtc_candidate', candidate, mid });
+          break;
         }
       }
     });
@@ -1499,6 +1507,7 @@ export class CompanionServer {
           tunnelUrl: this.tunnel?.getUrl() ?? null,
           tunnelStatus: this.tunnel ? this.tunnel.getStatus() : 'off',
           tunnelError: this.tunnel?.getError() ?? null,
+          iceServers: resolveIceServers(this.cfg),
         };
         this.reply(socket, msgOut);
         if (this.bridge) {
@@ -1812,6 +1821,14 @@ export class CompanionServer {
         return;
       case 'webrtc_candidate':
         this.screen.addRemoteCandidate(msg.candidate, msg.mid ?? '0');
+        return;
+      case 'webrtc_stats':
+        this.screen.reportWebRtcStats?.(socketId(socket), {
+          lossPct: Number(msg.lossPct) || 0,
+          rttMs: Number(msg.rttMs) || 0,
+          jitterMs: Number(msg.jitterMs) || 0,
+          ...(typeof msg.fps === 'number' && Number.isFinite(msg.fps) ? { fps: msg.fps } : {}),
+        });
         return;
       case 'window': {
         const outcome = await this.injector.handleWindowAction(msg.action);

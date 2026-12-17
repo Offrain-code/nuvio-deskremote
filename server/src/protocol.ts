@@ -357,6 +357,7 @@ export type ClientMessage =
   | { type: 'audio_mixer_set_output'; deviceId: string }
   | { type: 'screen_webrtc_state'; live: boolean }
   | { type: 'webrtc_candidate'; candidate: string; mid?: string }
+  | { type: 'webrtc_stats'; lossPct: number; rttMs: number; jitterMs: number; fps?: number }
   | { type: 'window'; action: WindowAction }
   | { type: 'clipboard_set'; text: string }
   | { type: 'clipboard_get' }
@@ -395,8 +396,14 @@ export type ClientMessage =
 
 export type TunnelStatus = 'off' | 'downloading' | 'starting' | 'active' | 'error';
 
+export interface IceServerEntry {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
 export type ServerMessage =
-  | { type: 'welcome'; server: string; version: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; pairedToken?: string }
+  | { type: 'welcome'; server: string; version: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; pairedToken?: string; iceServers?: IceServerEntry[] }
   | { type: 'tunnel'; url: string; status?: TunnelStatus; error?: string | null }
   | { type: 'pong'; clientTs?: number }
   | { type: 'clipboard_data'; text: string }
@@ -410,6 +417,7 @@ export type ServerMessage =
   | { type: 'audio_mixer_state'; outputs: AudioOutputDevice[]; sessions: AudioAppSession[] }
   | { type: 'screen_frame'; data: string; width: number; height: number; monitor?: number; ts: number }
   | { type: 'webrtc_answer'; sdp: string }
+  | { type: 'webrtc_candidate'; candidate: string; mid: string }
   | { type: 'log_event'; tag: string; line: string; ts: string }
   | { type: 'nuvio_bridge'; status: NuvioBridgeStatus; pcName: string | null; nowPlaying: NuvioNowPlaying | null; sources: NuvioSourceList | null; wake?: NuvioWakeInfo | null; liveTv?: NuvioLiveTvScreen | null; tonight?: NuvioTonightScreen | null }
   | { type: 'nuvio_bridge_pair_result'; ok: boolean; error?: string; pcName?: string }

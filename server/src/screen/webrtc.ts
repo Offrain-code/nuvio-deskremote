@@ -2,6 +2,7 @@ import * as ndc from 'node-datachannel';
 import { info, warn } from '../logger';
 import * as cryptoMod from 'crypto';
 import { H264AccessUnit, H264AccessUnitParser } from './h264FrameParser';
+import { pickOpusOfferCodec } from '../cast/tvWebRtcCast';
 
 export interface WebRtcParams {
   offerSdp: string;
@@ -10,6 +11,10 @@ export interface WebRtcParams {
   height: number;
   portRangeBegin: number;
   portRangeEnd: number;
+  iceServers?: string[];
+  isTunnel?: boolean;
+  enableAudio?: boolean;
+  onLocalCandidate?: (candidate: string, mid: string) => void;
   onTrackOpen?: () => void;
   onDisconnected?: (state: string) => void;
 }
@@ -86,6 +91,8 @@ export class WebRtcScreenSession {
   private pc: ndc.PeerConnection;
   private track: ndc.Track;
   private cfg: ndc.RtpPacketizationConfig;
+  private audioTrack: ndc.Track | null;
+  private audioCfg: ndc.RtpPacketizationConfig | null;
   private readonly baseRtpTs: number;
   private readonly startPerfMs: number;
   private lastSentRtpTs = -1;
@@ -99,12 +106,16 @@ export class WebRtcScreenSession {
       throw new Error('missing offer SDP or missing m=video section');
     }
 
+    const isTunnel = Boolean(p.isTunnel);
+    const iceServers = isTunnel ? (p.iceServers ?? []) : [];
     const pc = new ndc.PeerConnection(id, {
-      iceServers: [], // LAN pairing; direct local candidates
+      iceServers,
       portRangeBegin: p.portRangeBegin,
       portRangeEnd: p.portRangeEnd,
     });
     let track: ndc.Track | null = null;
+    let audioTrack: ndc.Track | null = null;
+    let audioCfg: ndc.RtpPacketizationConfig | null = null;
     try {
       // Extract the exact video mid and H.264 payloadType from the Android offer
       const midMatch = /m=video[\s\S]*?a=mid:([^\r\n]+)/.exec(p.offerSdp);
@@ -123,10 +134,10 @@ export class WebRtcScreenSession {
 
       const cfg = new ndc.RtpPacketizationConfig(pickSsrc(id), 'nuvio-screen', codec.payloadType, 90000);
       if (playoutDelayId !== null) {
-        // playout-delay 0..0 instructs libwebrtc to render immediately without extra jitter buffering
+        // LAN: 0..0 for instant cursor response; off-LAN (tunnel/mobile): 100..250ms adaptive jitter buffer for smooth video
         cfg.playoutDelayId = playoutDelayId;
-        cfg.playoutDelayMin = 0;
-        cfg.playoutDelayMax = 0;
+        cfg.playoutDelayMin = isTunnel ? 10 : 0;
+        cfg.playoutDelayMax = isTunnel ? 25 : 0;
       }
       const packetizer = new ndc.H264RtpPacketizer('StartSequence', cfg, 1180);
       const sr = new ndc.RtcpSrReporter(cfg);
@@ -135,8 +146,36 @@ export class WebRtcScreenSession {
       sr.addToChain(nack);
       track.setMediaHandler(packetizer);
 
+      const opusCodec = p.enableAudio ? pickOpusOfferCodec(p.offerSdp) : null;
+      if (opusCodec) {
+        const audio = new ndc.Audio(opusCodec.mid, 'SendOnly');
+        audio.addOpusCodec(opusCodec.payloadType);
+        audioTrack = pc.addTrack(audio);
+        audioCfg = new ndc.RtpPacketizationConfig(
+          pickSsrc(`${id}-audio`),
+          'nuvio-screen-audio',
+          opusCodec.payloadType,
+          48000,
+        );
+        const audioPkt = new ndc.RtpPacketizer(audioCfg);
+        const audioSr = new ndc.RtcpSrReporter(audioCfg);
+        audioPkt.addToChain(audioSr);
+        audioTrack.setMediaHandler(audioPkt);
+        audioTrack.onOpen(() => {
+          info(`webrtc: audio track open (opus pt=${opusCodec.payloadType})`);
+        });
+        audioTrack.onError((msg: string) => warn(`webrtc: audio track error: ${msg}`));
+      }
+
       let sessionRef: WebRtcScreenSession | null = null;
+      let gatherCandidateCb: ((cand: string) => void) | null = null;
       pc.onGatheringStateChange((st) => info(`webrtc: gathering ${st}`));
+      pc.onLocalCandidate((candidate: string, mid: string) => {
+        if (candidate) {
+          gatherCandidateCb?.(candidate);
+          p.onLocalCandidate?.(candidate, mid || videoMid);
+        }
+      });
       track.onOpen(() => {
         info(
           `webrtc: track open (pt=${codec.payloadType}, playoutDelayId=${playoutDelayId ?? 'none'}, H.264 stream active)`,
@@ -154,19 +193,23 @@ export class WebRtcScreenSession {
 
       pc.setRemoteDescription(p.offerSdp, 'offer');
 
-      // On LAN, resolve quickly as soon as the first local candidates are gathered
-      await waitForGatheringFast(pc, 400);
+      // On LAN, resolve quickly; off-LAN, allow extra time for STUN/TURN reflexive candidates
+      await waitForGatheringFast(pc, isTunnel ? 1500 : 400, isTunnel, (cb) => {
+        gatherCandidateCb = cb;
+      });
+      gatherCandidateCb = null;
 
       const answer = pc.localDescription();
       if (!answer || !answer.sdp) {
         throw new Error('localDescription() was null after setRemoteDescription (negotiation failed)');
       }
 
-      const session = new WebRtcScreenSession(pc, track, cfg, answer);
+      const session = new WebRtcScreenSession(pc, track, cfg, audioTrack, audioCfg, answer);
       sessionRef = session;
       return session;
     } catch (err) {
       try { track?.close(); } catch { /* ignore */ }
+      try { audioTrack?.close(); } catch { /* ignore */ }
       try { pc.close(); } catch { /* ignore */ }
       throw err;
     }
@@ -176,11 +219,15 @@ export class WebRtcScreenSession {
     pc: ndc.PeerConnection,
     track: ndc.Track,
     cfg: ndc.RtpPacketizationConfig,
+    audioTrack: ndc.Track | null,
+    audioCfg: ndc.RtpPacketizationConfig | null,
     public answer: { type: string; sdp: string },
   ) {
     this.pc = pc;
     this.track = track;
     this.cfg = cfg;
+    this.audioTrack = audioTrack;
+    this.audioCfg = audioCfg;
     this.baseRtpTs = (cfg.timestamp ?? 0) >>> 0;
     this.startPerfMs = performance.now();
     this.parser = new H264AccessUnitParser((au) => this.handleAccessUnit(au));
@@ -257,6 +304,25 @@ export class WebRtcScreenSession {
     (this.cfg as { timestamp: number }).timestamp = ((this.cfg.timestamp + Math.round(90000 / Math.max(1, fps))) >>> 0);
   }
 
+  /** Feeds a 20 ms Opus packet into the negotiated WebRTC audio track (960 samples @ 48 kHz). */
+  feedOpusPacket(packet: Buffer): void {
+    if (this.closed || !this.audioTrack || !this.audioCfg || !this.audioTrack.isOpen()) return;
+    try {
+      (this.audioCfg as { timestamp: number }).timestamp = ((this.audioCfg.timestamp ?? 0) + 960) >>> 0;
+      this.audioTrack.sendMessageBinary(packet);
+    } catch {
+      // audio track closing
+    }
+  }
+
+  hasAudioTrack(): boolean {
+    return this.audioTrack !== null;
+  }
+
+  isAudioOpen(): boolean {
+    return !this.closed && Boolean(this.audioTrack?.isOpen());
+  }
+
   isOpen(): boolean {
     return !this.closed && this.track.isOpen();
   }
@@ -267,6 +333,7 @@ export class WebRtcScreenSession {
     this.lastKeyFrameAu = null;
     this.parser.reset();
     try { this.track.close(); } catch { /* already closed */ }
+    try { this.audioTrack?.close(); } catch { /* already closed */ }
     try { this.pc.close(); } catch { /* already closed */ }
   }
 }
@@ -276,8 +343,13 @@ function pickSsrc(seed: string): number {
   return (h.readUInt32LE(0) >>> 1) || 0x12345;
 }
 
-/** Waits briefly for local ICE candidate gathering without blocking on external STUN. */
-function waitForGatheringFast(pc: ndc.PeerConnection, timeoutMs: number): Promise<void> {
+/** Waits briefly for ICE candidate gathering (fast on LAN, slightly longer off-LAN for STUN/TURN). */
+function waitForGatheringFast(
+  pc: ndc.PeerConnection,
+  timeoutMs: number,
+  waitForSrflx = false,
+  registerCandidateHook?: (cb: (cand: string) => void) => void,
+): Promise<void> {
   return new Promise((resolve) => {
     if (pc.gatheringState() === 'complete') {
       resolve();
@@ -295,12 +367,20 @@ function waitForGatheringFast(pc: ndc.PeerConnection, timeoutMs: number): Promis
     pc.onGatheringStateChange((st) => {
       if (st === 'complete') finish();
     });
-    pc.onLocalCandidate(() => {
+    const onCand = (cand: string) => {
+      if (waitForSrflx && !/\btyp\s+(?:srflx|relay)\b/i.test(cand)) {
+        return;
+      }
       if (!settleAfterCandidate) {
-        settleAfterCandidate = setTimeout(finish, 80);
+        settleAfterCandidate = setTimeout(finish, waitForSrflx ? 200 : 80);
         settleAfterCandidate.unref?.();
       }
-    });
+    };
+    if (registerCandidateHook) {
+      registerCandidateHook(onCand);
+    } else {
+      pc.onLocalCandidate(onCand);
+    }
     const hardTimer = setTimeout(finish, timeoutMs);
     hardTimer.unref?.();
   });

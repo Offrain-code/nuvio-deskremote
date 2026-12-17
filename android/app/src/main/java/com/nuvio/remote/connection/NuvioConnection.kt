@@ -26,6 +26,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.InetAddress
@@ -226,9 +227,25 @@ class NuvioConnection(
     private val _videoAspect = MutableStateFlow(16f / 9f)
     val videoAspect: StateFlow<Float> = _videoAspect
 
+    data class IceServerConfig(
+        val urls: List<String>,
+        val username: String = "",
+        val credential: String = "",
+    )
+
     /** WebRTC SDP answer received from the Companion server (Screen tab). */
     private val _answerSdp = MutableStateFlow<String?>(null)
     val answerSdp: StateFlow<String?> = _answerSdp
+
+    private val _iceServers = MutableStateFlow<List<IceServerConfig>>(emptyList())
+    val iceServers: StateFlow<List<IceServerConfig>> = _iceServers
+
+    private val remoteIceCandidateListener =
+        java.util.concurrent.atomic.AtomicReference<((String, String) -> Unit)?>(null)
+
+    fun setRemoteIceCandidateListener(listener: ((candidate: String, mid: String) -> Unit)?) {
+        remoteIceCandidateListener.set(listener)
+    }
 
     /** Normalized cursor coordinates (0..1) rendered locally at 120Hz and synced with the PC. */
     private val _remoteCursor = MutableStateFlow<Triple<Float, Float, Boolean>>(Triple(0.5f, 0.5f, true))
@@ -1184,6 +1201,14 @@ class NuvioConnection(
         put("mid", mid)
     }
 
+    /** Reports periodic off-LAN WebRTC video quality stats for server-side adaptive bitrate. */
+    fun sendWebRtcStats(lossPct: Double, rttMs: Int, jitterMs: Double, fps: Int) = send("webrtc_stats") {
+        put("lossPct", lossPct)
+        put("rttMs", rttMs)
+        put("jitterMs", jitterMs)
+        put("fps", fps)
+    }
+
     /** Win32 window control actions (Apps / Screen tabs). */
     fun sendWindow(action: String) = send("window") { put("action", action) }
     fun sendWindowAction(action: String) = sendWindow(action)
@@ -1238,6 +1263,9 @@ class NuvioConnection(
                     rawError = obj.optString("tunnelError", ""),
                     clearWhenEmpty = false,
                 )
+                obj.optJSONArray("iceServers")?.let { arr ->
+                    _iceServers.value = parseIceServers(arr)
+                }
                 obj.optJSONArray("monitors")?.let { arr ->
                     for (i in 0 until arr.length()) {
                         val m = arr.optJSONObject(i) ?: continue
@@ -1303,6 +1331,7 @@ class NuvioConnection(
                 }
             }
             "webrtc_answer" -> _answerSdp.value = obj.optString("sdp")
+            "webrtc_candidate" -> handleWebRtcCandidate(obj)
             "error" -> handleErrorMessage(obj)
         }
     }
@@ -1451,5 +1480,42 @@ class NuvioConnection(
             manufacturer = obj.optString("manufacturer", "").trim().ifEmpty { null },
             model = obj.optString("model", "").trim().ifEmpty { null },
         )
+    }
+
+    private fun handleWebRtcCandidate(obj: JSONObject) {
+        val cand = obj.optString("candidate", "")
+        val mid = obj.optString("mid", "0").ifBlank { "0" }
+        if (cand.isNotBlank()) {
+            remoteIceCandidateListener.get()?.invoke(cand, mid)
+        }
+    }
+
+    private fun parseIceServers(arr: JSONArray): List<IceServerConfig> {
+        val out = ArrayList<IceServerConfig>(arr.length())
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val urlsArr = item.optJSONArray("urls")
+            val urls = buildList {
+                if (urlsArr != null) {
+                    for (j in 0 until urlsArr.length()) {
+                        val u = urlsArr.optString(j, "").trim()
+                        if (u.isNotEmpty()) add(u)
+                    }
+                } else {
+                    val single = item.optString("urls", "").trim()
+                    if (single.isNotEmpty()) add(single)
+                }
+            }
+            if (urls.isNotEmpty()) {
+                out.add(
+                    IceServerConfig(
+                        urls = urls,
+                        username = item.optString("username", "").trim(),
+                        credential = item.optString("credential", "").trim(),
+                    ),
+                )
+            }
+        }
+        return out
     }
 }

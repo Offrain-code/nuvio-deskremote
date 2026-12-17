@@ -22,6 +22,7 @@ export class OpusAudioTranscoder {
     const ff = getFfmpegPath();
     const args = [
       '-hide_banner', '-loglevel', 'error',
+      '-fflags', 'nobuffer', '-probesize', '32', '-analyzeduration', '0',
       '-f', 's16le', '-ar', '24000', '-ac', '2', '-i', 'pipe:0',
       '-c:a', 'libopus', '-b:a', `${this.bitrateKbps}k`, '-ar', '48000', '-ac', '2',
       '-frame_duration', '20', '-application', 'lowdelay',

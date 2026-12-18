@@ -6,6 +6,7 @@ const ndc = require('node-datachannel');
 const dist = path.resolve(__dirname, '..', 'dist');
 const { H264AccessUnitParser, PIPE_READ_CHUNK_SIZE } = require(path.join(dist, 'screen', 'h264FrameParser.js'));
 const { resolveH264StreamCodec } = require(path.join(dist, 'screen', 'encoder.js'));
+const { shouldMarkTunnelWebRtcFailed } = require(path.join(dist, 'screen', 'screenServer.js'));
 const { pickH264OfferCodec, pickPlayoutDelayExtId, WebRtcScreenSession } = require(
   path.join(dist, 'screen', 'webrtc.js'),
 );
@@ -202,4 +203,11 @@ test('H264AccessUnitParser splits consecutive frames without AUD via first_mb_in
 test('resolveH264StreamCodec selects zerolatency libx264 without GPU frame queue', async () => {
   const codec = await resolveH264StreamCodec();
   assert.equal(codec, 'libx264');
+});
+
+test('shouldMarkTunnelWebRtcFailed never bans WebRTC after TURN already reached live state', () => {
+  assert.equal(shouldMarkTunnelWebRtcFailed(true, false), true);
+  assert.equal(shouldMarkTunnelWebRtcFailed(true, true), false);
+  assert.equal(shouldMarkTunnelWebRtcFailed(false, false), false);
+  assert.equal(shouldMarkTunnelWebRtcFailed(false, true), false);
 });

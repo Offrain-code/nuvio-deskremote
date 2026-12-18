@@ -141,7 +141,7 @@ export class AudioLoopbackStreamer {
     }
   }
 
-  public stop(): void {
+  public stop(restorePcSpeakers = true): void {
     const wasActive = this.running || this.proc !== null;
     this.running = false;
     this.remainder = Buffer.alloc(0);
@@ -154,7 +154,7 @@ export class AudioLoopbackStreamer {
         // ignore
       }
     }
-    if (!wasActive || process.platform === 'linux') return;
+    if (!restorePcSpeakers || !wasActive || process.platform === 'linux') return;
     // Restore PC speaker audio only if capture was active (helper preserves user pre-mute state)
     const binPath = AudioLoopbackStreamer.resolveHelperPath();
     if (fs.existsSync(binPath)) {

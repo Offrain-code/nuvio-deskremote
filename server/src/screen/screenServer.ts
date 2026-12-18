@@ -65,13 +65,19 @@ interface ScreenSession {
   hasFrame: boolean;
   startupTimer: NodeJS.Timeout | null;
   fallbackTimer: NodeJS.Timeout | null;
+  disconnectGraceTimer: NodeJS.Timeout | null;
   webrtcLive: boolean;
+  webrtcEverLive: boolean;
   mjpeg: MjpegEncoder;
   worker: Worker | null;
   audio: AudioLoopbackStreamer | null;
   opus: OpusAudioTranscoder | null;
   webrtc: WebRtcScreenSession | null;
   abr: AdaptiveBitrateController | null;
+}
+
+export function shouldMarkTunnelWebRtcFailed(isTunnel: boolean, webrtcEverLive: boolean): boolean {
+  return isTunnel && !webrtcEverLive;
 }
 
 export function profileBitrateKbps(profile: ScreenProfile, isTunnel = false): number {
@@ -136,7 +142,7 @@ export class ScreenServer {
     const s = this.session;
     if (!s) return;
     if (enabled) {
-      if (s.isTunnel && s.webrtc?.hasAudioTrack() && !s.opus) {
+      if (s.isTunnel && s.webrtc?.hasAudioTrack() && !s.mjpeg.isRunning() && !s.opus) {
         s.opus = new OpusAudioTranscoder((opusPkt) => {
           if (this.session === s && this.audioEnabled) {
             s.webrtc?.feedOpusPacket(opusPkt);
@@ -153,7 +159,7 @@ export class ScreenServer {
       s.audio.start();
       info('screen: PC loopback audio enabled for Screen Share');
     } else {
-      s.audio?.stop();
+      s.audio?.stop(true);
       s.opus?.stop();
       s.opus = null;
       info('screen: PC loopback audio muted for Screen Share');
@@ -270,6 +276,7 @@ export class ScreenServer {
     ownerId: string,
     monitorIndex?: number | string,
     isTunnel?: boolean,
+    audioEnabled?: boolean,
   ): Promise<{ ok: boolean; detail: string; answerSdp?: string }> {
     let monIdx = this.currentMonitor;
     if (typeof monitorIndex === 'number' && Number.isFinite(monitorIndex)) {
@@ -280,6 +287,9 @@ export class ScreenServer {
     }
     this.currentMonitor = monIdx;
     const onTunnel = Boolean(isTunnel);
+    if (typeof audioEnabled === 'boolean') {
+      this.audioEnabled = audioEnabled;
+    }
 
     if (
       this.session &&
@@ -290,12 +300,17 @@ export class ScreenServer {
       (this.session.mjpeg.isRunning() || this.session.h264.isRunning()) &&
       !offerSdp
     ) {
+      this.setAudioEnabled(this.audioEnabled);
       this.statusCb?.('running', profile, this.session.webrtcLive ? 'webrtc-h264' : 'mjpeg', monIdx);
       return { ok: true, detail: 'already-running' };
     }
 
     if (this.session) {
-      this.stop('replacing previous session (new screen_start)');
+      // Suppress transient "stopped" broadcast and keep PC speakers muted when audio continues into the new monitor/profile.
+      this.stop('replacing previous session (new screen_start)', {
+        silentStatus: true,
+        restorePcSpeakers: !this.audioEnabled,
+      });
     }
     const gen = ++this.startGeneration;
     this.pendingOwnerId = ownerId;
@@ -356,6 +371,12 @@ export class ScreenServer {
             onTrackOpen: () => {
               const cur = sessionRef;
               if (!cur || this.session !== cur) return;
+              cur.webrtcEverLive = true;
+              this.tunnelWebRtcFailedOwners.delete(cur.ownerId);
+              if (cur.disconnectGraceTimer) {
+                clearTimeout(cur.disconnectGraceTimer);
+                cur.disconnectGraceTimer = null;
+              }
               // Track open: re-arm fallback timeout while waiting for the first decoded frame on the client
               if (cur.fallbackTimer) {
                 clearTimeout(cur.fallbackTimer);
@@ -375,15 +396,26 @@ export class ScreenServer {
               const cur = sessionRef;
               if (!cur || this.session !== cur || !cur.webrtc) return;
               cur.webrtcLive = false;
-              if (!cur.mjpeg.isRunning() && !cur.fallbackTimer && (st === 'failed' || st === 'disconnected')) {
-                warn(`screen: WebRTC ${st}; stopping H.264 and enabling MJPEG fallback`);
-                if (cur.isTunnel) {
-                  this.markTunnelWebRtcFailed(cur.ownerId);
-                  cur.opus?.stop();
-                  cur.opus = null;
+              if (cur.mjpeg.isRunning()) return;
+              if (st === 'disconnected' && cur.webrtcEverLive) {
+                // Transient disconnect or monitor switch in progress (~80ms before new screen_start):
+                // wait briefly before falling back, and never ban WebRTC when TURN already succeeded.
+                if (!cur.disconnectGraceTimer) {
+                  cur.disconnectGraceTimer = setTimeout(() => {
+                    cur.disconnectGraceTimer = null;
+                    if (this.session !== cur || cur.webrtcLive || cur.mjpeg.isRunning() || cur.webrtc?.isOpen()) {
+                      return;
+                    }
+                    warn('screen: WebRTC remained disconnected after grace period; stopping H.264 and enabling MJPEG fallback');
+                    this.teardownWebRtcToMjpeg(cur);
+                  }, 1200);
+                  cur.disconnectGraceTimer.unref?.();
                 }
-                this.stopH264Only(cur);
-                this.ensureMjpegFallback(cur);
+                return;
+              }
+              if (!cur.fallbackTimer && (st === 'failed' || st === 'disconnected')) {
+                warn(`screen: WebRTC ${st}; stopping H.264 and enabling MJPEG fallback`);
+                this.teardownWebRtcToMjpeg(cur);
               }
             },
           });
@@ -447,8 +479,8 @@ export class ScreenServer {
       if (this.audioEnabled) {
         if (onTunnel && webrtc?.hasAudioTrack()) {
           opus = new OpusAudioTranscoder((opusPkt) => {
-            if (this.session && this.session.ownerId === ownerId && this.audioEnabled) {
-              this.session.webrtc?.feedOpusPacket(opusPkt);
+            if (this.session === sessionRef && this.audioEnabled) {
+              sessionRef?.webrtc?.feedOpusPacket(opusPkt);
             }
           });
           opus.start();
@@ -484,7 +516,9 @@ export class ScreenServer {
         hasFrame: false,
         startupTimer: null,
         fallbackTimer: null,
+        disconnectGraceTimer: null,
         webrtcLive: false,
+        webrtcEverLive: false,
         mjpeg: new MjpegEncoder(),
         worker: null,
         audio,
@@ -511,13 +545,7 @@ export class ScreenServer {
           session.fallbackTimer = null;
           if (this.session === session && !session.webrtcLive && !session.mjpeg.isRunning()) {
             warn(`screen: WebRTC still has no confirmed frame after ${fallbackMs}ms; enabling MJPEG fallback`);
-            if (session.isTunnel) {
-              this.markTunnelWebRtcFailed(session.ownerId);
-              this.stopH264Only(session);
-              session.opus?.stop();
-              session.opus = null;
-            }
-            this.ensureMjpegFallback(session);
+            this.teardownWebRtcToMjpeg(session);
           }
         }, fallbackMs);
         session.fallbackTimer.unref?.();
@@ -561,6 +589,11 @@ export class ScreenServer {
         clearTimeout(s.fallbackTimer);
         s.fallbackTimer = null;
       }
+      if (s.disconnectGraceTimer) {
+        clearTimeout(s.disconnectGraceTimer);
+        s.disconnectGraceTimer = null;
+      }
+      s.webrtcEverLive = true;
       if (!s.webrtcLive) {
         s.webrtcLive = true;
         this.tunnelWebRtcFailedOwners.delete(ownerId);
@@ -572,6 +605,26 @@ export class ScreenServer {
       s.webrtcLive = false;
       this.ensureMjpegFallback(s);
     }
+  }
+
+  private teardownWebRtcToMjpeg(session: ScreenSession): void {
+    if (this.session !== session) return;
+    if (session.disconnectGraceTimer) {
+      clearTimeout(session.disconnectGraceTimer);
+      session.disconnectGraceTimer = null;
+    }
+    if (shouldMarkTunnelWebRtcFailed(session.isTunnel, session.webrtcEverLive)) {
+      this.markTunnelWebRtcFailed(session.ownerId);
+    }
+    if (session.isTunnel) {
+      this.stopH264Only(session);
+      session.opus?.stop();
+      session.opus = null;
+      const oldRtc = session.webrtc;
+      session.webrtc = null;
+      oldRtc?.close();
+    }
+    this.ensureMjpegFallback(session);
   }
 
   private ensureMjpegFallback(session: ScreenSession): void {
@@ -796,6 +849,10 @@ export class ScreenServer {
       clearTimeout(session.fallbackTimer);
       session.fallbackTimer = null;
     }
+    if (session.disconnectGraceTimer) {
+      clearTimeout(session.disconnectGraceTimer);
+      session.disconnectGraceTimer = null;
+    }
     this.stopH264Only(session);
     this.stopMjpegOnly(session);
     const w = session.worker;
@@ -813,7 +870,7 @@ export class ScreenServer {
   }
 
   /** Stops immediately (Screen tab closed or WebSocket disconnected). */
-  stop(reason: string): boolean {
+  stop(reason: string, opts?: { silentStatus?: boolean; restorePcSpeakers?: boolean }): boolean {
     this.startGeneration += 1;
     this.pendingOwnerId = null;
     this.pendingRemoteCandidates = [];
@@ -821,11 +878,13 @@ export class ScreenServer {
     if (!s) return false;
     this.session = null;
     this.stopSessionCaptureOnly(s);
-    s.audio?.stop();
+    s.audio?.stop(opts?.restorePcSpeakers ?? true);
     s.opus?.stop();
     s.opus = null;
     s.webrtc?.close();
-    this.emit('stopped', s.profile, reason);
+    if (!opts?.silentStatus) {
+      this.emit('stopped', s.profile, reason);
+    }
     info(`screen: stopped (${reason})`);
     return true;
   }

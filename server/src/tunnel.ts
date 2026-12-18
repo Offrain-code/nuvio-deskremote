@@ -75,6 +75,7 @@ export class TunnelManager {
   private status: TunnelStatus = 'off';
   private errorCode: string | null = null;
   private stopped = false;
+  private generation = 0;
   private restartTimer: NodeJS.Timeout | null = null;
   private readonly port: number;
   private readonly onUpdateCallback: (snapshot: TunnelSnapshot) => void;
@@ -105,12 +106,24 @@ export class TunnelManager {
   }
 
   public start(): void {
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    if (this.proc) {
+      const old = this.proc;
+      this.proc = null;
+      try { old.kill(); } catch { /* ignore */ }
+    }
+    this.generation += 1;
+    const gen = this.generation;
     this.stopped = false;
     this.errorCode = null;
-    void this.ensureAndSpawn();
+    void this.ensureAndSpawn(gen);
   }
 
   public stop(): void {
+    this.generation += 1;
     this.stopped = true;
     this.url = null;
     this.status = 'off';
@@ -189,8 +202,8 @@ export class TunnelManager {
     return null;
   }
 
-  private async ensureAndSpawn(): Promise<void> {
-    if (this.stopped) return;
+  private async ensureAndSpawn(gen: number): Promise<void> {
+    if (this.stopped || gen !== this.generation) return;
     let exe = this.resolveCloudflaredExe();
     if (!exe) {
       const spec = resolveCloudflaredDownloadSpec();
@@ -203,17 +216,17 @@ export class TunnelManager {
       info(`tunnel: ${spec.binName} not found locally; downloading pinned ${CLOUDFLARED_PINNED_VERSION} (${spec.assetName})`);
       try {
         exe = await this.downloadCloudflared(spec);
-        if (this.stopped) return;
+        if (this.stopped || gen !== this.generation) return;
         info(`tunnel: cloudflared downloaded to ${exe}`);
       } catch (err) {
-        if (this.stopped) return;
+        if (this.stopped || gen !== this.generation) return;
         warn(`tunnel: failed to download cloudflared: ${(err as Error).message}`);
         this.emitState('error', null, 'download_failed');
         return;
       }
     }
-    if (this.stopped) return;
-    this.spawnTunnel(exe);
+    if (this.stopped || gen !== this.generation) return;
+    this.spawnTunnel(exe, gen);
   }
 
   private downloadCloudflared(spec: CloudflaredDownloadSpec): Promise<string> {
@@ -346,8 +359,8 @@ export class TunnelManager {
     return follow(spec.url, 0);
   }
 
-  private spawnTunnel(exe: string): void {
-    if (this.stopped) return;
+  private spawnTunnel(exe: string, gen: number): void {
+    if (this.stopped || gen !== this.generation) return;
     this.emitState('starting', null, null);
 
     try {
@@ -362,6 +375,7 @@ export class TunnelManager {
       this.proc = child;
 
       const parseChunk = (chunk: Buffer) => {
+        if (this.proc !== child || gen !== this.generation) return;
         const text = chunk.toString('utf8');
         const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
         if (match && match[0]) {
@@ -377,7 +391,7 @@ export class TunnelManager {
       child.stderr?.on('data', parseChunk);
 
       child.on('error', (err) => {
-        if (this.proc !== child) return;
+        if (this.proc !== child || gen !== this.generation) return;
         const errCode = (err as NodeJS.ErrnoException).code;
         if (errCode === 'ENOENT') {
           this.stopped = true;
@@ -391,12 +405,15 @@ export class TunnelManager {
       });
 
       child.on('close', (code) => {
-        if (this.proc !== child) return;
+        if (this.proc !== child || gen !== this.generation) return;
         this.proc = null;
         if (!this.stopped) {
           warn(`tunnel: cloudflared exited (code=${code ?? '?'}); restarting in 5s`);
           this.emitState('starting', null, null);
-          this.restartTimer = setTimeout(() => void this.ensureAndSpawn(), 5000);
+          this.restartTimer = setTimeout(() => {
+            this.restartTimer = null;
+            void this.ensureAndSpawn(gen);
+          }, 5000);
           this.restartTimer.unref?.();
         }
       });

@@ -1,10 +1,12 @@
 {
   "en": [
-    "Fixed WebRTC TURN trickle ICE race conditions on both server and Android: buffered early ICE candidates before session/answer setup, waited for TURN relay candidates in answer SDP, and normalized candidate prefixes so 4G/5G WebRTC H.264 + Opus connects reliably over Cloudflare TURN.",
-    "Made config.json parsing tolerant to UTF-8 BOM so Windows edits never prevent Companion startup."
+    "Hardware volume buttons and Private Listening volume controls now adjust the phone's local media volume (STREAM_MUSIC) whenever PC audio is playing on the phone, preventing accidental PC speaker unmute while keeping PC volume control active when phone audio is off.",
+    "Switched Android WebRTC audio output to stereo USAGE_MEDIA with live mute/unmute toggling and fixed the --unmute race when switching monitors so PC speakers stay silent.",
+    "Fixed 10 WebRTC/TURN, reconnection, and stability bugs: monitor switches over 4G no longer drop Cloudflare TURN to MJPEG, ICE Restart and Wi-Fi/4G handovers recover cleanly without black screens, rapid switches drop stale answers via reqId, and Private Listening notifications now open the Screen tab directly."
   ],
   "pt-BR": [
-    "Corrigidas as corridas de trickle ICE no WebRTC TURN no servidor e no Android: candidatos antecipados agora são enfileirados antes do answer/setRemoteDescription e o servidor aguarda candidatos relay TURN no answer SDP, garantindo conexão WebRTC H.264 + Opus no 4G/5G via Cloudflare TURN.",
-    "Leitura do config.json agora ignora UTF-8 BOM automaticamente para evitar falhas no boot após edição no Windows."
+    "Os botões físicos de volume do celular e os controles da Escuta Privada agora ajustam o volume local de mídia do celular (STREAM_MUSIC) sempre que o som do PC estiver tocando no celular, evitando desmutar o PC por acidente e mantendo o controle do PC quando o som no celular estiver desligado.",
+    "Áudio WebRTC no Android migrado para saída de mídia estéreo (USAGE_MEDIA) com ligar/desligar em tempo real e correção da corrida de --unmute na troca de monitor para o som não vazar nos alto-falantes do PC.",
+    "Corrigidos 10 bugs de WebRTC/TURN, reconexão e estabilidade: troca de monitor no 4G mantém Cloudflare TURN sem cair para MJPEG, ICE Restart e alternância Wi-Fi/4G recuperam sem tela preta, trocas rápidas descartam respostas atrasadas via reqId e a notificação da Escuta Privada agora abre direto a aba Tela."
   ]
 }

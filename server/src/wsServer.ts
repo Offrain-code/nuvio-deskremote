@@ -114,6 +114,7 @@ interface SocketWithMeta extends ws.WebSocket {
   _lastCursorPushMs?: number;
   _remoteAddr?: string;
   _authTimer?: NodeJS.Timeout;
+  _iceFingerprint?: string;
 }
 
 /** WebSocket + UDP Discovery + HTTP Pairing server: LAN listener (+ optional loopback + Cloudflare Tunnel) and message routing. */
@@ -1170,10 +1171,10 @@ export class CompanionServer {
   }
 
   /** Stops Private Listening loopback capture if active (optionally scoped to ownerId). */
-  private stopPrivateAudio(ownerId?: string, reason = 'stopped'): void {
+  private stopPrivateAudio(ownerId?: string, reason = 'stopped', restorePcSpeakers = true): void {
     if (ownerId && this.privateAudioOwnerId !== ownerId) return;
     const wasActive = this.privateAudio !== null || this.privateAudioOwnerId !== null;
-    this.privateAudio?.stop();
+    this.privateAudio?.stop(restorePcSpeakers);
     this.privateAudio = null;
     this.privateAudioOwnerId = null;
     for (const s of this.sockets) {
@@ -1397,12 +1398,20 @@ export class CompanionServer {
         clearTimeout(socket._authTimer);
         socket._authTimer = undefined;
       }
-      if (socket._authed) {
-        this.injector.releaseHeldMouseButtons();
-      }
+      const wasAuthed = Boolean(socket._authed);
       socket._wantsScreen = false;
       socket._wantsPrivateAudio = false;
       this.sockets.delete(socket);
+      let hasOtherAuthed = false;
+      for (const s of this.sockets) {
+        if (s.readyState === ws.WebSocket.OPEN && s._authed) {
+          hasOtherAuthed = true;
+          break;
+        }
+      }
+      if (wasAuthed && !hasOtherAuthed) {
+        this.injector.releaseHeldMouseButtons();
+      }
       this.rebuildAuthorizedClientIps();
       this.screen.stopIfOwner(id);
       this.stopPrivateAudio(id, 'client disconnected');
@@ -1497,6 +1506,8 @@ export class CompanionServer {
         const monitors = GdiCapture.listMonitors(this.injector.getBind());
         this.cachedMonitors = monitors;
         this.cachedMonitorsAt = Date.now();
+        const iceServers = await resolveIceServersAsync(this.cfg);
+        socket._iceFingerprint = JSON.stringify(iceServers);
         const msgOut: ServerMessage = {
           type: 'welcome',
           server: SERVER_NAME,
@@ -1507,7 +1518,7 @@ export class CompanionServer {
           tunnelUrl: this.tunnel?.getUrl() ?? null,
           tunnelStatus: this.tunnel ? this.tunnel.getStatus() : 'off',
           tunnelError: this.tunnel?.getError() ?? null,
-          iceServers: await resolveIceServersAsync(this.cfg),
+          iceServers,
         };
         this.reply(socket, msgOut);
         if (this.bridge) {
@@ -1663,11 +1674,17 @@ export class CompanionServer {
         return;
       }
       case 'screen_start': {
-        this.stopPrivateAudio(undefined, 'switched to Screen Share');
+        const keepAudio = typeof msg.audio === 'boolean' ? msg.audio : true;
+        this.stopPrivateAudio(undefined, 'switched to Screen Share', !keepAudio);
         for (const s of this.sockets) s._wantsScreen = false;
         socket._wantsScreen = true;
-        if (typeof msg.audio === 'boolean') {
-          this.screen.setAudioEnabled(msg.audio);
+        if (socket._isTunnel) {
+          const freshIce = await resolveIceServersAsync(this.cfg);
+          const fp = JSON.stringify(freshIce);
+          if (fp !== socket._iceFingerprint) {
+            socket._iceFingerprint = fp;
+            this.reply(socket, { type: 'ice_servers', iceServers: freshIce });
+          }
         }
         const result = await this.screen.start(
           msg.profile,
@@ -1675,6 +1692,7 @@ export class CompanionServer {
           socketId(socket),
           msg.monitor,
           socket._isTunnel,
+          msg.audio,
         );
         if (!result.ok) {
           if (result.detail === 'superseded by newer screen_start or stop') {
@@ -1686,7 +1704,8 @@ export class CompanionServer {
         }
         this.sendCursorPacket(socket, true);
         if (result.answerSdp) {
-          this.reply(socket, { type: 'webrtc_answer', sdp: result.answerSdp });
+          const reqId = typeof msg.reqId === 'number' && Number.isFinite(msg.reqId) ? msg.reqId : undefined;
+          this.reply(socket, { type: 'webrtc_answer', sdp: result.answerSdp, ...(reqId !== undefined ? { reqId } : {}) });
         }
         return;
       }

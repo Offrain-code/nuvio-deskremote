@@ -342,7 +342,7 @@ export type ClientMessage =
   | { type: 'type'; text: string }
   | { type: 'mouse'; move?: { dx: number; dy: number }; abs?: { nx: number; ny: number; monitor?: number }; click?: MouseButton; doubleClick?: MouseButton; down?: MouseButton; up?: MouseButton; scroll?: number; zoom?: number }
   | { type: 'state'; screen: ScreenName }
-  | { type: 'screen_start'; profile: ScreenProfile; offer?: string; monitor?: number; audio?: boolean }
+  | { type: 'screen_start'; profile: ScreenProfile; offer?: string; monitor?: number; audio?: boolean; reqId?: number }
   | { type: 'screen_stop' }
   | { type: 'screen_audio'; enabled: boolean }
   | { type: 'cast_discover' }
@@ -416,8 +416,9 @@ export type ServerMessage =
   | { type: 'pc_open_url_result'; ok: boolean; error?: string }
   | { type: 'audio_mixer_state'; outputs: AudioOutputDevice[]; sessions: AudioAppSession[] }
   | { type: 'screen_frame'; data: string; width: number; height: number; monitor?: number; ts: number }
-  | { type: 'webrtc_answer'; sdp: string }
+  | { type: 'webrtc_answer'; sdp: string; reqId?: number }
   | { type: 'webrtc_candidate'; candidate: string; mid: string }
+  | { type: 'ice_servers'; iceServers: IceServerEntry[] }
   | { type: 'log_event'; tag: string; line: string; ts: string }
   | { type: 'nuvio_bridge'; status: NuvioBridgeStatus; pcName: string | null; nowPlaying: NuvioNowPlaying | null; sources: NuvioSourceList | null; wake?: NuvioWakeInfo | null; liveTv?: NuvioLiveTvScreen | null; tonight?: NuvioTonightScreen | null }
   | { type: 'nuvio_bridge_pair_result'; ok: boolean; error?: string; pcName?: string }

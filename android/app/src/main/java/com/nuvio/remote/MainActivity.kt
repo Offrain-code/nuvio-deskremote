@@ -3,6 +3,7 @@ package com.nuvio.remote
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -19,6 +20,7 @@ import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.NuvioConnection
 import com.nuvio.remote.connection.NuvioTab
+import com.nuvio.remote.connection.PrivateListeningState
 import com.nuvio.remote.connection.ScreenProfile
 import com.nuvio.remote.connection.WifiLatencyLock
 import com.nuvio.remote.data.AppPrefs
@@ -73,6 +75,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         initializeServices()
         requestNotificationPermissionIfNeeded()
 
@@ -266,7 +269,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (::conn.isInitialized && (activeTab == NuvioTab.REMOTE || activeTab == NuvioTab.SCREEN)) {
+        val routeToPc = ::conn.isInitialized && shouldRouteHardwareVolumeToPc(
+            activeTab = activeTab,
+            screenAudioEnabled = conn.screenAudioEnabled.value,
+            privateListeningActive = conn.privateListeningState.value != PrivateListeningState.IDLE,
+        )
+        if (routeToPc) {
             when (keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
                     if (appPrefs.hapticsEnabled) Haptics.volume(this)
@@ -336,7 +344,25 @@ class MainActivity : ComponentActivity() {
         private const val DEFAULT_HOST = ""
         private const val DEFAULT_PORT = 8787
         private const val REQ_POST_NOTIFICATIONS = 1001
-        private const val EXTRA_INITIAL_TAB = "initial_tab"
+        internal const val EXTRA_INITIAL_TAB = "initial_tab"
+
+        /**
+         * Routes hardware volume keys to the PC only when audio is NOT playing locally on the phone.
+         * When Private Listening or Screen Share phone audio is active, Android handles STREAM_MUSIC
+         * locally so lowering phone volume never alters or unmutes Windows speakers.
+         */
+        internal fun shouldRouteHardwareVolumeToPc(
+            activeTab: NuvioTab,
+            screenAudioEnabled: Boolean,
+            privateListeningActive: Boolean,
+        ): Boolean {
+            if (privateListeningActive) return false
+            return when (activeTab) {
+                NuvioTab.REMOTE -> true
+                NuvioTab.SCREEN -> !screenAudioEnabled
+                else -> false
+            }
+        }
 
         internal fun resolveTabFromShortcutExtra(extra: String?): NuvioTab? = when (extra?.lowercase()) {
             "remote" -> NuvioTab.REMOTE

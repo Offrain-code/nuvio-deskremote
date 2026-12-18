@@ -175,6 +175,8 @@ fun ScreenShareScreen(
         defaultProfile = defaultProfile,
         activeMonitor = activeMonitor,
         isStreamEligible = connState is ConnState.Connected && appInForeground && !privateListeningActive,
+        isTunnelActive = isTunnelActive,
+        screenAudioEnabled = screenAudioEnabled,
         reconnectTick = uiState.reconnectTick,
         clipboardTick = clipboardTick,
         remoteClipboard = remoteClipboard,
@@ -1341,21 +1343,28 @@ private fun ScreenShareStreamSyncEffects(
     context: Context,
     controller: ScreenStreamController,
     surface: SurfaceViewRenderer?,
-    answerSdp: String?,
+    answerSdp: NuvioConnection.WebRtcAnswer?,
     defaultProfile: ScreenProfile,
     activeMonitor: Int,
     isStreamEligible: Boolean,
+    isTunnelActive: Boolean,
+    screenAudioEnabled: Boolean,
     reconnectTick: Int,
     clipboardTick: Long,
     remoteClipboard: String,
     uiState: ScreenShareUiState,
 ) {
     LaunchedEffect(answerSdp) {
-        answerSdp?.let { controller.applyAnswer(it) }
+        answerSdp?.let { controller.applyAnswer(it.sdp, it.reqId) }
     }
-    LaunchedEffect(defaultProfile, activeMonitor, reconnectTick, surface, isStreamEligible) {
+    LaunchedEffect(screenAudioEnabled, isTunnelActive) {
+        controller.setAudioEnabled(screenAudioEnabled)
+    }
+    LaunchedEffect(defaultProfile, activeMonitor, reconnectTick, surface, isStreamEligible, isTunnelActive) {
         if (surface != null && isStreamEligible) {
             controller.attachOrStart(context, defaultProfile, surface, activeMonitor, reconnectTick)
+        } else if (!isStreamEligible) {
+            controller.stop(releaseRenderer = false)
         }
     }
     LaunchedEffect(uiState.isBarAwake, uiState.hasOverlayOpen) {

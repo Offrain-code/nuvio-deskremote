@@ -46,6 +46,21 @@ import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 
 /**
+ * Adjusts Android's local media volume (STREAM_MUSIC) so Private Listening controls change
+ * phone/headphone loudness without altering or unmuting Windows speakers.
+ */
+internal fun adjustLocalPhoneMediaVolume(context: android.content.Context, direction: Int) {
+    runCatching {
+        val am = context.getSystemService(android.media.AudioManager::class.java)
+        am?.adjustStreamVolume(
+            android.media.AudioManager.STREAM_MUSIC,
+            direction,
+            android.media.AudioManager.FLAG_SHOW_UI,
+        )
+    }
+}
+
+/**
  * Floating Liquid Glass sheet for Private Listening (PC audio without video, screen-off capable).
  * Exclusive to PC Mode (DESIGN-SPEC §5.14.1). Outer shell uses GlassVariant.REGULAR; inner cards are 100% opaque.
  */

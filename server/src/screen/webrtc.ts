@@ -169,9 +169,13 @@ export class WebRtcScreenSession {
 
       let sessionRef: WebRtcScreenSession | null = null;
       let gatherCandidateCb: ((cand: string) => void) | null = null;
+      let gatherStateCb: ((st: string) => void) | null = null;
       const hasTurn = Boolean(p.iceServers?.some((u) => /^turns?:/i.test(u)));
       const localCands = { host: 0, srflx: 0, relay: 0 };
-      pc.onGatheringStateChange((st) => info(`webrtc: gathering ${st}`));
+      pc.onGatheringStateChange((st) => {
+        info(`webrtc: gathering ${st}`);
+        gatherStateCb?.(st);
+      });
       pc.onLocalCandidate((candidate: string, mid: string) => {
         if (candidate) {
           if (/\btyp\s+relay\b/i.test(candidate)) localCands.relay += 1;
@@ -201,10 +205,19 @@ export class WebRtcScreenSession {
       // On LAN, resolve quickly; off-LAN with TURN, wait for relay candidates so answer.sdp carries them directly
       const waitMode: 'lan' | 'srflx' | 'relay' = isTunnel ? (hasTurn ? 'relay' : 'srflx') : 'lan';
       const gatherTimeoutMs = waitMode === 'relay' ? 2500 : waitMode === 'srflx' ? 1500 : 400;
-      await waitForGatheringFast(pc, gatherTimeoutMs, waitMode, (cb) => {
-        gatherCandidateCb = cb;
-      });
+      await waitForGatheringFast(
+        pc,
+        gatherTimeoutMs,
+        waitMode,
+        (cb) => {
+          gatherCandidateCb = cb;
+        },
+        (cb) => {
+          gatherStateCb = cb;
+        },
+      );
       gatherCandidateCb = null;
+      gatherStateCb = null;
       info(`webrtc: answer ready (mode=${waitMode}, relay=${localCands.relay}, srflx=${localCands.srflx}, host=${localCands.host})`);
 
       const answer = pc.localDescription();
@@ -357,6 +370,7 @@ function waitForGatheringFast(
   timeoutMs: number,
   waitMode: 'lan' | 'srflx' | 'relay' = 'lan',
   registerCandidateHook?: (cb: (cand: string) => void) => void,
+  registerGatheringHook?: (cb: (st: string) => void) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
     if (pc.gatheringState() === 'complete') {
@@ -372,9 +386,14 @@ function waitForGatheringFast(
       clearTimeout(hardTimer);
       resolve();
     };
-    pc.onGatheringStateChange((st) => {
+    const onGathering = (st: string) => {
       if (st === 'complete') finish();
-    });
+    };
+    if (registerGatheringHook) {
+      registerGatheringHook(onGathering);
+    } else {
+      pc.onGatheringStateChange(onGathering);
+    }
     const onCand = (cand: string) => {
       if (waitMode === 'relay' && !/\btyp\s+relay\b/i.test(cand)) {
         return;

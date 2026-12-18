@@ -233,9 +233,14 @@ class NuvioConnection(
         val credential: String = "",
     )
 
+    data class WebRtcAnswer(
+        val sdp: String,
+        val reqId: Int? = null,
+    )
+
     /** WebRTC SDP answer received from the Companion server (Screen tab). */
-    private val _answerSdp = MutableStateFlow<String?>(null)
-    val answerSdp: StateFlow<String?> = _answerSdp
+    private val _answerSdp = MutableStateFlow<WebRtcAnswer?>(null)
+    val answerSdp: StateFlow<WebRtcAnswer?> = _answerSdp
 
     private val _iceServers = MutableStateFlow<List<IceServerConfig>>(emptyList())
     val iceServers: StateFlow<List<IceServerConfig>> = _iceServers
@@ -1081,7 +1086,7 @@ class NuvioConnection(
     fun sendClipboardSet(text: String) = send("clipboard_set") { put("text", text) }
     fun requestClipboardGet() = send("clipboard_get")
 
-    fun screenStart(profile: ScreenProfile, monitor: Int = 1, offerSdp: String? = null): Boolean {
+    fun screenStart(profile: ScreenProfile, monitor: Int = 1, offerSdp: String? = null, reqId: Int? = null): Boolean {
         val now = android.os.SystemClock.elapsedRealtime()
         val key = "${profile.wire}|$monitor"
         val curStatus = _screenStatus.value
@@ -1111,6 +1116,9 @@ class NuvioConnection(
             put("audio", _screenAudioEnabled.value)
             if (!offerSdp.isNullOrBlank()) {
                 put("offer", offerSdp)
+            }
+            if (reqId != null) {
+                put("reqId", reqId)
             }
         }
     }
@@ -1330,8 +1338,9 @@ class NuvioConnection(
                     }
                 }
             }
-            "webrtc_answer" -> _answerSdp.value = obj.optString("sdp")
+            "webrtc_answer" -> parseWebRtcAnswer(obj)?.let { _answerSdp.value = it }
             "webrtc_candidate" -> handleWebRtcCandidate(obj)
+            "ice_servers" -> obj.optJSONArray("iceServers")?.let { _iceServers.value = parseIceServers(it) }
             "error" -> handleErrorMessage(obj)
         }
     }
@@ -1518,4 +1527,11 @@ class NuvioConnection(
         }
         return out
     }
+}
+
+private fun parseWebRtcAnswer(obj: JSONObject): NuvioConnection.WebRtcAnswer? {
+    val sdp = obj.optString("sdp", "")
+    if (sdp.isBlank()) return null
+    val reqId = if (obj.has("reqId") && !obj.isNull("reqId")) obj.optInt("reqId") else null
+    return NuvioConnection.WebRtcAnswer(sdp = sdp, reqId = reqId)
 }

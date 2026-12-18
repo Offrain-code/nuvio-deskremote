@@ -2,6 +2,22 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.16.3] - 2026-12-17
+
+### Changed
+- **Local Phone Media Volume When Listening on Phone (`MainActivity.kt`, `NuvioRemoteRoot.kt`, `PrivateListeningSheet.kt`, `MainActivityVolumeRoutingTest.kt`):** Hardware volume buttons and Private Listening `Vol −` / `Vol +` controls now adjust the phone's local media volume (`STREAM_MUSIC`) whenever PC audio is playing on the phone (Screen Share with `PC Sound` enabled or Private Listening active), avoiding unintended Windows speaker unmute while keeping PC volume control active when phone audio is off.
+
+### Fixed
+- **WebRTC Audio Media Stream & Live Toggle (`ScreenStreamController.kt`, `ScreenShareScreen.kt`):** Configured `JavaAudioDeviceModule` with `USAGE_MEDIA`, `CONTENT_TYPE_MOVIE`, stereo output, and low latency (instead of voice-call mode) so WebRTC Opus audio follows the phone's media volume, and applied `setAudioEnabled()` live to active remote audio tracks.
+- **Continuous Audio Across Monitor Switches (`audioLoopback.ts`, `screenServer.ts`, `wsServer.ts`):** Suppressed the `--unmute` race during seamless monitor switches or transitions from Private Listening to Screen Share so PC speakers do not briefly unmute, and passed the requested `audio` state directly on `screen_start`.
+- **WebRTC / Cloudflare TURN Stability & Monitor Switching (`screenServer.ts`, `ScreenStreamController.kt`, `ScreenShareScreen.kt`, `protocol.ts`, `wsServer.ts`, `NuvioConnection.kt`, `webrtc.ts`):**
+  - Tracked `webrtcEverLive` with a `1200 ms` disconnect grace period so intentional disconnects during monitor switches never ban TURN and lock the session into MJPEG fallback.
+  - Fixed ICE Restart on Android to recreate a clean `PeerConnection` instead of applying a new server `ANSWER` to a stale session, and only transitioned to `"live"` after `setRemoteDescription` succeeds.
+  - Closed stale WebRTC sessions cleanly on Wi-Fi ↔ 4G network transitions (`stop(releaseRenderer = false)` and `activeIsTunnel` checks) to eliminate permanent black screens.
+  - Added optional backwards-compatible `reqId` correlation on `screen_start` / `webrtc_answer` to drop stale answers from rapid monitor switches, and pushed refreshed `ice_servers` events when Cloudflare TURN credentials rotate during long (>12h) sessions.
+  - Prevented intermediate `stopped` flicker on monitor switches, stopped spawning idle Opus FFmpeg transcoders during MJPEG fallback, and preserved `onGatheringStateChange` callbacks in `waitForGatheringFast`.
+- **Private Listening Notification & Connection Concurrency (`PrivateListeningService.kt`, `MainActivity.kt`, `tunnel.ts`, `wsServer.ts`):** Fixed the Private Listening notification tap extra (`initial_tab`) to open the Screen tab directly, added generation guards for rapid tunnel toggles, and prevented stale LAN socket closures from releasing held mouse buttons when another authenticated 4G socket is active.
+
 ## [0.16.2] - 2026-12-17
 
 ### Fixed

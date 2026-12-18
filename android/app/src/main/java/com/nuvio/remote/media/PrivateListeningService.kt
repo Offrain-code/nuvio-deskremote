@@ -112,7 +112,7 @@ class PrivateListeningService : Service() {
         }
         val openIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            putExtra("nuvio_initial_tab", "screen")
+            putExtra(MainActivity.EXTRA_INITIAL_TAB, "screen")
         }
         val openPi = PendingIntent.getActivity(
             this,

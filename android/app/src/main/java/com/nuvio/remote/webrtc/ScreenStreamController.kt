@@ -1,6 +1,7 @@
 package com.nuvio.remote.webrtc
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Handler
 import android.os.Looper
 import com.nuvio.remote.connection.NuvioConnection
@@ -23,6 +24,7 @@ import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoFrame
 import org.webrtc.VideoSink
 import org.webrtc.VideoTrack
+import org.webrtc.audio.JavaAudioDeviceModule
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -42,6 +44,8 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     private var statsPoller: Runnable? = null
     private var prevPacketsReceived: Long = -1L
     private var prevPacketsLost: Long = -1L
+    private var appContext: Context? = null
+    private var audioDeviceModule: JavaAudioDeviceModule? = null
     private var factory: PeerConnectionFactory? = null
     private var pc: PeerConnection? = null
     private var egl: EglBase? = null
@@ -51,6 +55,7 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     private var activeProfile: ScreenProfile? = null
     private var activeMonitor: Int = 1
     private var activeRestartTick: Int = -1
+    private var activeIsTunnel: Boolean = false
     private val initializedRenderers = java.util.Collections.newSetFromMap(
         java.util.WeakHashMap<SurfaceViewRenderer, Boolean>(),
     )
@@ -75,14 +80,19 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     }
 
     fun initialize(context: Context) {
+        val appCtx = context.applicationContext
+        appContext = appCtx
         if (factory != null) return
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions
-                .builder(context.applicationContext)
+                .builder(appCtx)
                 .createInitializationOptions(),
         )
         egl = EglBase.create()
+        val adm = buildMediaAudioDeviceModule(appCtx)
+        audioDeviceModule = adm
         factory = PeerConnectionFactory.builder()
+            .setAudioDeviceModule(adm)
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl!!.eglBaseContext, true, true))
             .setVideoDecoderFactory(LowLatencyWebRtcDecoderFactory.create(egl!!.eglBaseContext))
             .createPeerConnectionFactory()
@@ -116,6 +126,7 @@ class ScreenStreamController(private val conn: NuvioConnection) {
             activeProfile == profile &&
             activeMonitor == monitorIndex &&
             activeRestartTick == restartTick &&
+            activeIsTunnel == conn.isTunnelActive.value &&
             currentState != "idle" &&
             currentState != "closed"
         if (sameStream) {
@@ -126,21 +137,29 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         start(context, profile, surface, monitorIndex)
     }
 
-    private fun disposePeerConnection(target: PeerConnection?) {
-        if (target == null) return
-        runCatching { target.close() }
-        runCatching { target.dispose() }
+    /** Updates WebRTC Opus playback volume immediately when toggling PC Audio during a tunnel session. */
+    fun setAudioEnabled(enabled: Boolean) {
+        val vol = if (conn.isTunnelActive.value && enabled) 1.0 else 0.0
+        runCatching { audioTrack?.setVolume(vol) }
     }
 
     /** Called when entering the Screen tab or switching streaming quality profile. */
-    fun start(context: Context, profile: ScreenProfile, surface: SurfaceViewRenderer, monitorIndex: Int = 1) {
+    fun start(
+        context: Context,
+        profile: ScreenProfile,
+        surface: SurfaceViewRenderer,
+        monitorIndex: Int = 1,
+        resetRestartAttempts: Boolean = true,
+    ) {
         initialize(context)
         val myGen = sessionGen.incrementAndGet()
         activeProfile = profile
         activeMonitor = monitorIndex
         firstFrameNotified.set(false)
         hasFirstFrame.value = false
-        iceRestartAttempts.set(0)
+        if (resetRestartAttempts) {
+            iceRestartAttempts.set(0)
+        }
         cancelPendingIceRestart()
         stopStatsPolling()
 
@@ -165,7 +184,12 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         initSurfaceOnce(surface)
 
         val isTunnel = conn.isTunnelActive.value
-        val rtcIceServers = if (isTunnel) buildRtcIceServers() else emptyList()
+        activeIsTunnel = isTunnel
+        val rtcIceServers = if (isTunnel) {
+            buildRtcIceServers(conn.iceServers.value, DEFAULT_TUNNEL_ICE_SERVERS)
+        } else {
+            emptyList()
+        }
         val rtcConfig = PeerConnection.RTCConfiguration(rtcIceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             if (isTunnel) {
@@ -194,7 +218,7 @@ class ScreenStreamController(private val conn: NuvioConnection) {
                 override fun onCreateSuccess(desc: SessionDescription) {
                     if (sessionGen.get() != myGen) return
                     createdPc.setLocalDescription(NoopSdp, desc)
-                    conn.screenStart(profile, monitorIndex, desc.description)
+                    conn.screenStart(profile, monitorIndex, desc.description, reqId = myGen)
                     status.value = "waiting_answer"
                 }
                 override fun onCreateFailure(error: String) {
@@ -207,15 +231,20 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         )
     }
 
-    fun applyAnswer(sdp: String) {
+    fun applyAnswer(sdp: String, reqId: Int? = null) {
         if (sdp.isBlank()) return
-        val currentPc = this.pc ?: return
         val expectedGen = sessionGen.get()
+        if (reqId != null && reqId != expectedGen) return
+        val currentPc = this.pc ?: return
         currentPc.setRemoteDescription(
             object : SdpObserver {
                 override fun onCreateSuccess(desc: SessionDescription) = Unit
                 override fun onCreateFailure(error: String) = Unit
-                override fun onSetFailure(error: String) = Unit
+                override fun onSetFailure(error: String) {
+                    if (sessionGen.get() == expectedGen) {
+                        markConnectionClosed()
+                    }
+                }
                 override fun onSetSuccess() {
                     if (sessionGen.get() != expectedGen) return
                     val toFlush = synchronized(remoteCandidatesLock) {
@@ -227,14 +256,14 @@ class ScreenStreamController(private val conn: NuvioConnection) {
                     toFlush.forEach { cand ->
                         runCatching { currentPc.addIceCandidate(cand) }
                     }
+                    status.value = "live"
                 }
             },
             SessionDescription(SessionDescription.Type.ANSWER, sdp),
         )
-        status.value = "live"
     }
 
-    fun stop() {
+    fun stop(releaseRenderer: Boolean = true) {
         sessionGen.incrementAndGet()
         cancelPendingIceRestart()
         stopStatsPolling()
@@ -250,14 +279,16 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         videoTrack?.let { t -> runCatching { t.removeSink(frameForwardingSink) } }
         videoTrack = null
         audioTrack = null
-        val currentRenderer = synchronized(rendererLock) {
-            val prev = renderer
-            renderer = null
-            prev
-        }
-        currentRenderer?.let { r ->
-            initializedRenderers.remove(r)
-            runCatching { r.release() }
+        if (releaseRenderer) {
+            val currentRenderer = synchronized(rendererLock) {
+                val prev = renderer
+                renderer = null
+                prev
+            }
+            currentRenderer?.let { r ->
+                initializedRenderers.remove(r)
+                runCatching { r.release() }
+            }
         }
         val oldPc = pc
         pc = null
@@ -270,9 +301,11 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     }
 
     fun release() {
-        stop()
+        stop(releaseRenderer = true)
         runCatching { factory?.dispose() }
         factory = null
+        runCatching { audioDeviceModule?.release() }
+        audioDeviceModule = null
         runCatching { egl?.release() }
         egl = null
     }
@@ -358,18 +391,6 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         override fun onSetFailure(error: String) = Unit
     }
 
-    private fun buildRtcIceServers(): List<PeerConnection.IceServer> {
-        val configured = conn.iceServers.value
-        val source = configured.ifEmpty { DEFAULT_TUNNEL_ICE_SERVERS }
-        return source.mapNotNull { entry ->
-            if (entry.urls.isEmpty()) return@mapNotNull null
-            val builder = PeerConnection.IceServer.builder(entry.urls)
-            if (entry.username.isNotEmpty()) builder.setUsername(entry.username)
-            if (entry.credential.isNotEmpty()) builder.setPassword(entry.credential)
-            builder.createIceServer()
-        }
-    }
-
     private fun addRemoteIceCandidate(candidate: String, mid: String, expectedGen: Int) {
         if (sessionGen.get() != expectedGen) return
         val normalized = candidate.trim().removePrefix("a=")
@@ -401,32 +422,16 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         val task = Runnable {
             pendingIceRestart = null
             if (sessionGen.get() != expectedGen) return@Runnable
-            val currentPc = this.pc ?: return@Runnable
+            val ctx = appContext ?: return@Runnable
+            val targetSurface = synchronized(rendererLock) { renderer } ?: return@Runnable
             val profile = activeProfile ?: return@Runnable
             if (iceRestartAttempts.incrementAndGet() > MAX_ICE_RESTART_ATTEMPTS) {
                 markConnectionClosed()
                 return@Runnable
             }
-            val constraints = MediaConstraints().apply {
-                mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
-            }
-            status.value = "offering"
-            currentPc.createOffer(
-                object : SdpObserver {
-                    override fun onCreateSuccess(desc: SessionDescription) {
-                        if (sessionGen.get() != expectedGen) return
-                        currentPc.setLocalDescription(NoopSdp, desc)
-                        conn.screenStart(profile, activeMonitor, desc.description)
-                        status.value = "waiting_answer"
-                    }
-                    override fun onCreateFailure(error: String) {
-                        if (sessionGen.get() == expectedGen) markConnectionClosed()
-                    }
-                    override fun onSetSuccess() = Unit
-                    override fun onSetFailure(error: String) = Unit
-                },
-                constraints,
-            )
+            // Server creates a fresh PeerConnection on screen_start (new DTLS fingerprint),
+            // so recover cleanly with a fresh PeerConnection instead of in-place IceRestart.
+            start(ctx, profile, targetSurface, activeMonitor, resetRestartAttempts = false)
         }
         pendingIceRestart = task
         mainHandler.postDelayed(task, ICE_RESTART_DEBOUNCE_MS)
@@ -509,6 +514,41 @@ class ScreenStreamController(private val conn: NuvioConnection) {
             ),
         )
     }
+}
+
+private fun disposePeerConnection(target: PeerConnection?) {
+    if (target == null) return
+    runCatching { target.close() }
+    runCatching { target.dispose() }
+}
+
+private fun buildRtcIceServers(
+    configured: List<NuvioConnection.IceServerConfig>,
+    fallback: List<NuvioConnection.IceServerConfig>,
+): List<PeerConnection.IceServer> {
+    val source = configured.ifEmpty { fallback }
+    return source.mapNotNull { entry ->
+        if (entry.urls.isEmpty()) return@mapNotNull null
+        val builder = PeerConnection.IceServer.builder(entry.urls)
+        if (entry.username.isNotEmpty()) builder.setUsername(entry.username)
+        if (entry.credential.isNotEmpty()) builder.setPassword(entry.credential)
+        builder.createIceServer()
+    }
+}
+
+private fun buildMediaAudioDeviceModule(appContext: Context): JavaAudioDeviceModule {
+    val mediaAttrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+        .build()
+    return JavaAudioDeviceModule.builder(appContext)
+        .setAudioAttributes(mediaAttrs)
+        .setUseStereoOutput(true)
+        .setUseLowLatency(true)
+        .setUseHardwareAcousticEchoCanceler(false)
+        .setUseHardwareNoiseSuppressor(false)
+        .setEnableVolumeLogger(false)
+        .createAudioDeviceModule()
 }
 
 private fun isVideoInboundStat(stat: org.webrtc.RTCStats): Boolean {

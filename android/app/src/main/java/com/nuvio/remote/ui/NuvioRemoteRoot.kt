@@ -688,13 +688,24 @@ private fun Phase3EcosystemDialogsHost(
     }
 
     if (showPrivateListeningSheet) {
+        val context = LocalContext.current
         PrivateListeningSheetDialog(
             state = privateListeningState,
             pcName = activePcName,
             pingMs = pingMs,
             onMutePc = { conn.sendWindow("mute_toggle") },
-            onVolumeDown = { conn.sendKey("VolumeDown") },
-            onVolumeUp = { conn.sendKey("VolumeUp") },
+            onVolumeDown = {
+                com.nuvio.remote.ui.components.adjustLocalPhoneMediaVolume(
+                    context,
+                    android.media.AudioManager.ADJUST_LOWER,
+                )
+            },
+            onVolumeUp = {
+                com.nuvio.remote.ui.components.adjustLocalPhoneMediaVolume(
+                    context,
+                    android.media.AudioManager.ADJUST_RAISE,
+                )
+            },
             onStop = {
                 conn.stopPrivateListening()
                 onDismissPrivateListening()

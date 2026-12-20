@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nuvio DeskRemote — Fase 3 (Liquid Glass v3.2)</title>
+<style>
+  :root {
+    --font-ui: "SF Pro Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --r-xs: 8px;
+    --r-sm: 12px;
+    --r-md: 14px;
+    --r-lg: 18px;
+    --r-xl: 24px;
+    --r-pill: 999px;
+
+    /* Dark theme — Ultraviolet Organic (same visual DNA as approved Phase 1 & Phase 2 mockups) */
+    --phone-canvas: #0a0814;
+    --phone-wallpaper:
+      radial-gradient(ellipse 260px 210px at 20% 18%, rgba(131, 51, 234, 0.34), transparent 72%),
+      radial-gradient(ellipse 240px 220px at 84% 40%, rgba(167, 139, 250, 0.22), transparent 74%),
+      radial-gradient(ellipse 280px 190px at 46% 86%, rgba(83, 100, 239, 0.24), transparent 76%),
+      linear-gradient(180deg, #130f24 0%, #0a0814 54%, #06050c 100%);
+    --card-bg: #141222;
+    --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --cell-bg: #1b182d;
+    --border-content: rgba(255, 255, 255, 0.10);
+    --text-1: #f6f4ff;
+    --text-2: #bdb8d6;
+    --text-3: #9690b4;
+    --accent-icon: #c4b5fd;
+
+    --status-on: #34d399;
+    --status-on-bg: rgba(52, 211, 153, 0.14);
+    --status-on-border: rgba(52, 211, 153, 0.36);
+    --badge-lang-bg: rgba(196, 181, 253, 0.14);
+    --badge-lang-border: rgba(196, 181, 253, 0.34);
+    --badge-lang-fg: #e9d5ff;
+
+    /* Liquid Glass v3.2 Regular (Neutral, pulls color from backdrop) */
+    --glass-reg-bg: linear-gradient(165deg, rgba(46, 44, 64, 0.62) 0%, rgba(20, 19, 32, 0.72) 100%);
+    --glass-sheet-bg: linear-gradient(170deg, rgba(36, 33, 56, 0.86) 0%, rgba(16, 14, 28, 0.92) 100%);
+    --glass-reg-border: rgba(255, 255, 255, 0.20);
+    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    --glass-shadow: 0 12px 30px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.30);
+
+    /* Translucent CTA & Active Pill (v3.2: zero solid flat fill) */
+    --cta-bg: linear-gradient(180deg, rgba(139, 92, 246, 0.28) 0%, rgba(83, 100, 239, 0.16) 100%);
+    --cta-border: rgba(196, 181, 253, 0.46);
+    --cta-inset: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+    --cta-fg: #ffffff;
+
+    --pill-active-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
+    --pill-active-border: rgba(255, 255, 255, 0.26);
+    --pill-active-inset: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+
+    --scrim-bg: rgba(5, 4, 12, 0.56);
+    --progress-accent: linear-gradient(90deg, #8b5cf6 0%, #c4b5fd 100%);
+    --tag-bg: rgba(139, 92, 246, 0.18);
+    --tag-fg: #ddd6fe;
+    --tag-border: rgba(196, 181, 253, 0.30);
+    --page-bg: #05040a;
+  }
+
+  body.theme-light {
+    --phone-canvas: #efeafd;
+    --phone-wallpaper:
+      radial-gradient(ellipse 260px 210px at 18% 20%, rgba(131, 51, 234, 0.22), transparent 72%),
+      radial-gradient(ellipse 240px 220px at 86% 42%, rgba(83, 100, 239, 0.20), transparent 74%),
+      radial-gradient(ellipse 260px 190px at 46% 86%, rgba(167, 139, 250, 0.22), transparent 76%),
+      linear-gradient(180deg, #f8f5ff 0%, #efeafd 54%, #e2dcfa 100%);
+    --card-bg: #ffffff;
+    --card-shadow: 0 8px 24px rgba(24, 18, 56, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.90);
+    --cell-bg: #f4f1fd;
+    --border-content: rgba(24, 18, 56, 0.11);
+    --text-1: #120e24;
+    --text-2: #3b3358;
+    --text-3: #534a73;
+    --accent-icon: #6d28d9;
+
+    --status-on: #065f46;
+    --status-on-bg: #ffffff;
+    --status-on-border: rgba(6, 95, 70, 0.34);
+    --badge-lang-bg: #ffffff;
+    --badge-lang-border: rgba(109, 40, 217, 0.30);
+    --badge-lang-fg: #4c1d95;
+
+    --glass-reg-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.74) 0%, rgba(244, 241, 253, 0.64) 100%);
+    --glass-sheet-bg: linear-gradient(170deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 240, 253, 0.92) 100%);
+    --glass-reg-border: rgba(24, 18, 56, 0.14);
+    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    --glass-shadow: 0 12px 28px rgba(24, 18, 56, 0.10), 0 2px 6px rgba(24, 18, 56, 0.06);
+
+    --cta-bg: linear-gradient(180deg, rgba(131, 51, 234, 0.15) 0%, rgba(83, 100, 239, 0.08) 100%);
+    --cta-border: rgba(109, 40, 217, 0.36);
+    --cta-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --cta-fg: #120e24;
+
+    --pill-active-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(24, 18, 56, 0.05) 100%);
+    --pill-active-border: rgba(24, 18, 56, 0.16);
+    --pill-active-inset: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+    --scrim-bg: rgba(18, 14, 36, 0.32);
+    --progress-accent: linear-gradient(90deg, #7c3aed 0%, #5364ef 100%);
+    --tag-bg: #ebe5fd;
+    --tag-fg: #4c1d95;
+    --tag-border: rgba(109, 40, 217, 0.24);
+    --page-bg: #dcd6f2;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-ui);
+    background: var(--page-bg);
+    color: var(--text-1);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    align-items: center;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  .stage-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  /* ==================== PHONE HARDWARE FRAMES ==================== */
+  .phone-portrait {
+    width: 360px;
+    height: 800px;
+    border-radius: 36px;
+    background: var(--phone-wallpaper);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-content);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+
+  .phone-oled {
+    width: 360px;
+    height: 800px;
+    border-radius: 36px;
+    background: #000000;
+    color: #b5b5be;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Android Status Bar */
+  .status-bar {
+    height: 28px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .phone-oled .status-bar {
+    color: #9a9aa6;
+  }
+  .punch-hole {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #050508;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  body.theme-light .punch-hole {
+    background: #0f172a;
+    border-color: rgba(15, 23, 42, 0.25);
+  }
+
+  .hit-btn {
+    min-width: 48px;
+    min-height: 48px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* ==================== LIQUID GLASS TOPBAR & DOCK ==================== */
+  .glass-topbar {
+    margin: 4px 12px 0;
+    height: 54px;
+    padding: 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--glass-reg-bg);
+    border: 1px solid var(--glass-reg-border);
+    box-shadow: var(--glass-specular), var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(1.55);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .seg-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    flex: 1;
+    min-height: 48px;
+    min-width: 48px;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 2px;
+  }
+
+  .seg-pill {
+    width: 100%;
+    height: 38px;
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 0 8px;
+  }
+
+  .seg-btn.active .seg-pill {
+    background: var(--cta-bg);
+    border: 1px solid var(--cta-border);
+    box-shadow: var(--cta-inset);
+    color: var(--cta-fg);
+  }
+
+  .subtabs-scroll {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    overflow: hidden;
+  }
+  .subtab-btn {
+    min-height: 48px;
+    min-width: 48px;
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 1px;
+  }
+  .subtab-pill {
+    height: 36px;
+    padding: 0 9px;
+    border-radius: var(--r-pill);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .subtab-btn.active .subtab-pill {
+    background: var(--cta-bg);
+    border: 1px solid var(--cta-border);
+    box-shadow: var(--cta-inset);
+    color: var(--cta-fg);
+  }
+
+  /* Bottom Liquid Glass Dock */
+  .glass-dock {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    height: 62px;
+    padding: 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--glass-reg-bg);
+    border: 1px solid var(--glass-reg-border);
+    box-shadow: var(--glass-specular), var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(1.55);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 5;
+  }
+
+  .dock-item {
+    flex: 1;
+    min-width: 48px;
+    min-height: 48px;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dock-pill {
+    height: 48px;
+    width: 100%;
+    border-radius: var(--r-pill);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .dock-item.active .dock-pill {
+    background: var(--pill-active-bg);
+    border: 1px solid var(--pill-active-border);
+    box-shadow: var(--pill-active-inset);
+    color: var(--text-1);
+  }
+
+  /* ==================== SCREEN 1: MODO CINEMA OLED ==================== */
+  .oled-body {
+    flex: 1;
+    padding: 8px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .oled-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .oled-top-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .oled-pill {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--r-pill);
+    background: #000000;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #c2c2cc;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .oled-meta-line {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 2px 6px;
+  }
+  .oled-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #c9c9d4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .oled-sub {
+    font-size: 11px;
+    font-weight: 500;
+    color: #9393a0;
+  }
+
+  .oled-pad {
+    flex: 1;
+    border-radius: var(--r-xl);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: #000000;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+    background-size: 20px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    position: relative;
+  }
+  .oled-pad-ring {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #a4a4b0;
+  }
+  .oled-pad-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #b8b8c4;
+  }
+  .oled-pad-hints {
+    font-size: 11.5px;
+    line-height: 1.65;
+    color: #8c8c99;
+    text-align: center;
+  }
+
+  .oled-transport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding: 4px 0;
+  }
+  .oled-circle-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: #000000;
+    color: #c8c8d4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .oled-play-btn {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.36);
+    background: #0a0a0d;
+    color: #dedee6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .oled-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 2px 2px 4px;
+  }
+  .oled-progress-track {
+    width: 100%;
+    height: 3px;
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+  }
+  .oled-progress-fill {
+    width: 24%;
+    height: 100%;
+    border-radius: var(--r-pill);
+    background: #b8b8c6;
+  }
+  .oled-progress-times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 500;
+    color: #9393a0;
+  }
+
+  /* ==================== SCREEN 2: APPS > ASSISTIR ==================== */
+  .apps-body {
+    flex: 1;
+    padding: 8px 12px 144px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .search-box {
+    flex: 1;
+    height: 48px;
+    border-radius: var(--r-md);
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    box-shadow: var(--card-shadow);
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-3);
+  }
+  .sq-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--r-md);
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    box-shadow: var(--card-shadow);
+    color: var(--text-1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .filter-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow: hidden;
+    flex-shrink: 0;
+    height: 48px;
+  }
+  .filter-btn {
+    min-width: 48px;
+    min-height: 48px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .filter-pill {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .filter-btn.active .filter-pill {
+    background: var(--cta-bg);
+    border: 1px solid var(--cta-border);
+    box-shadow: var(--cta-inset);
+    color: var(--cta-fg);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+  .micro-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .count-chip {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    padding: 2px 9px;
+    border-radius: var(--r-pill);
+  }
+
+  .continue-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .continue-card {
+    min-width: 0;
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    border-radius: var(--r-lg);
+    box-shadow: var(--card-shadow);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .thumb-16x9 {
+    width: 100%;
+    height: 66px;
+    border-radius: var(--r-sm);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+  }
+  .thumb-art-dune {
+    background:
+      radial-gradient(circle at 72% 28%, rgba(251, 191, 36, 0.55), transparent 46%),
+      linear-gradient(155deg, #2b1d12 0%, #8c4a1d 52%, #1a110b 100%);
+  }
+  .thumb-art-sev {
+    background:
+      radial-gradient(circle at 26% 24%, rgba(56, 189, 248, 0.45), transparent 50%),
+      linear-gradient(155deg, #0d1f2d 0%, #1d4e63 54%, #09131c 100%);
+  }
+  .thumb-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 2px 6px;
+    border-radius: var(--r-xs);
+    background: rgba(10, 10, 18, 0.78);
+    color: #ffffff;
+    font-size: 9.5px;
+    font-weight: 700;
+  }
+  .thumb-bar {
+    width: 100%;
+    height: 3.5px;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .thumb-bar-fill {
+    height: 100%;
+    background: var(--progress-accent);
+  }
+  .cont-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cont-sub {
+    font-size: 10.5px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 3-column responsive Library grid (<= 390dp) */
+  .library-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .poster-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    border-radius: var(--r-lg);
+    box-shadow: var(--card-shadow);
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .poster-art {
+    width: 100%;
+    height: 92px;
+    border-radius: var(--r-sm);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 6px;
+  }
+  .poster-label-in {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.88);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  }
+  .p-art-1 { background: linear-gradient(160deg, #3b1d5e 0%, #1d1538 55%, #0c091a 100%); }
+  .p-art-2 { background: linear-gradient(160deg, #9a3412 0%, #431407 58%, #160a05 100%); }
+  .p-art-3 { background: linear-gradient(160deg, #0f766e 0%, #134e4a 55%, #071e1e 100%); }
+  .p-art-4 { background: linear-gradient(160deg, #1d4ed8 0%, #1e1b4b 58%, #0a0b1e 100%); }
+  .p-art-5 { background: linear-gradient(160deg, #831843 0%, #4c0519 56%, #18040b 100%); }
+  .p-art-6 { background: linear-gradient(160deg, #4d7c0f 0%, #1a2e05 56%, #0b1304 100%); }
+
+  .watched-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: #10b981;
+    color: #041f16;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  .poster-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-1);
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .poster-meta {
+    font-size: 10px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+
+  /* AppsPersistentMiniPlayer (100% opaque, above Glass Dock) */
+  .mini-player-bar {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 82px;
+    height: 56px;
+    border-radius: var(--r-lg);
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    box-shadow: var(--card-shadow);
+    padding: 0 6px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    z-index: 4;
+  }
+  .mini-poster {
+    width: 34px;
+    height: 40px;
+    border-radius: var(--r-xs);
+    background: linear-gradient(155deg, #8c4a1d 0%, #2b1d12 100%);
+    flex-shrink: 0;
+  }
+  .mini-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mini-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mini-sub {
+    font-size: 10.5px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .mini-play-visual {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-sm);
+    background: var(--cta-bg);
+    border: 1px solid var(--cta-border);
+    box-shadow: var(--cta-inset);
+    color: var(--cta-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ==================== SCREEN 3: CURIOSIDADES WATCH-ALONG PT-BR ==================== */
+  .player-bg-layer {
+    padding: 10px 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .np-card-preview {
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    border-radius: var(--r-lg);
+    box-shadow: var(--card-shadow);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .np-header-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .np-poster {
+    width: 36px;
+    height: 48px;
+    border-radius: var(--r-xs);
+    background: linear-gradient(155deg, #b45309 0%, #451a03 100%);
+    border: 1px solid var(--border-content);
+    flex-shrink: 0;
+  }
+  .np-titles {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .np-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .np-sub {
+    font-size: 11px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .speed-chip-visual {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: var(--r-pill);
+    background: var(--cell-bg);
+    border: 1px solid var(--border-content);
+    color: var(--text-1);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .np-actions-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .np-action-cell {
+    height: 48px;
+    border-radius: var(--r-md);
+    background: var(--cell-bg);
+    border: 1px solid var(--border-content);
+    color: var(--text-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .np-action-cell.active {
+    background: var(--cta-bg);
+    border-color: var(--cta-border);
+    box-shadow: var(--cta-inset);
+    color: var(--cta-fg);
+  }
+
+  /* Scrim + Floating PlayerTriviaSheet (GlassVariant.REGULAR, NuvioRadius.xl = 24px) */
+  .sheet-scrim {
+    position: absolute;
+    inset: 224px 0 0 0;
+    background: var(--scrim-bg);
+    pointer-events: none;
+    z-index: 6;
+  }
+  .trivia-sheet {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    top: 222px;
+    border-radius: var(--r-xl);
+    background: var(--glass-sheet-bg);
+    border: 1px solid var(--glass-reg-border);
+    box-shadow: var(--glass-specular), 0 -10px 36px rgba(0, 0, 0, 0.40);
+    backdrop-filter: blur(24px) saturate(1.55);
+    padding: 8px 13px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 8;
+    overflow: hidden;
+  }
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: var(--border-content);
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+  .sheet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sheet-head-left {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .sheet-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .badge-spoiler {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--r-xs);
+    background: var(--status-on-bg);
+    border: 1px solid var(--status-on-border);
+    color: var(--status-on);
+    font-size: 10.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--status-on);
+  }
+  .badge-lang {
+    height: 22px;
+    padding: 0 7px;
+    border-radius: var(--r-xs);
+    background: var(--badge-lang-bg);
+    border: 1px solid var(--badge-lang-border);
+    color: var(--badge-lang-fg);
+    font-size: 10.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+  }
+  .sheet-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-1);
+    line-height: 1.2;
+  }
+  .sheet-meta {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .close-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    color: var(--text-1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 100% Opaque Cast Section */
+  .cast-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cast-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    border-radius: var(--r-md);
+    padding: 7px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    text-align: center;
+  }
+  .cast-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #ffffff;
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+  }
+  .av-1 { background: linear-gradient(145deg, #7c3aed 0%, #3b0764 100%); }
+  .av-2 { background: linear-gradient(145deg, #c2410c 0%, #431407 100%); }
+  .av-3 { background: linear-gradient(145deg, #0f766e 0%, #042f2e 100%); }
+  .cast-char {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .cast-actor {
+    font-size: 10px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* 100% Opaque Trivia Timeline Cards */
+  .trivia-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+    overflow: hidden;
+  }
+  .trivia-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-content);
+    border-radius: var(--r-md);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .trivia-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .trivia-tag {
+    padding: 2px 7px;
+    border-radius: var(--r-xs);
+    background: var(--tag-bg);
+    border: 1px solid var(--tag-border);
+    color: var(--tag-fg);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .trivia-time {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+  }
+  .trivia-text {
+    font-size: 11.5px;
+    line-height: 1.38;
+    color: var(--text-1);
+  }
+
+  svg { display: block; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<main class="stage-row">
+
+  <!-- ==================== 1. MODO CINEMA OLED (#000000 ABSOLUTO, ZERO VIDRO, SEM DOCK) ==================== -->
+  <section id="frame-cinema-oled" class="phone-oled" aria-label="Modo Cinema OLED">
+    <div class="status-bar">
+      <span class="tnum">21:42</span>
+      <span class="punch-hole" aria-hidden="true"></span>
+      <span class="tnum">Wi-Fi · 86%</span>
+    </div>
+
+    <div class="oled-body">
+      <div class="oled-topbar">
+        <button type="button" class="hit-btn" aria-label="Sair do Modo Cinema">
+          <span class="oled-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            Sair
+          </span>
+        </button>
+
+        <div class="oled-top-right">
+          <button type="button" class="hit-btn" aria-label="Legendas">
+            <span class="oled-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg>
+              Legendas
+            </span>
+          </button>
+          <button type="button" class="hit-btn" aria-label="Áudio">
+            <span class="oled-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              Áudio
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="oled-meta-line">
+        <div class="oled-title">Duna: Parte Dois · <span class="tnum">36:07 / 2:46:00</span></div>
+        <div class="oled-sub tnum">MODO CINEMA OLED · Termina às 23:52</div>
+      </div>
+
+      <div class="oled-pad" role="region" aria-label="Área de gestos no escuro">
+        <div class="oled-pad-ring" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </div>
+        <div class="oled-pad-title">Controle por gestos no escuro</div>
+        <div class="oled-pad-hints">
+          Toque simples: Play / Pause<br>
+          Deslizar horizontal: −10s / +10s<br>
+          Deslizar vertical: Volume · Segurar 1s: Sair
+        </div>
+      </div>
+
+      <div class="oled-transport">
+        <button type="button" class="hit-btn" aria-label="Voltar 10 segundos">
+          <span class="oled-circle-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span class="tnum">−10s</span>
+          </span>
+        </button>
+
+        <button type="button" class="hit-btn" aria-label="Pausar ou reproduzir">
+          <span class="oled-play-btn">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          </span>
+        </button>
+
+        <button type="button" class="hit-btn" aria-label="Avançar 10 segundos">
+          <span class="oled-circle-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+            <span class="tnum">+10s</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="oled-progress-wrap">
+        <div class="oled-progress-track" aria-hidden="true">
+          <div class="oled-progress-fill"></div>
+        </div>
+        <div class="oled-progress-times tnum">
+          <span>36:07</span>
+          <span>2:46:00</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. APPS > ASSISTIR (GRADE RESPONSIVA 3 COLUNAS OPACA + MINI PLAYER) ==================== -->
+  <section id="frame-apps-watch" class="phone-portrait" aria-label="Apps Assistir">
+    <div class="status-bar">
+      <span class="tnum">21:42</span>
+      <span class="punch-hole" aria-hidden="true"></span>
+      <span class="tnum">Wi-Fi · 86%</span>
+    </div>
+
+    <header class="glass-topbar">
+      <div class="subtabs-scroll" role="tablist" aria-label="Sub-abas de Apps">
+        <button type="button" class="subtab-btn active" role="tab" aria-selected="true"><span class="subtab-pill">Assistir</span></button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false"><span class="subtab-pill">Música</span></button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false"><span class="subtab-pill">YouTube</span></button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false"><span class="subtab-pill">Live TV</span></button>
+        <button type="button" class="subtab-btn" role="tab" aria-selected="false"><span class="subtab-pill">Módulos</span></button>
+      </div>
+    </header>
+
+    <div class="apps-body">
+      <div class="search-row">
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Buscar biblioteca e addons…</span>
+        </div>
+        <button type="button" class="sq-btn" aria-label="Busca por voz">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </button>
+        <button type="button" class="sq-btn" aria-label="Atualizar biblioteca">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+      </div>
+
+      <div class="filter-row">
+        <button type="button" class="filter-btn active"><span class="filter-pill">Todos</span></button>
+        <button type="button" class="filter-btn"><span class="filter-pill">Filmes</span></button>
+        <button type="button" class="filter-btn"><span class="filter-pill">Séries</span></button>
+        <button type="button" class="filter-btn"><span class="filter-pill">TV</span></button>
+        <button type="button" class="filter-btn"><span class="filter-pill">Não vistos</span></button>
+      </div>
+
+      <div class="section-head">
+        <span class="micro-title">CONTINUAR ASSISTINDO</span>
+        <span class="micro-title" style="text-transform:none;letter-spacing:0;font-weight:500;">Toque retoma na TV</span>
+      </div>
+
+      <div class="continue-row">
+        <article class="continue-card">
+          <div class="thumb-16x9 thumb-art-dune">
+            <span class="thumb-badge tnum">22%</span>
+            <div class="thumb-bar"><div class="thumb-bar-fill" style="width:22%;"></div></div>
+          </div>
+          <div class="cont-title">Duna: Parte Dois</div>
+          <div class="cont-sub tnum">2h 10m restantes</div>
+        </article>
+
+        <article class="continue-card">
+          <div class="thumb-16x9 thumb-art-sev">
+            <span class="thumb-badge tnum">T2 · E4</span>
+            <div class="thumb-bar"><div class="thumb-bar-fill" style="width:68%;"></div></div>
+          </div>
+          <div class="cont-title">Ruptura</div>
+          <div class="cont-sub tnum">18m restantes</div>
+        </article>
+      </div>
+
+      <div class="section-head">
+        <span class="micro-title">SUA BIBLIOTECA</span>
+        <span class="count-chip tnum">24 títulos</span>
+      </div>
+
+      <div class="library-grid-3">
+        <article class="poster-card">
+          <div class="poster-art p-art-1">
+            <span class="watched-badge" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </span>
+            <span class="poster-label-in">SCI-FI</span>
+          </div>
+          <div class="poster-name">Interestelar</div>
+          <div class="poster-meta tnum">Filme · 2014</div>
+        </article>
+
+        <article class="poster-card">
+          <div class="poster-art p-art-2">
+            <span class="poster-label-in">ÉPICO</span>
+          </div>
+          <div class="poster-name">Duna: Parte 2</div>
+          <div class="poster-meta tnum">Filme · 2024</div>
+        </article>
+
+        <article class="poster-card">
+          <div class="poster-art p-art-3">
+            <span class="poster-label-in">SÉRIE</span>
+          </div>
+          <div class="poster-name">Ruptura</div>
+          <div class="poster-meta tnum">Série · 2022</div>
+        </article>
+
+        <article class="poster-card">
+          <div class="poster-art p-art-4">
+            <span class="watched-badge" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </span>
+            <span class="poster-label-in">CYBER</span>
+          </div>
+          <div class="poster-name">Blade Runner</div>
+          <div class="poster-meta tnum">Filme · 2017</div>
+        </article>
+
+        <article class="poster-card">
+          <div class="poster-art p-art-5">
+            <span class="poster-label-in">DRAMA</span>
+          </div>
+          <div class="poster-name">The Bear</div>
+          <div class="poster-meta tnum">Série · 2022</div>
+        </article>
+
+        <article class="poster-card">
+          <div class="poster-art p-art-6">
+            <span class="poster-label-in">SUSPENSE</span>
+          </div>
+          <div class="poster-name">Silo</div>
+          <div class="poster-meta tnum">Série · 2023</div>
+        </article>
+      </div>
+    </div>
+
+    <!-- AppsPersistentMiniPlayer (100% opaco) -->
+    <div class="mini-player-bar" role="region" aria-label="Tocando agora na TV">
+      <div class="mini-poster" aria-hidden="true"></div>
+      <div class="mini-info">
+        <div class="mini-title">Duna: Parte Dois</div>
+        <div class="mini-sub tnum">Tocando na TV · 36:07 / 2:46:00</div>
+      </div>
+      <button type="button" class="hit-btn" aria-label="Pausar reprodução">
+        <span class="mini-play-visual">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        </span>
+      </button>
+    </div>
+
+    <!-- Bottom Liquid Glass Dock -->
+    <nav class="glass-dock" aria-label="Navegação principal">
+      <button type="button" class="dock-item"><span class="dock-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="12" height="20" x="6" y="2" rx="4"/><circle cx="12" cy="9" r="2"/></svg>Remote</span></button>
+      <button type="button" class="dock-item"><span class="dock-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="18" height="14" x="3" y="5" rx="3"/><path d="M3 15h18"/></svg>Trackpad</span></button>
+      <button type="button" class="dock-item"><span class="dock-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Tela</span></button>
+      <button type="button" class="dock-item active"><span class="dock-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/></svg>Apps</span></button>
+      <button type="button" class="dock-item"><span class="dock-pill"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Ajustes</span></button>
+    </nav>
+  </section>
+
+  <!-- ==================== 3. CURIOSIDADES WATCH-ALONG PT-BR (MODO NUVIO / PLAYER ATIVO) ==================== -->
+  <section id="frame-curiosidades" class="phone-portrait" aria-label="Curiosidades Watch-along PT-BR">
+    <div class="status-bar">
+      <span class="tnum">21:42</span>
+      <span class="punch-hole" aria-hidden="true"></span>
+      <span class="tnum">Wi-Fi · 86%</span>
+    </div>
+
+    <!-- NuvioGlassTopBar padrão do Modo Nuvio (PROIBIDO TopAppBar <- ou ícone Cast) -->
+    <header class="glass-topbar">
+      <div class="seg-row" role="tablist" aria-label="Contexto do Remote">
+        <button type="button" class="seg-btn" role="tab" aria-selected="false"><span class="seg-pill">Navegar</span></button>
+        <button type="button" class="seg-btn active" role="tab" aria-selected="true"><span class="seg-pill">Player</span></button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false"><span class="seg-pill">Teclado</span></button>
+      </div>
+    </header>
+
+    <!-- PlayerNowPlayingDock ativo ao fundo: 1x • Timer no header + Curiosidades na linha inferior -->
+    <div class="player-bg-layer">
+      <div class="np-card-preview">
+        <div class="np-header-row">
+          <div class="np-poster" aria-hidden="true"></div>
+          <div class="np-titles">
+            <div class="np-name">Duna: Parte Dois</div>
+            <div class="np-sub tnum">36:07 / 2:46:00 · Termina às 23:52</div>
+          </div>
+          <button type="button" class="hit-btn" aria-label="Velocidade e timer">
+            <span class="speed-chip-visual tnum">1x · Timer</span>
+          </button>
+        </div>
+
+        <div class="np-actions-4">
+          <div class="np-action-cell">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2"/></svg>
+            Legendas
+          </div>
+          <div class="np-action-cell">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            Áudio
+          </div>
+          <div class="np-action-cell">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h12M3 18h8"/></svg>
+            Fontes
+          </div>
+          <div class="np-action-cell active">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+            Curiosidades
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-scrim" aria-hidden="true"></div>
+
+    <!-- PlayerTriviaSheet (GlassVariant.REGULAR, NuvioRadius.xl = 24px) -->
+    <section class="trivia-sheet" role="dialog" aria-label="Curiosidades sem spoilers">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-header">
+        <div class="sheet-head-left">
+          <div class="sheet-badges">
+            <span class="micro-title">CURIOSIDADES</span>
+            <span class="badge-spoiler"><span class="badge-dot" aria-hidden="true"></span>Sem spoilers</span>
+            <span class="badge-lang">PT-BR</span>
+          </div>
+          <div class="sheet-title">Duna: Parte Dois</div>
+          <div class="sheet-meta tnum">4 de 14 até agora · Wikipedia / Wikidata PT-BR</div>
+        </div>
+        <button type="button" class="hit-btn" aria-label="Fechar curiosidades">
+          <span class="close-circle">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="micro-title">ELENCO EM CENA</div>
+      <div class="cast-row">
+        <article class="cast-card">
+          <div class="cast-avatar av-1">PA</div>
+          <div class="cast-char">Paul Atreides</div>
+          <div class="cast-actor">Timothée Chalamet</div>
+        </article>
+        <article class="cast-card">
+          <div class="cast-avatar av-2">CH</div>
+          <div class="cast-char">Chani</div>
+          <div class="cast-actor">Zendaya</div>
+        </article>
+        <article class="cast-card">
+          <div class="cast-avatar av-3">ST</div>
+          <div class="cast-char">Stilgar</div>
+          <div class="cast-actor">Javier Bardem</div>
+        </article>
+      </div>
+
+      <div class="micro-title">ATÉ AGORA</div>
+      <div class="trivia-list">
+        <article class="trivia-card">
+          <div class="trivia-top">
+            <span class="trivia-tag">BASTIDORES</span>
+            <span class="trivia-time tnum">35:40</span>
+          </div>
+          <p class="trivia-text">A sequência no deserto de Wadi Rum foi filmada quase toda na luz natural do amanhecer para evitar iluminação artificial na areia.</p>
+        </article>
+
+        <article class="trivia-card">
+          <div class="trivia-top">
+            <span class="trivia-tag">TRILHA SONORA</span>
+            <span class="trivia-time tnum">24:15</span>
+          </div>
+          <p class="trivia-text">Hans Zimmer criou um instrumento metálico sob medida para gerar o zumbido grave associado aos vermes de areia de Arrakis.</p>
+        </article>
+
+        <article class="trivia-card">
+          <div class="trivia-top">
+            <span class="trivia-tag">PRODUÇÃO</span>
+            <span class="trivia-time tnum">11:05</span>
+          </div>
+          <p class="trivia-text">Os trajes destiladores usam tecidos reais respiráveis desenhados pela figurinista Jacqueline West para aguentar 45 °C no set.</p>
+        </article>
+      </div>
+    </section>
+  </section>
+
+</main>
+
+<script>
+  (function () {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('theme') === 'light') {
+      document.body.classList.add('theme-light');
+    }
+    if (params.get('rm') === '1') {
+      const style = document.createElement('style');
+      style.textContent = '*, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }';
+      document.head.appendChild(style);
+    }
+  })();
+</script>
+</body>
+</html>

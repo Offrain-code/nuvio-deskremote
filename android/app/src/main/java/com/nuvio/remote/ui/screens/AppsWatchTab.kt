@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -68,6 +69,7 @@ import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
@@ -131,54 +133,138 @@ fun AppsWatchTab(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().nuvioScrollFreeze(),
-        contentPadding = nuvioScrollableContentPadding(extraBottom = 16.dp + extraBottom),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            WatchSearchBar(
-                query = searchQuery,
-                onQueryChange = onSearchQueryChange,
-                onSubmit = { onSubmitSearch(searchQuery) },
-                onClear = {
-                    onSearchQueryChange("")
-                    onSubmitSearch("")
-                },
-                onRefresh = onRefresh,
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                WATCH_FILTERS.forEach { spec ->
-                    CatalogFilterPill(
-                        label = l10n(lang, spec.labelEn, spec.labelPt),
-                        selected = selectedFilter == spec.key,
-                        onClick = { onSelectFilter(spec.key) },
-                    )
-                }
-            }
-        }
-
-        if (!bridgeConnected) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val libraryColumns = if (maxWidth >= 420.dp) 4 else 3
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().nuvioScrollFreeze(),
+            contentPadding = nuvioScrollableContentPadding(extraBottom = 16.dp + extraBottom),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item {
-                CatalogInfoBox(
-                    text = l10n(
-                        "Link Direct Nuvio Control in Settings to browse your library, " +
-                            "continue watching, and search addons.",
-                        "Vincule o Controle Direto do Nuvio em Ajustes para navegar pela sua biblioteca, " +
-                            "continuar assistindo e buscar nos addons.",
-                    ),
+                WatchSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    onSubmit = { onSubmitSearch(searchQuery) },
+                    onClear = {
+                        onSearchQueryChange("")
+                        onSubmitSearch("")
+                    },
+                    onRefresh = onRefresh,
                 )
             }
-            return@LazyColumn
-        }
 
-        if (searching) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    WATCH_FILTERS.forEach { spec ->
+                        CatalogFilterPill(
+                            label = l10n(lang, spec.labelEn, spec.labelPt),
+                            selected = selectedFilter == spec.key,
+                            onClick = { onSelectFilter(spec.key) },
+                        )
+                    }
+                }
+            }
+
+            if (!bridgeConnected) {
+                item {
+                    CatalogInfoBox(
+                        text = l10n(
+                            "Link Direct Nuvio Control in Settings to browse your library, " +
+                                "continue watching, and search addons.",
+                            "Vincule o Controle Direto do Nuvio em Ajustes para navegar pela sua biblioteca, " +
+                                "continuar assistindo e buscar nos addons.",
+                        ),
+                    )
+                }
+                return@LazyColumn
+            }
+
+            if (searching) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NuvioText(
+                            text = l10n("LIBRARY & ADDON SEARCH", "BUSCA NA BIBLIOTECA E ADDONS"),
+                            style = NuvioTypography.SectionMicroTitle,
+                            color = scheme.textMuted,
+                        )
+                        NuvioText(
+                            text = if (searchResults.loading) {
+                                l10n("Searching addons…", "Buscando nos addons…")
+                            } else {
+                                "${mergedSearchResults.size} ${l10n("found", "encontrados")}"
+                            },
+                            style = NuvioTypography.KeyShortcutBadge,
+                            color = scheme.textSecondary,
+                        )
+                    }
+                }
+                if (mergedSearchResults.isEmpty()) {
+                    item {
+                        CatalogInfoBox(
+                            text = if (searchResults.loading || trimmedQuery.length >= 2) {
+                                l10n(
+                                    "Searching Nuvio library and addons for \"$trimmedQuery\"…",
+                                    "Consultando biblioteca e addons do Nuvio para \"$trimmedQuery\"…",
+                                )
+                            } else {
+                                l10n(
+                                    "Type at least 2 characters to search movies and series across addons.",
+                                    "Digite pelo menos 2 letras para buscar filmes e séries nos addons.",
+                                )
+                            },
+                        )
+                    }
+                } else {
+                    items(mergedSearchResults, key = { "${it.contentType}-${it.id}-${it.section}" }) { item ->
+                        SearchResultRow(
+                            item = item,
+                            onClick = { onOpenTitle(item) },
+                            onOpenMenu = { onOpenMenuForTitle(item) },
+                        )
+                    }
+                }
+                return@LazyColumn
+            }
+
+            if (continueItems.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NuvioText(
+                            text = l10n("CONTINUE WATCHING", "CONTINUAR ASSISTINDO"),
+                            style = NuvioTypography.SectionMicroTitle,
+                            color = scheme.textMuted,
+                        )
+                        NuvioText(
+                            text = l10n("Tap resumes on TV", "Toque retoma na TV"),
+                            style = NuvioTypography.KeyShortcutBadge,
+                            color = scheme.textMuted,
+                        )
+                    }
+                }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(continueItems, key = { "${it.parentId}-${it.videoId}" }) { item ->
+                            ContinueWatchingCard(
+                                item = item,
+                                onClick = { onResume(item) },
+                                onLongClick = { onOpenMenuForContinue(item) },
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -186,136 +272,55 @@ fun AppsWatchTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     NuvioText(
-                        text = l10n("LIBRARY & ADDON SEARCH", "BUSCA NA BIBLIOTECA E ADDONS"),
+                        text = l10n("YOUR LIBRARY", "SUA BIBLIOTECA"),
                         style = NuvioTypography.SectionMicroTitle,
                         color = scheme.textMuted,
                     )
-                    NuvioText(
-                        text = if (searchResults.loading) {
-                            l10n("Searching addons…", "Buscando nos addons…")
-                        } else {
-                            "${mergedSearchResults.size} ${l10n("found", "encontrados")}"
-                        },
-                        style = NuvioTypography.KeyShortcutBadge,
-                        color = scheme.textSecondary,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(scheme.contentCellSurface)
+                            .border(1.dp, scheme.contentBorder, CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                    ) {
+                        NuvioText(
+                            text = "${filteredLibrary.size} ${l10n("titles", "títulos")}",
+                            style = NuvioTypography.KeyShortcutBadge,
+                            color = accentForScreen(NuvioScreenState.PLAYER).primary,
+                        )
+                    }
                 }
             }
-            if (mergedSearchResults.isEmpty()) {
+
+            if (filteredLibrary.isEmpty()) {
                 item {
                     CatalogInfoBox(
-                        text = if (searchResults.loading || trimmedQuery.length >= 2) {
-                            l10n(
-                                "Searching Nuvio library and addons for \"$trimmedQuery\"…",
-                                "Consultando biblioteca e addons do Nuvio para \"$trimmedQuery\"…",
-                            )
+                        text = if (!videoLibrary.ready) {
+                            l10n("Loading Nuvio library…", "Carregando biblioteca do Nuvio…")
                         } else {
-                            l10n(
-                                "Type at least 2 characters to search movies and series across addons.",
-                                "Digite pelo menos 2 letras para buscar filmes e séries nos addons.",
-                            )
+                            l10n("No titles match this filter.", "Nenhum título corresponde a este filtro.")
                         },
                     )
                 }
             } else {
-                items(mergedSearchResults, key = { "${it.contentType}-${it.id}-${it.section}" }) { item ->
-                    SearchResultRow(
-                        item = item,
-                        onClick = { onOpenTitle(item) },
-                        onOpenMenu = { onOpenMenuForTitle(item) },
-                    )
-                }
-            }
-            return@LazyColumn
-        }
-
-        if (continueItems.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NuvioText(
-                        text = l10n("CONTINUE WATCHING", "CONTINUAR ASSISTINDO"),
-                        style = NuvioTypography.SectionMicroTitle,
-                        color = scheme.textMuted,
-                    )
-                    NuvioText(
-                        text = l10n("Tap resumes on TV", "Toque retoma na TV"),
-                        style = NuvioTypography.KeyShortcutBadge,
-                        color = scheme.textMuted,
-                    )
-                }
-            }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(continueItems, key = { "${it.parentId}-${it.videoId}" }) { item ->
-                        ContinueWatchingCard(
-                            item = item,
-                            onClick = { onResume(item) },
-                            onLongClick = { onOpenMenuForContinue(item) },
-                        )
-                    }
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NuvioText(
-                    text = l10n("YOUR LIBRARY", "SUA BIBLIOTECA"),
-                    style = NuvioTypography.SectionMicroTitle,
-                    color = scheme.textMuted,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(scheme.contentCellSurface)
-                        .border(1.dp, scheme.contentBorder, CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                ) {
-                    NuvioText(
-                        text = "${filteredLibrary.size} ${l10n("titles", "títulos")}",
-                        style = NuvioTypography.KeyShortcutBadge,
-                        color = accentForScreen(NuvioScreenState.PLAYER).primary,
-                    )
-                }
-            }
-        }
-
-        if (filteredLibrary.isEmpty()) {
-            item {
-                CatalogInfoBox(
-                    text = if (!videoLibrary.ready) {
-                        l10n("Loading Nuvio library…", "Carregando biblioteca do Nuvio…")
-                    } else {
-                        l10n("No titles match this filter.", "Nenhum título corresponde a este filtro.")
-                    },
-                )
-            }
-        } else {
-            val rows = filteredLibrary.chunked(2)
-            items(rows.size) { rowIndex ->
-                val pair = rows[rowIndex]
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    pair.forEach { item ->
-                        LibraryPosterCard(
-                            item = item,
-                            onClick = { onOpenTitle(item) },
-                            onOpenMenu = { onOpenMenuForTitle(item) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    if (pair.size == 1) {
-                        Box(modifier = Modifier.weight(1f))
+                val rows = filteredLibrary.chunked(libraryColumns)
+                items(rows.size) { rowIndex ->
+                    val rowItems = rows[rowIndex]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowItems.forEach { item ->
+                            LibraryPosterCard(
+                                item = item,
+                                onClick = { onOpenTitle(item) },
+                                onOpenMenu = { onOpenMenuForTitle(item) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(libraryColumns - rowItems.size) {
+                            Box(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -531,9 +536,9 @@ private fun LibraryPosterCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(NuvioRadius.lg))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
             .combinedClickable(
                 onClick = {
                     if (hapticsEnabled) Haptics.action(context)
@@ -544,14 +549,14 @@ private fun LibraryPosterCard(
                     onOpenMenu()
                 },
             )
-            .padding(8.dp),
+            .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(NuvioRadius.sm))
                 .background(scheme.contentCellSurface),
             contentAlignment = Alignment.Center,
         ) {
@@ -567,15 +572,15 @@ private fun LibraryPosterCard(
                     imageVector = if (isSeries) Icons.Rounded.Tv else Icons.Rounded.Movie,
                     contentDescription = null,
                     tint = scheme.textSecondary,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
             if (item.watched) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(24.dp)
+                        .padding(5.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
                         .background(scheme.statusOnline)
                         .border(1.5.dp, Color.Black.copy(alpha = 0.65f), CircleShape),
@@ -585,34 +590,13 @@ private fun LibraryPosterCard(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = l10n("Watched", "Assistido"),
                         tint = Color.Black,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(13.dp),
                     )
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                NuvioText(
-                    text = item.name,
-                    style = NuvioTypography.KeyLabelCompact,
-                    color = scheme.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                NuvioText(
-                    text = meta,
-                    style = NuvioTypography.KeyShortcutBadge,
-                    color = scheme.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
             Box(
                 modifier = Modifier
+                    .align(Alignment.BottomEnd)
                     .size(48.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -621,24 +605,43 @@ private fun LibraryPosterCard(
                         if (hapticsEnabled) Haptics.action(context)
                         onOpenMenu()
                     },
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.BottomEnd,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(scheme.contentCellSurface)
-                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(10.dp)),
+                        .padding(4.dp)
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(NuvioRadius.xs))
+                        .background(Color.Black.copy(alpha = 0.62f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     NuvioIcon(
                         imageVector = Icons.Rounded.MoreHoriz,
                         contentDescription = l10n("Action menu", "Menu de ações"),
-                        tint = scheme.textPrimary,
-                        modifier = Modifier.size(16.dp),
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            NuvioText(
+                text = item.name,
+                style = NuvioTypography.KeyLabelCompact,
+                color = scheme.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            NuvioText(
+                text = meta,
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

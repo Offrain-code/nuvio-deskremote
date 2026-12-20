@@ -258,19 +258,29 @@ As regras abaixo já ficam travadas nesta especificação para guiar os mockups 
 
 1. **Aba `Remote` & `Modo Cinema OLED` (`RemoteScreen.kt`, `CinemaDarkScreen.kt` — Prancha 02 + Guardrails):**
    - No `Remote`: manter satélites **`Voltar`**, **`Início`**, **`Cinema`** e toggle **`[ D-Pad | Gestos ]`**; D-Pad Frosted no Tema Claro.
-   - No **`Modo Cinema OLED` (`#000000` absoluto, zero vidro):**
-     - **Ocultar `NuvioGlassDock` inferior** (tela 100% dedicada ao escuro da sala);
-     - Topo mínimo com `Sair` (`>= 48.dp`) à esquerda e chips `Legendas` / `Áudio` (`>= 48.dp`) à direita + linha discreta `Título • 36:07 / 2:46:00` (`TabularMeta`);
-     - Pad gestual central pontilhado de baixíssima luminância + controles `-10s`, `Play/Pause`, `+10s` (`>= 48.dp`) e **1 única barra fina de progresso** na base (zero slider extra).
+   - No **`Modo Cinema OLED` (`#000000` absoluto, zero vidro, `NuvioGlassDock` oculto):**
+     - **Ocultar `NuvioGlassDock` inferior** (tela 100% dedicada ao escuro da sala; nenhum reflexo ou camada translúcida);
+     - **Topo mínimo (`>= 48.dp` por alvo):** à esquerda botão `Sair` (`RoundedCornerShape(NuvioRadius.pill)`, contorno `rgba(255,255,255,0.22)`); à direita chips `Legendas` e `Áudio` (abrem os respectivos sheets sobre fundo escuro mínimo ou acionam tecla `S`/`A` quando ponte offline);
+     - **Linha discreta de mídia:** `Título • 36:07 / 2:46:00` com `TabularMeta` (`tnum`) centralizada logo abaixo do topo + `Termina às HH:mm` opcional em luminância reduzida;
+     - **Pad gestual central pontilhado (`NuvioRadius.xl = 24.dp`, `Modifier.weight(1f)`):** matriz de pontos de baixíssima luminância (`rgba(255,255,255,0.08)`), toque simples = `Play/Pause`, arraste horizontal = `−10s / +10s`, arraste vertical = volume, segurar 1s = sair;
+     - **Controles táteis diretos (`>= 48.dp`):** linha centralizada com `−10s`, `Play/Pause` (botão circular `64.dp`, contorno sutil `#FFFFFF` baixa luminância, sem brilho excessivo) e `+10s`;
+     - **Base limpa (1 única barra fina de progresso):** barra de `3.dp` (`NuvioRadius.pill`) com tempo atual à esquerda e duração total à direita (`TabularMeta` `tnum`). **Proibido** adicionar 2º slider de volume/brilho ou exibir o dock inferior.
 2. **Aba `Apps > Assistir` (`AppsWatchTab.kt` — Prancha 03 + Guardrail):**
-   - Grade `Biblioteca` responsiva: **`GridCells.Fixed(3)`** quando `maxWidth <= 390.dp` e **`GridCells.Fixed(4)`** quando `maxWidth >= 420.dp`, mantendo cards 100% opacos e `AppsPersistentMiniPlayer` opaco.
+   - **Grade `Biblioteca` responsiva (`BoxWithConstraints`):** **`3 colunas`** quando `maxWidth <= 390.dp` (padrão de celular `360–390.dp`) e **`4 colunas`** quando `maxWidth >= 420.dp` (celulares grandes/tablets), espaçamento horizontal `8.dp` e vertical `10.dp`;
+   - **Cards 100% opacos (`ContentCardSurface`, `NuvioRadius.lg = 18.dp`, pôster `2:3` com `NuvioRadius.sm = 12.dp`):** zero vidro em listas/pôsteres; título em até 2 linhas (`KeyLabelCompact`) + ano/tipo (`KeyShortcutBadge`), com menu contextual via toque longo (ou botão `•••` discreto no canto do pôster sem comprimir o título em 3 colunas);
+   - **`Continuar Assistindo` (100% opaco):** carrossel horizontal `16:9` (`NuvioRadius.lg = 18.dp`) com barra de progresso na base do thumbnail;
+   - **`AppsPersistentMiniPlayer` (100% opaco):** barra compacta fixa acima do `NuvioGlassDock` com pôster `36×36.dp`, título + tempo restante (`TabularMeta`) e controles `Play/Pause` / `Abrir Player` (`>= 48.dp`).
 3. **`Curiosidades` (`Watch-along PT-BR` no Player Ativo — `PlayerNowPlayingDock.kt` + `PlayerTriviaSheet.kt` — Prancha 09 + Guardrails):**
-   - **Escopo estrito Modo Nuvio:** **proibido** adicionar `TopAppBar` `← Nuvio DeskRemote` ou botão `Cast` no topo. Permanece dentro da aba `Remote` (contexto `Player`) com `NuvioGlassTopBar` padrão.
+   - **Escopo estrito Modo Nuvio:** **proibido** adicionar `TopAppBar` `← Nuvio DeskRemote` ou botão `Cast` no topo. Permanece dentro da aba `Remote` (contexto `Player`) com `NuvioGlassTopBar` padrão (`[ Navegar | ● Player | Teclado ]`).
    - **Ponto de Entrada no `PlayerNowPlayingDock` expandido (somente para filmes/séries com metadados ativos):**
-     - O chip `1x • Timer` sobe para o canto direito do cabeçalho do card `Now Playing` (`>= 48.dp`);
-     - A linha inferior de 4 ações passa a exibir **`Legendas` · `Áudio` · `Fontes` · `Curiosidades`** (ícone sparkles `AutoAwesome`, pílula translúcida com destaque suave quando aberta, `>= 48.dp`).
+     - O chip **`1x • Timer`** (`>= 48.dp` de hitbox, visual `28.dp` pill com `TabularMeta`) sobe para o canto direito do cabeçalho do card `Now Playing`;
+     - A linha inferior de 4 ações passa a exibir **`Legendas` · `Áudio` · `Fontes` · `Curiosidades`** (ícone sparkles `AutoAwesome`, pílula translúcida v3.2 com destaque suave quando aberta, `>= 48.dp`).
    - **Folha Flutuante `PlayerTriviaSheet` (`GlassVariant.REGULAR`, `NuvioRadius.xl = 24.dp`, alça `36×4.dp`):**
-     - **Header:** micro-título `CURIOSIDADES`, badges `● Sem spoilers` (`statusOnline`, `NuvioRadius.xs`) e `PT-BR` (idioma ativo), título do filme/episódio, contador `4 de 14 até agora • Wikipedia / Wikidata PT-BR` (`TabularMeta`) e botão `Fechar` (`48×48.dp`).
+     - **Header:** micro-título `CURIOSIDADES`, badges `● Sem spoilers` (`statusOnlineOnCell` / `statusOnline`, `NuvioRadius.xs = 8.dp`) e `PT-BR` (idioma ativo), título do filme/episódio, contador `4 de 14 até agora • Wikipedia / Wikidata PT-BR` (`TabularMeta`) e botão `Fechar` (`48×48.dp`).
      - **Seção `ELENCO EM CENA` (100% opaca):** linha horizontal rolável de atores/personagens que já entraram em cena até o minuto atual (avatar circular `56.dp`, nome do personagem em `KeyLabelCompact` Bold e ator em `KeyShortcutBadge` `textSecondary`).
-     - **Seção `ATÉ AGORA` (100% opaca):** lista vertical de cartões `ContentCellSurface` (`NuvioRadius.md = 14.dp`) em ordem cronológica reversa (`39:10`, `24:40`, `11:05`), cada um com tag semântica (`BASTIDORES`, `TRILHA SONORA`, `PRODUÇÃO` + timestamp `tnum`) e texto em português (via Wikidata/Wikipedia PT-BR ou tradução local ML Kit On-Device sem spoilers futuros).
+     - **Seção `ATÉ AGORA` (100% opaca):** lista vertical de cartões `ContentCellSurface` (`NuvioRadius.md = 14.dp`) em ordem cronológica reversa (`35:40`, `24:15`, `11:05`), cada um com tag semântica (`BASTIDORES`, `TRILHA SONORA`, `PRODUÇÃO` + timestamp `tnum`) e texto em português (via Wikidata/Wikipedia PT-BR ou tradução local ML Kit On-Device sem spoilers futuros).
      - **Estados Obrigatórios:** `Carregando curiosidades…`, `Populado até o minuto atual`, `Início do filme (nenhuma curiosidade liberada ainda para evitar spoilers)` e `Sem curiosidades disponíveis para este título`.
+   - **Mockups Auditados da Fase 3 (`ui/mockups/`):**
+     - `mockup-v32-cinema-oled.png` (`360×800` @2x — Modo Cinema OLED `#000000` absoluto, zero vidro, sem dock inferior, `Sair` + `Legendas`/`Áudio`, pad pontilhado, `-10s`/`Play-Pause`/`+10s`, 1 única barra de progresso);
+     - `mockup-v32-apps-watch-dark.png` / `mockup-v32-apps-watch-light.png` (`360×800` @2x — `Apps > Assistir` com grade `Biblioteca` responsiva em 3 colunas opacas + `Continuar Assistindo` + `AppsPersistentMiniPlayer` opaco);
+     - `mockup-v32-curiosidades-dark.png` / `mockup-v32-curiosidades-light.png` (`360×800` @2x — `Remote` contexto `Player` com `NuvioGlassTopBar` padrão + `1x • Timer` no header do `Now Playing` + `PlayerTriviaSheet` em `GlassVariant.REGULAR` com `● Sem spoilers`, `PT-BR`, `Elenco em cena` e `Até agora`).

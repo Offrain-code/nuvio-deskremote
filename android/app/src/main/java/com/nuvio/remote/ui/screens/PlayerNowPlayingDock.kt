@@ -24,8 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Forward10
@@ -96,6 +96,7 @@ enum class PlayerSheetType {
     QUEUE,
     SPEED_TIMER,
     LYRICS,
+    TRIVIA,
 }
 
 /**
@@ -131,6 +132,7 @@ fun PlayerNowPlayingDock(
                 nowPlaying = nowPlaying,
                 nowMs = clockTick,
                 onSeekTo = onSeekTo,
+                onOpenSpeedTimer = { onOpenSheet(PlayerSheetType.SPEED_TIMER) },
             )
         }
 
@@ -155,8 +157,7 @@ fun PlayerNowPlayingDock(
             } else {
                 FilmBottomActionsRow(
                     bridgeConnected = bridgeConnected,
-                    speedPercent = nowPlaying?.speedPercent ?: 100,
-                    sleepMinutes = nowPlaying?.sleepMinutes ?: 0,
+                    hasActiveTitle = !nowPlaying?.title.isNullOrBlank(),
                     onKey = onKey,
                     onOpenSheet = onOpenSheet,
                 )
@@ -166,10 +167,16 @@ fun PlayerNowPlayingDock(
 }
 
 @Composable
-private fun NowPlayingMiniCard(nowPlaying: NuvioNowPlaying, nowMs: Long, onSeekTo: (Long) -> Unit) {
+private fun NowPlayingMiniCard(
+    nowPlaying: NuvioNowPlaying,
+    nowMs: Long,
+    onSeekTo: (Long) -> Unit,
+    onOpenSpeedTimer: () -> Unit,
+) {
     val scheme = LocalNuvioColors.current
     val context = LocalContext.current
     val lang = LocalAppLanguage.current
+    val hapticsEnabled = LocalHapticsEnabled.current
     val art = rememberRemoteBitmap(nowPlaying.imageUrl, maxDimensionPx = PLAYER_POSTER_MAX_PX)
     val livePos = nowPlaying.positionAt(nowMs)
     val duration = nowPlaying.durationMs
@@ -196,6 +203,10 @@ private fun NowPlayingMiniCard(nowPlaying: NuvioNowPlaying, nowMs: Long, onSeekT
             }
         }
     }
+
+    val speedPercent = nowPlaying.speedPercent ?: 100
+    val sleepMinutes = nowPlaying.sleepMinutes ?: 0
+    val speedTimerText = formatSpeedTimerLabel(speedPercent, sleepMinutes, lang)
 
     Column(
         modifier = Modifier
@@ -229,8 +240,7 @@ private fun NowPlayingMiniCard(nowPlaying: NuvioNowPlaying, nowMs: Long, onSeekT
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    val badgeText = if (nowPlaying.isMusic) "YT Music" else endsAtLabel
-                    if (!badgeText.isNullOrBlank()) {
+                    if (nowPlaying.isMusic) {
                         val playerAccent = accentForScreen(NuvioScreenState.PLAYER)
                         Box(
                             modifier = Modifier
@@ -241,18 +251,29 @@ private fun NowPlayingMiniCard(nowPlaying: NuvioNowPlaying, nowMs: Long, onSeekT
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         ) {
                             NuvioText(
-                                text = badgeText,
+                                text = "YT Music",
                                 style = NuvioTypography.KeyShortcutBadge,
                                 color = playerAccent.primary,
                                 maxLines = 1,
                                 softWrap = false,
                             )
                         }
+                    } else {
+                        NowPlayingSpeedTimerChip(
+                            label = speedTimerText,
+                            active = speedPercent != 100 || sleepMinutes > 0,
+                            onClick = {
+                                if (hapticsEnabled) Haptics.action(context)
+                                onOpenSpeedTimer()
+                            },
+                        )
                     }
                 }
-                if (!nowPlaying.subtitle.isNullOrBlank()) {
+                val subLine = listOfNotNull(nowPlaying.subtitle?.takeIf { it.isNotBlank() }, endsAtLabel)
+                    .joinToString(" • ")
+                if (subLine.isNotEmpty()) {
                     NuvioText(
-                        text = nowPlaying.subtitle,
+                        text = subLine,
                         style = NuvioTypography.KeyShortcutBadge,
                         color = scheme.textSecondary,
                         maxLines = 1,
@@ -295,6 +316,60 @@ private fun NowPlayingMiniCard(nowPlaying: NuvioNowPlaying, nowMs: Long, onSeekT
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+private fun formatSpeedTimerLabel(speedPercent: Int, sleepMinutes: Int, lang: ResolvedLanguage): String {
+    val numLocale = if (lang == ResolvedLanguage.PT_BR) Locale("pt", "BR") else Locale.US
+    return when {
+        sleepMinutes > 0 -> "${sleepMinutes}m"
+        speedPercent == 100 -> "1x • Timer"
+        else -> String.format(numLocale, "%.2gx", speedPercent / 100.0)
+    }
+}
+
+@Composable
+private fun NowPlayingSpeedTimerChip(label: String, active: Boolean, onClick: () -> Unit) {
+    val scheme = LocalNuvioColors.current
+    val playerAccent = accentForScreen(NuvioScreenState.PLAYER)
+    val bgColor = if (active) playerAccent.surfaceTint else scheme.contentCardSurface
+    val borderColor = if (active) playerAccent.primary.copy(alpha = 0.55f) else scheme.contentBorder
+    val fgColor = if (active) playerAccent.primary else scheme.textSecondary
+
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(CircleShape)
+                .background(bgColor)
+                .border(1.dp, borderColor, CircleShape)
+                .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            NuvioIcon(
+                imageVector = Icons.Rounded.Timer,
+                contentDescription = label,
+                tint = fgColor,
+                modifier = Modifier.size(12.dp),
+            )
+            NuvioText(
+                text = label,
+                style = NuvioTypography.TabularMeta,
+                color = fgColor,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
     }
 }
@@ -398,27 +473,16 @@ private fun PlayerTransportRow(
 @Composable
 private fun FilmBottomActionsRow(
     bridgeConnected: Boolean,
-    speedPercent: Int,
-    sleepMinutes: Int,
+    hasActiveTitle: Boolean,
     onKey: (String) -> Unit,
     onOpenSheet: (PlayerSheetType) -> Unit,
 ) {
-    val lang = LocalAppLanguage.current
-    val numLocale = if (lang == ResolvedLanguage.PT_BR) Locale("pt", "BR") else Locale.US
-    val speedText = if (sleepMinutes > 0) {
-        "${sleepMinutes}m"
-    } else if (speedPercent == 100) {
-        "1x • Timer"
-    } else {
-        String.format(numLocale, "%.2gx", speedPercent / 100.0)
-    }
-
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PlayerGridCell(
-            label = l10n("Subtitles", "Legenda"),
+            label = l10n("Subtitles", "Legendas"),
             icon = Icons.Rounded.Subtitles,
             active = false,
             onClick = {
@@ -447,17 +511,10 @@ private fun FilmBottomActionsRow(
             modifier = Modifier.weight(1f),
         )
         PlayerGridCell(
-            label = speedText,
-            icon = Icons.Rounded.Timer,
-            active = speedPercent != 100 || sleepMinutes > 0,
-            onClick = { onOpenSheet(PlayerSheetType.SPEED_TIMER) },
-            modifier = Modifier.weight(1f),
-        )
-        PlayerGridCell(
-            label = l10n("Aspect", "Aspecto"),
-            icon = Icons.Rounded.AspectRatio,
-            active = false,
-            onClick = { onKey("C") },
+            label = l10n("Trivia", "Curiosidades"),
+            icon = Icons.Rounded.AutoAwesome,
+            active = hasActiveTitle,
+            onClick = { onOpenSheet(PlayerSheetType.TRIVIA) },
             modifier = Modifier.weight(1f),
         )
     }

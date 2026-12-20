@@ -25,20 +25,28 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -54,16 +62,22 @@ import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.abs
 
 private const val GESTURE_THRESHOLD_PX = 90f
+private const val CINEMA_FG_ALPHA = 0.72f
+private const val CINEMA_MUTED_ALPHA = 0.44f
+private const val CINEMA_BORDER_ALPHA = 0.22f
+private const val CINEMA_DOT_ALPHA = 0.08f
+private const val CINEMA_TRACK_ALPHA = 0.16f
 
 /**
- * Pure OLED Cinema Dark Mode (#000000, zero glass) for dark rooms (DESIGN-SPEC.md section 5.2.2).
- * Tap = Play/Pause; horizontal drag = seek/track; vertical drag = volume; long-press = exit.
+ * Pure OLED Cinema Dark Mode (#000000, zero glass, no bottom dock) for dark rooms
+ * (DESIGN-SPEC.md section 5.21.6.2).
  */
 @Composable
 fun CinemaDarkScreen(
@@ -76,7 +90,6 @@ fun CinemaDarkScreen(
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val lang = LocalAppLanguage.current
-    var brightnessLevel by remember { mutableIntStateOf(1) }
     var gestureHint by remember { mutableStateOf<String?>(null) }
     var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -96,10 +109,9 @@ fun CinemaDarkScreen(
         }
     }
 
-    val fgAlpha = cinemaBrightnessAlpha(brightnessLevel)
-    val fg = Color.White.copy(alpha = fgAlpha)
-    val fgMuted = Color.White.copy(alpha = (fgAlpha * 0.65f).coerceIn(0.16f, 0.7f))
-    val border = Color.White.copy(alpha = (fgAlpha * 0.25f).coerceIn(0.08f, 0.28f))
+    val fg = Color.White.copy(alpha = CINEMA_FG_ALPHA)
+    val fgMuted = Color.White.copy(alpha = CINEMA_MUTED_ALPHA)
+    val border = Color.White.copy(alpha = CINEMA_BORDER_ALPHA)
 
     val livePos = nowPlaying?.positionAt(clockTick) ?: 0L
     val duration = nowPlaying?.durationMs ?: 0L
@@ -117,22 +129,28 @@ fun CinemaDarkScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CinemaTopControls(
-            brightnessLevel = brightnessLevel,
             fg = fg,
             border = border,
-            onSelectBrightness = { brightnessLevel = it },
+            onSubtitles = {
+                if (hapticsEnabled) Haptics.action(context)
+                onKey("S")
+                gestureHint = l10n(lang, "Subtitles", "Legendas")
+            },
+            onAudio = {
+                if (hapticsEnabled) Haptics.action(context)
+                onKey("A")
+                gestureHint = l10n(lang, "Audio", "Áudio")
+            },
             onExit = onExit,
         )
 
-        CinemaPlaybackHeader(
+        CinemaMediaSummary(
             nowPlaying = nowPlaying,
             livePos = livePos,
             duration = duration,
-            progressFrac = progressFrac,
             endsAt = endsAt,
             fg = fg,
             fgMuted = fgMuted,
-            border = border,
         )
 
         CinemaGesturePad(
@@ -160,23 +178,33 @@ fun CinemaDarkScreen(
             modifier = Modifier.weight(1f),
         )
 
-        NuvioText(
-            text = l10n(
-                "Pure OLED #000000 • Zero background glow for dark rooms",
-                "Tela OLED #000000 • Zero emissão de fundo para sala escura",
-            ),
-            style = NuvioTypography.KeyShortcutBadge,
-            color = fgMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
+        CinemaTransportButtons(
+            isPlaying = nowPlaying?.isPlaying == true,
+            fg = fg,
+            border = border,
+            onRewind = {
+                if (hapticsEnabled) Haptics.action(context)
+                gestureHint = applyCinemaHorizontalGesture(nowPlaying, livePos, duration, -1, lang, onKey, onSeekTo)
+            },
+            onPlayPause = {
+                if (hapticsEnabled) Haptics.playPause(context)
+                onKey("Space")
+                gestureHint = "Play / Pause"
+            },
+            onForward = {
+                if (hapticsEnabled) Haptics.action(context)
+                gestureHint = applyCinemaHorizontalGesture(nowPlaying, livePos, duration, 1, lang, onKey, onSeekTo)
+            },
+        )
+
+        CinemaProgressFooter(
+            livePos = livePos,
+            duration = duration,
+            progressFrac = progressFrac,
+            fg = fg,
+            fgMuted = fgMuted,
         )
     }
-}
-
-private fun cinemaBrightnessAlpha(level: Int): Float = when (level) {
-    0 -> 0.30f
-    2 -> 0.85f
-    else -> 0.56f
 }
 
 private fun formatCinemaEndsAt(
@@ -238,148 +266,119 @@ private fun applyCinemaVerticalGesture(
 
 @Composable
 private fun CinemaTopControls(
-    brightnessLevel: Int,
     fg: Color,
     border: Color,
-    onSelectBrightness: (Int) -> Unit,
+    onSubtitles: () -> Unit,
+    onAudio: () -> Unit,
     onExit: () -> Unit,
 ) {
-    val levels = listOf(
-        l10n("Low", "Baixo"),
-        l10n("Medium", "Médio"),
-        l10n("High", "Alto"),
-    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            levels.forEachIndexed { idx, label ->
-                val selected = idx == brightnessLevel
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onSelectBrightness(idx) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) Color.White.copy(alpha = 0.14f) else Color.Black)
-                            .border(1.dp, if (selected) fg else border, CircleShape)
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NuvioText(text = label, style = NuvioTypography.KeyShortcutBadge, color = fg)
-                    }
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onExit,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                modifier = Modifier
-                    .height(34.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, border, CircleShape)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                NuvioIcon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = l10n("Exit Cinema Mode", "Sair do Modo Cinema"),
-                    tint = fg,
-                    modifier = Modifier.size(14.dp),
-                )
-                NuvioText(
-                    text = l10n("Exit (1s)", "Sair (1s)"),
-                    style = NuvioTypography.KeyShortcutBadge,
-                    color = fg,
-                )
-            }
+        CinemaHeaderChip(
+            label = l10n("Exit", "Sair"),
+            icon = Icons.Rounded.Close,
+            fg = fg,
+            border = border,
+            onClick = onExit,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CinemaHeaderChip(
+                label = l10n("Subtitles", "Legendas"),
+                icon = Icons.Rounded.Subtitles,
+                fg = fg,
+                border = border,
+                onClick = onSubtitles,
+            )
+            CinemaHeaderChip(
+                label = l10n("Audio", "Áudio"),
+                icon = Icons.Rounded.Audiotrack,
+                fg = fg,
+                border = border,
+                onClick = onAudio,
+            )
         }
     }
 }
 
 @Composable
-private fun CinemaPlaybackHeader(
+private fun CinemaHeaderChip(label: String, icon: ImageVector, fg: Color, border: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(34.dp)
+                .clip(CircleShape)
+                .background(Color.Black)
+                .border(1.dp, border, CircleShape)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            NuvioIcon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = fg,
+                modifier = Modifier.size(14.dp),
+            )
+            NuvioText(
+                text = label,
+                style = NuvioTypography.KeyShortcutBadge,
+                color = fg,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CinemaMediaSummary(
     nowPlaying: NuvioNowPlaying?,
     livePos: Long,
     duration: Long,
-    progressFrac: Float,
     endsAt: String?,
     fg: Color,
     fgMuted: Color,
-    border: Color,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val heading = listOfNotNull(nowPlaying?.title, nowPlaying?.subtitle)
-                .joinToString(" • ")
-                .ifBlank { l10n("Nuvio Player", "Player Nuvio") }
+    val heading = listOfNotNull(nowPlaying?.title, nowPlaying?.subtitle)
+        .joinToString(" • ")
+        .ifBlank { l10n("Nuvio Player", "Player Nuvio") }
+    val timeSummary = if (duration > 0L) {
+        "$heading • ${formatMediaTime(livePos)} / ${formatMediaTime(duration)}"
+    } else {
+        heading
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        NuvioText(
+            text = timeSummary,
+            style = NuvioTypography.TabularMeta,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        if (!endsAt.isNullOrBlank()) {
             NuvioText(
-                text = heading,
-                style = NuvioTypography.KeyLabelPrimary,
-                color = fg,
+                text = endsAt,
+                style = NuvioTypography.TabularMeta,
+                color = fgMuted,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (!endsAt.isNullOrBlank()) {
-                NuvioText(
-                    text = endsAt,
-                    style = NuvioTypography.KeyShortcutBadge,
-                    color = fgMuted,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            NuvioText(
-                text = "${l10n("OLED CINEMA MODE", "MODO CINEMA OLED")} • ${formatMediaTime(livePos)}",
-                style = NuvioTypography.KeyShortcutBadge,
-                color = fgMuted,
-            )
-            val volSuffix = nowPlaying?.volume?.let { " • Vol $it%" } ?: ""
-            NuvioText(
-                text = "${formatMediaTime(duration)}$volSuffix",
-                style = NuvioTypography.KeyShortcutBadge,
-                color = fgMuted,
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(CircleShape)
-                .background(border),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progressFrac)
-                    .fillMaxHeight()
-                    .background(fg),
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -397,15 +396,31 @@ private fun CinemaGesturePad(
     onVerticalStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentTapPlayPause by androidx.compose.runtime.rememberUpdatedState(onTapPlayPause)
-    val currentLongPressExit by androidx.compose.runtime.rememberUpdatedState(onLongPressExit)
-    val currentHorizontalStep by androidx.compose.runtime.rememberUpdatedState(onHorizontalStep)
-    val currentVerticalStep by androidx.compose.runtime.rememberUpdatedState(onVerticalStep)
+    val currentTapPlayPause by rememberUpdatedState(onTapPlayPause)
+    val currentLongPressExit by rememberUpdatedState(onLongPressExit)
+    val currentHorizontalStep by rememberUpdatedState(onHorizontalStep)
+    val currentVerticalStep by rememberUpdatedState(onVerticalStep)
+    val padShape = RoundedCornerShape(NuvioRadius.xl)
+    val dotColor = Color.White.copy(alpha = CINEMA_DOT_ALPHA)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .border(1.dp, border, RoundedCornerShape(22.dp))
+            .clip(padShape)
+            .border(1.dp, border, padShape)
+            .drawBehind {
+                val spacing = 22.dp.toPx()
+                val radius = 1.25.dp.toPx()
+                var y = spacing
+                while (y < size.height - spacing * 0.5f) {
+                    var x = spacing
+                    while (x < size.width - spacing * 0.5f) {
+                        drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
+                        x += spacing
+                    }
+                    y += spacing
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { currentTapPlayPause() },
@@ -444,42 +459,132 @@ private fun CinemaGesturePad(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, border, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                NuvioIcon(
-                    imageVector = Icons.Rounded.DarkMode,
-                    contentDescription = l10n("Cinema Mode", "Modo Cinema"),
-                    tint = fg,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
             NuvioText(
-                text = gestureHint ?: l10n("Dark-Room Gesture Control", "Controle por Gestos no Escuro"),
+                text = gestureHint ?: l10n("Dark-Room Gesture Pad", "Pad Gestual no Escuro"),
                 style = NuvioTypography.KeyLabelPrimary,
                 color = fg,
                 textAlign = TextAlign.Center,
             )
             NuvioText(
                 text = l10n(
-                    "Single tap: Play / Pause\n" +
-                        "Horizontal drag: −10s / +10s or track\n" +
-                        "Vertical drag: Player volume\n" +
-                        "Hold 1 second: Exit Cinema Mode",
-                    "Toque simples: Play / Pause\n" +
-                        "Arrastar horizontal: −10s / +10s ou faixa\n" +
-                        "Arrastar vertical: Volume do player\n" +
-                        "Segurar por 1 segundo: Sair do Modo Cinema",
+                    "Tap: Play/Pause • Horizontal: −10s/+10s • Vertical: Volume • Hold 1s: Exit",
+                    "Toque: Play/Pause • Horizontal: −10s/+10s • Vertical: Volume • Segurar 1s: Sair",
                 ),
                 style = NuvioTypography.KeyShortcutBadge,
                 color = fgMuted,
                 textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CinemaTransportButtons(
+    isPlaying: Boolean,
+    fg: Color,
+    border: Color,
+    onRewind: () -> Unit,
+    onPlayPause: () -> Unit,
+    onForward: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CinemaTransportCircle(
+            icon = Icons.Rounded.Replay10,
+            description = "−10s",
+            sizeDp = 48.dp,
+            fg = fg,
+            border = border,
+            onClick = onRewind,
+        )
+        CinemaTransportCircle(
+            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            description = if (isPlaying) l10n("Pause", "Pausar") else "Play",
+            sizeDp = 64.dp,
+            fg = fg,
+            border = fg.copy(alpha = 0.42f),
+            onClick = onPlayPause,
+        )
+        CinemaTransportCircle(
+            icon = Icons.Rounded.Forward10,
+            description = "+10s",
+            sizeDp = 48.dp,
+            fg = fg,
+            border = border,
+            onClick = onForward,
+        )
+    }
+}
+
+@Composable
+private fun CinemaTransportCircle(
+    icon: ImageVector,
+    description: String,
+    sizeDp: androidx.compose.ui.unit.Dp,
+    fg: Color,
+    border: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(sizeDp)
+            .clip(CircleShape)
+            .background(Color.Black)
+            .border(1.dp, border, CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        NuvioIcon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = fg,
+            modifier = Modifier.size(if (sizeDp >= 60.dp) 28.dp else 22.dp),
+        )
+    }
+}
+
+@Composable
+private fun CinemaProgressFooter(livePos: Long, duration: Long, progressFrac: Float, fg: Color, fgMuted: Color) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = CINEMA_TRACK_ALPHA)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progressFrac)
+                    .fillMaxHeight()
+                    .background(fg),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            NuvioText(
+                text = formatMediaTime(livePos),
+                style = NuvioTypography.TabularMeta,
+                color = fgMuted,
+            )
+            NuvioText(
+                text = formatMediaTime(duration),
+                style = NuvioTypography.TabularMeta,
+                color = fgMuted,
             )
         }
     }

@@ -193,6 +193,10 @@ fun PlayerOverlaySheetHost(
                         onSeekTo = onSeekTo,
                         onKey = onKey,
                     )
+                    PlayerSheetType.TRIVIA -> PlayerTriviaSheetBody(
+                        nowPlaying = nowPlaying,
+                        onDismiss = onDismiss,
+                    )
                     PlayerSheetType.NONE -> Unit
                 }
             }

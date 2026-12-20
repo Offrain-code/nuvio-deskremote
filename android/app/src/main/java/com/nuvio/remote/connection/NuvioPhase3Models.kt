@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.net.URLDecoder
 
 @Immutable
 data class NuvioLyricWord(
@@ -128,11 +129,19 @@ data class NuvioTonightScreen(
     val selected: Int,
 )
 
+enum class QrPairKind {
+    COMPANION_PC,
+    NUVIO_BRIDGE,
+    UNKNOWN,
+}
+
 @Immutable
 data class QrPairPayload(
     val host: String?,
     val port: Int?,
     val pin: String?,
+    val name: String? = null,
+    val kind: QrPairKind = QrPairKind.UNKNOWN,
 )
 
 object NuvioPhase3Parser {
@@ -402,13 +411,16 @@ data class NuvioYouTubeSearchResult(
 
 /**
  * Parses Nuvio DeskRemote / Nuvio HTPC pairing QR code payloads:
+ * - Universal Deep Link: `nuviodesk://pair?host=192.0.2.10&port=8787&pin=319804&name=PC`
+ * - Legacy Companion URL: `nuvio://pair?host=192.0.2.10&pin=319804`, `http://192.0.2.10:8765/?pin=319804`
+ * - Nuvio HTPC Bridge QR: `nuvioremote://pair?n=Nuvio&p=47321&c=319804&a=192.0.2.10`
  * - JSON: `{"host":"192.0.2.10","port":8787,"pin":"319804"}`
- * - URL: `http://192.0.2.10:8765/?pin=319804`, `nuvio://pair?host=192.0.2.10&pin=319804`
  * - Short: `192.0.2.10|319804` or bare 6-digit PIN `319804`
  */
 object QrPairParser {
     private val SIX_DIGITS = Regex("^\\d{6}$")
     private val IPV4_REGEX = Regex("^(\\d{1,3}\\.){3}\\d{1,3}$")
+    private const val NUVIO_BRIDGE_PORT = 47321
 
     fun parse(raw: String): QrPairPayload? {
         val text = raw.trim()
@@ -419,10 +431,17 @@ object QrPairParser {
             text.contains("://") -> parseUri(text)
             text.contains("|") -> parsePipe(text)
             SIX_DIGITS.matches(digitsOnly) && text.length <= 8 ->
-                QrPairPayload(host = null, port = null, pin = digitsOnly)
-            IPV4_REGEX.matches(text) -> QrPairPayload(host = text, port = null, pin = null)
+                QrPairPayload(host = null, port = null, pin = digitsOnly, kind = QrPairKind.NUVIO_BRIDGE)
+            IPV4_REGEX.matches(text) ->
+                QrPairPayload(host = text, port = null, pin = null, kind = QrPairKind.COMPANION_PC)
             else -> null
         }
+    }
+
+    /** Enforces LAN_ONLY safety before acting on a parsed QR or external deep link. */
+    fun isSafeLanPairTarget(payload: QrPairPayload): Boolean {
+        val host = payload.host?.trim().orEmpty()
+        return host.isNotEmpty() && EndpointUrlResolver.isPrivateLanHost(host)
     }
 
     private fun parseJson(text: String): QrPairPayload? = runCatching {
@@ -430,27 +449,51 @@ object QrPairParser {
         val host = listOf("host", "ip", "address")
             .firstNotNullOfOrNull { k -> obj.optString(k, "").trim().takeIf { it.isNotEmpty() } }
         val port = obj.optInt("port", -1).takeIf { it in 1..65535 }
+        val name = listOf("name", "hostname")
+            .firstNotNullOfOrNull { k -> obj.optString(k, "").trim().takeIf { it.isNotEmpty() } }
         val pinRaw = listOf("pin", "code")
             .firstNotNullOfOrNull { k -> obj.optString(k, "").filter(Char::isDigit).takeIf { it.length == 6 } }
-        if (host == null && pinRaw == null) null else QrPairPayload(host = host, port = port, pin = pinRaw)
+        val kind = if (port == NUVIO_BRIDGE_PORT) QrPairKind.NUVIO_BRIDGE else QrPairKind.COMPANION_PC
+        if (host == null && pinRaw == null) {
+            null
+        } else {
+            QrPairPayload(host = host, port = port, pin = pinRaw, name = name, kind = kind)
+        }
     }.getOrNull()
 
     private fun parseUri(text: String): QrPairPayload? = runCatching {
         val uri = URI(text)
+        val scheme = uri.scheme?.lowercase().orEmpty()
         val params = parseQueryParams(uri.rawQuery)
+        val host = resolveUriHost(uri, params)
+        val port = (params["port"] ?: params["p"])?.toIntOrNull()?.takeIf { it in 1..65535 }
+            ?: uri.port.takeIf { it in 1..65535 }
+        val name = (params["name"] ?: params["n"])?.trim()?.takeIf { it.isNotEmpty() }
+        val pinSource = params["pin"] ?: params["code"] ?: params["c"] ?: uri.fragment
+        val pin = pinSource?.filter(Char::isDigit)?.takeIf { it.length == 6 }
+        val kind = classifyUriKind(scheme, port)
+        if (host == null && pin == null) {
+            null
+        } else {
+            QrPairPayload(host = host, port = port, pin = pin, name = name, kind = kind)
+        }
+    }.getOrNull()
+
+    private fun resolveUriHost(uri: URI, params: Map<String, String>): String? {
         val addressListFirst = params["a"]
-            ?.split(",", "%2C", "%2c")
+            ?.split(",")
             ?.firstNotNullOfOrNull { it.trim().takeIf { item -> item.isNotEmpty() } }
-        val host = params["host"]?.takeIf { it.isNotBlank() }
+        return params["host"]?.takeIf { it.isNotBlank() }
             ?: params["ip"]?.takeIf { it.isNotBlank() }
             ?: addressListFirst
             ?: uri.host?.takeIf { it.isNotBlank() && it != "pair" }
-        val port = (params["port"] ?: params["p"])?.toIntOrNull()?.takeIf { it in 1..65535 }
-            ?: uri.port.takeIf { it in 1..65535 }
-        val pinSource = params["pin"] ?: params["code"] ?: params["c"] ?: uri.fragment
-        val pin = pinSource?.filter(Char::isDigit)?.takeIf { it.length == 6 }
-        if (host == null && pin == null) null else QrPairPayload(host = host, port = port, pin = pin)
-    }.getOrNull()
+    }
+
+    private fun classifyUriKind(scheme: String, port: Int?): QrPairKind = when {
+        scheme == "nuvioremote" || port == NUVIO_BRIDGE_PORT -> QrPairKind.NUVIO_BRIDGE
+        scheme in setOf("nuviodesk", "nuvio", "http", "https") -> QrPairKind.COMPANION_PC
+        else -> QrPairKind.UNKNOWN
+    }
 
     private fun parsePipe(text: String): QrPairPayload? {
         val parts = text.split("|").map { it.trim() }
@@ -459,7 +502,11 @@ object QrPairParser {
         val hostPieces = hostPart?.split(":")
         val host = hostPieces?.getOrNull(0)?.takeIf { it.isNotEmpty() }
         val port = hostPieces?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..65535 }
-        return if (host == null && pinPart == null) null else QrPairPayload(host = host, port = port, pin = pinPart)
+        return if (host == null && pinPart == null) {
+            null
+        } else {
+            QrPairPayload(host = host, port = port, pin = pinPart, kind = QrPairKind.COMPANION_PC)
+        }
     }
 
     private fun parseQueryParams(query: String?): Map<String, String> {
@@ -467,7 +514,14 @@ object QrPairParser {
         return query.split("&")
             .mapNotNull { part ->
                 val idx = part.indexOf('=')
-                if (idx <= 0) null else part.substring(0, idx) to part.substring(idx + 1)
+                if (idx <= 0) {
+                    null
+                } else {
+                    val key = part.substring(0, idx)
+                    val rawVal = part.substring(idx + 1)
+                    val decoded = runCatching { URLDecoder.decode(rawVal, "UTF-8") }.getOrDefault(rawVal)
+                    key to decoded
+                }
             }
             .toMap()
     }

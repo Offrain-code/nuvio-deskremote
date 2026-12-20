@@ -403,7 +403,7 @@ export interface IceServerEntry {
 }
 
 export type ServerMessage =
-  | { type: 'welcome'; server: string; version: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; pairedToken?: string; iceServers?: IceServerEntry[] }
+  | { type: 'welcome'; server: string; version: string; hostname?: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; pairedToken?: string; iceServers?: IceServerEntry[] }
   | { type: 'tunnel'; url: string; status?: TunnelStatus; error?: string | null }
   | { type: 'pong'; clientTs?: number }
   | { type: 'clipboard_data'; text: string }

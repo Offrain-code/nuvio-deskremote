@@ -114,10 +114,13 @@ Centralizar tokens, variantes, efeitos de GPU e fallbacks em um único arquivo `
 
 ### 3.3 Tipografia (`NuvioTypography`)
 
-- Família única geométrica limpa (`FontFamily.SansSerif`), sem misturar fontes monoespaçadas ou códigos técnicos nos rótulos dos controles.
-- `DisplayKey`: `15.sp` SemiBold (`OK`).
-- `KeyLabelPrimary`: `13.sp` Medium (ações primárias e títulos de cartão).
+- **Família única geométrica limpa (`FontFamily.SansSerif`)**, sem misturar fontes monoespaçadas genéricas nos rótulos dos controles, + **escala bloqueada `NuvioRadius` v3.2 (`xs = 8.dp`, `sm = 12.dp`, `md = 14.dp`, `lg = 18.dp`, `xl = 24.dp`, `pill = 999.dp`)**.
+- `DisplayHero`: `28.sp` SemiBold (títulos do Onboarding 2 Passos).
+- `ScreenTitle`: `20.sp` SemiBold (cabeçalhos de sheets e seções principais).
+- `DisplayKey` / `CardTitle`: `15.sp` SemiBold (`OK`, títulos de cartão e nome do PC).
+- `KeyLabelPrimary`: `13.sp` Medium/SemiBold (ações primárias e títulos de linha).
 - `KeyLabelCompact`: `12.sp` Medium (rótulos compactos de pílula e barra de mídia).
+- `TabularMeta`: `12.sp` Medium com **`fontFeatureSettings = "tnum"`** obrigatório para timers (`36:07 / 2:46:00`), latência (`2 ms`), PIN de 6 dígitos (`482 915`), countdown (`01:48`) e progresso (`%` / `MB`).
 - `SectionMicroTitle`: `11.sp` SemiBold, `letterSpacing = 0.04.em`, caixa alta (cabeçalhos de seção e cápsula de estado; substitui o nome legado `HudStatusMono`).
 - `BottomNavLabel`: `11.sp` Medium/SemiBold (5 abas inferiores).
 
@@ -167,6 +170,7 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
 | [specs/10-liquid-glass-v3-optica-e-interacao.md](specs/10-liquid-glass-v3-optica-e-interacao.md) | 5.18 – 5.18.9 | Sistema, Modo Nuvio & Modo PC | **Liquid Glass v3.1 (Correção do Círculo em Blocos, Seleção Translúcida `24%`, Física Bounce & Lentes 3D):** extração exata de `uCornerRadius` do `Outline` (eliminando círculos internos em `DynamicContextDock` e `PrecisionSwipePad`), fim do branco sólido em abas/opções (`pillActiveBg` translúcido `24%` Escuro / `13%` Claro), bounce elástico (`damping 0.58f`) nos deslizes do dock e seletores, e cápsula lente 3D em `NuvioGlassSlider` e `NuvioGlassSwitch`. |
 | [specs/11-apps-youtube-e-subabas.md](specs/11-apps-youtube-e-subabas.md) | 5.19 | Modo Nuvio & Sistema | **Sub-aba `YouTube` em `Apps` + Ocultar Sub-abas em `Ajustes`:** busca `YT_SEARCH`, chips `Início \| Inscrições \| Histórico`, cards `16:9` 100% opacos com duração e `watchedPercent`, 6 estados obrigatórios e card `SUB-ABAS DA ABA APPS` em `Ajustes`. |
 | [specs/12-apps-livetv-e-player-sem-volume.md](specs/12-apps-livetv-e-player-sem-volume.md) | 5.2 & 5.20 | Modo Nuvio & Sistema | **Remoção de `PlayerVolumeRow` no Player expandido + Sub-aba `Live TV` em `Apps`:** `PlayerNowPlayingDock` expandido sem barra de volume redundante; 5ª sub-aba `Live TV` (`NuvioLiveTvScreen` 100% opaca com `stages`, cards `AO VIVO` + progresso, botões de ação e 4 estados), scroll horizontal para 5 sub-abas em `360.dp` e toggle `Live TV` em `Ajustes`. |
+| [specs/13-liquid-glass-v32-roadmap-v1.md](specs/13-liquid-glass-v32-roadmap-v1.md) | 5.21 | Sistema, Modo Nuvio, Modo PC & Desktop | **Liquid Glass v3.2 & Roadmap v1.0.0 (`v0.17.0` → `v1.0.0`):** tokens bloqueados `NuvioRadius` (`8/12/14/18/24/999.dp`), `TabularMeta` (`tnum`), CTAs translúcidos (`~24%`/`~13%`, zero roxo/azul chapado), D-Pad Claro Frosted e Swatches 3D; **Fase 1 (`v0.17.0`)**: `Ajustes` em 3 camadas (100% das configs preservadas + `Conexão avançada` recolhida), `Onboarding` 2 passos sem dock + scanner universal `nuviodesk://pair` e `Desktop Companion` 2 colunas (`Revogar` + gaveta `Avançado`); **Fase 2 (`v0.18.0`)**: `Tela` Paisagem 6 botões + Popover `4×2` + scroll livre e `Trackpad` Tier Ouro; **Fase 3 (`v1.0.0`)**: `Cinema OLED` sem dock/2º slider, `Biblioteca` 3/4 col. e `Curiosidades` Watch-along PT-BR sem spoilers. |
 
 ### 5.16 TV Cast na Aba `Tela` — Anatomia, Estados, Banner Ativo e Tokens (Resumo Direto)
 
@@ -245,6 +249,22 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
    - Barra superior de `Apps` com 5 itens (`Assistir`, `Música`, `YouTube`, `Live TV`, `Módulos`) usa `horizontalScroll` suave dentro da cápsula Liquid Glass (`12.sp`, padding `12.dp`, hitbox `>= 48.dp`) para zero truncamento em `360.dp`.
    - Conteúdo 100% opaco (`NuvioLiveTvScreen`): chips horizontais de `stages` (`Sports`, `Canais`, `Favoritos`, `Guia`), cabeçalho `heading`/`sub`, cards opacos com `picture` opcional, badge `AO VIVO` (`#DC2626` / `#FFFFFF`), barra `progress` (`3.dp`) e linha de `buttons` (`accent`).
    - 4 estados reais: ativo/populado, fechado na TV (`liveTv == null` com CTA `Abrir Live TV na TV` enviando tecla `V`), estágio sem itens (`empty`) e bridge desconectado.
+
+### 5.21 Liquid Glass v3.2 & Roadmap Rumos à v1.0.0 (`v0.17.0` → `v1.0.0`) (Resumo Direto)
+
+> Auditoria completa de drift sobre as 9 pranchas, tokens `NuvioRadius`, `TabularMeta`, anatomia das 3 camadas de `Ajustes`, `Onboarding` 2 passos, `Desktop Companion` 2 colunas, `Screen Share` Paisagem 6 botões + Popover `4×2` e `Curiosidades` Watch-along PT-BR em **[specs/13-liquid-glass-v32-roadmap-v1.md](specs/13-liquid-glass-v32-roadmap-v1.md)**.
+
+1. **Fundação Liquid Glass v3.2 (Tokens Bloqueados & Zero CTA Chapado):**
+   - Escala bloqueada **`NuvioRadius` (`8 / 12 / 14 / 18 / 24 / 999.dp`)** e **`TabularMeta` (`tnum`)** em todos os timers, latência (`ms`), PIN e countdowns.
+   - **Proibido botão roxo/azul/branco chapado:** CTAs primários e pílulas ativas usam película translúcida (`~24%` escuro / `~13%` claro) + borda especular `1.dp` com brilho sutil do tema (`Obsidian` neutro).
+   - **D-Pad Claro Frosted** com sombra de profundidade e centro `OK` em relevo tátil + **Swatches 3D chanfrados (`32×32.dp`, `12.dp` radius)** nos 6 temas orgânicos.
+2. **Fase 1 (`v0.17.0`) — `Ajustes` em 3 Camadas, `Onboarding` 2 Passos & `Companion` 2 Colunas:**
+   - **Nova Aba `Ajustes` (100% opaca nos cards):** Camada 1 unifica `MEU COMPUTADOR` (hostname real, modo de rede real Wi-Fi vs. 4G/5G com retorno automático à LAN, `Reconectar`, `Acordar PC`, `+ Trocar/Conectar PC` e botão `Usar` sem `fillMaxWidth()`) + `CONEXÕES` (`Nuvio Player` e `Fora de casa 4G/5G`); Camada 2 preserva **100% das configurações** nos 4 grupos (`Aparência & 6 Temas` + Canhoto/Vibração, `Chamadas & Tela de Bloqueio`, `Sub-abas da aba Apps` e `Sistema, Idioma & Atualizações`); Camada 3 isola IP manual, link remoto, PIN, `Computadores salvos` e `Remover pareamento` (limpando perfis fantasmas) na gaveta recolhida **`Conexão avançada`**.
+   - **Onboarding Guiado em 2 Passos (Sem Dock Inferior):** Passo 1 conecta ao Windows Companion (descoberta Wi-Fi 1 toque + CTA translúcido `Escanear QR do PC` com Scanner Universal + Deep Link `nuviodesk://pair`); Passo 2 (`Opcional`, com `Fazer depois`) vincula o `Nuvio Player`.
+   - **Desktop Companion Tauri v2 (`780×540px`):** layout horizontal de 2 colunas (`PAREAMENTO RÁPIDO QR + PIN` à esquerda; `DISPOSITIVOS PAREADOS` mantendo **`Revogar`** por celular + `Iniciar com o sistema` e `Acesso Remoto` à direita) + gaveta **`Avançado`** recolhida no rodapé (`192.0.2.10`, portas `8787`/`47321`, caminho `Nuvio.exe`).
+3. **Fase 2 (`v0.18.0`) & Fase 3 (`v0.19.0` → `v1.0.0`):**
+   - **Fase 2 (`Tela` & `Trackpad`):** barra paisagem fixa `CLEAR` de 6 itens (`▾`, `1080p • Monitor real`, `[Toque|Cursor]`, `Áudio`, `Teclado`, `Mais`) + Popover `4×2` (`Clique Dir.`, `Arrastar`, `Colar`, `Copiar` / `Alt+Tab`, `F11`, `Silenciar PC`, `Cast TV`) + faixa de scroll direita 100% livre; retrato limpo com 4 ações; `Trackpad` mantendo `Teclado` rápido + slots **Tier Ouro** (`Saída de Áudio`, `Win+P`, `Janelas`).
+   - **Fase 3 (`Remote`, `Apps` & `Curiosidades`):** `Remote` mantendo satélites `Voltar`/`Início`/`Cinema`; `Cinema OLED` (`#000000`) sem dock inferior e com apenas 1 barra de progresso; `Apps > Biblioteca` em 3 colunas (`<= 390.dp`) / 4 colunas (`>= 420.dp`); **`Curiosidades` (Watch-along PT-BR)** na base do Player ativo (`1x • Timer` no header do card, zero `TopAppBar ←` ou `Cast`), abrindo `PlayerTriviaSheet` (`● Sem spoilers`, `PT-BR`, `Elenco em cena` e `Até agora` cronológico).
 
 ---
 

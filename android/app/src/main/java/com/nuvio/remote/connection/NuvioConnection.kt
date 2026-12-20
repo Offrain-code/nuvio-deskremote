@@ -44,6 +44,7 @@ internal const val HEARTBEAT_SCREEN_LAN_MS = 1_500L
 internal const val HEARTBEAT_IDLE_LAN_MS = 2_500L
 internal const val HEARTBEAT_TUNNEL_MS = 5_000L
 internal const val FOREGROUND_PROBE_TIMEOUT_MS = 1_500L
+internal const val LAN_RETURN_PROBE_TIMEOUT_MS = 1_200L
 
 internal fun shouldSampleFrameLuma(prevElapsedMs: Long, nowElapsedMs: Long): Boolean =
     prevElapsedMs <= 0L || nowElapsedMs - prevElapsedMs >= FRAME_LUMA_SAMPLE_INTERVAL_MS
@@ -89,6 +90,9 @@ class NuvioConnection(
     private val onTunnelUrlDiscovered: (String) -> Unit = {},
     initialTunnelUrl: String = "",
     initialScreenAudioEnabled: Boolean = true,
+    private val expectedServerIdProvider: () -> String? = { null },
+    private val onServerHostnameDiscovered: (String) -> Unit = {},
+    private val onSwitchedToLan: (String) -> Unit = {},
 ) {
     private val client = OkHttpClient.Builder()
         .socketFactory(TcpNoDelaySocketFactory())
@@ -137,6 +141,7 @@ class NuvioConnection(
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
     private var foregroundProbeJob: Job? = null
+    private var lanReturnProbeJob: Job? = null
 
     @Volatile
     private var udpSocket: java.net.DatagramSocket? = null
@@ -492,6 +497,8 @@ class NuvioConnection(
             reconnectJob = null
             foregroundProbeJob?.cancel()
             foregroundProbeJob = null
+            lanReturnProbeJob?.cancel()
+            lanReturnProbeJob = null
             if (_screenStatus.value != "stopped") {
                 screenStop()
             }
@@ -505,6 +512,46 @@ class NuvioConnection(
                 probeForegroundSocket(preferred)
             } else {
                 ensureConnected(preferred)
+            }
+            if (isRemoteTunnelHost(targetHost) && preferredLanHost.isNotBlank()) {
+                probeAndSwitchToLanIfAvailable()
+            }
+        }
+    }
+
+    private fun canReturnToLan(): Boolean {
+        val activeForeground = appInForeground && autoReconnect
+        return activeForeground && preferredLanHost.trim().isNotEmpty() && isRemoteTunnelHost(targetHost)
+    }
+
+    /**
+     * When connected through a remote tunnel and a local Wi-Fi host is known, probes LAN `/health`
+     * (verifying `server_id` against foreign Wi-Fi spoofing) and switches back to LAN automatically.
+     */
+    fun probeAndSwitchToLanIfAvailable() {
+        if (!canReturnToLan()) return
+        val lanHost = preferredLanHost.trim()
+        val healthUrl = EndpointUrlResolver.buildLanHttpUrl(lanHost, 8787, "/health") ?: return
+        lanReturnProbeJob?.cancel()
+        lanReturnProbeJob = scope.launch {
+            val probeClient = client.newBuilder()
+                .connectTimeout(LAN_RETURN_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(LAN_RETURN_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build()
+            val matchesSavedPc = runCatching {
+                val req = Request.Builder().url(healthUrl).get().build()
+                probeClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use false
+                    val obj = JSONObject(resp.body?.string().orEmpty())
+                    if (obj.optString("status") != "ok") return@use false
+                    val expectedId = expectedServerIdProvider()?.trim().orEmpty()
+                    val remoteId = obj.optString("server_id", "").trim()
+                    expectedId.isEmpty() || remoteId == expectedId
+                }
+            }.getOrDefault(false)
+            if (matchesSavedPc && canReturnToLan()) {
+                connect(lanHost, 8787)
+                onSwitchedToLan(lanHost)
             }
         }
     }
@@ -1257,41 +1304,46 @@ class NuvioConnection(
         }
     }
 
+    private fun handleWelcomeMessage(host: String, obj: JSONObject) {
+        _lastError.value = null
+        _connState.value = ConnState.Connected(host, obj.optString("version", "?"))
+        obj.optString("hostname", "").trim().takeIf { it.isNotEmpty() }?.let {
+            onServerHostnameDiscovered(it)
+        }
+        applyTunnelUpdate(
+            rawUrl = obj.optString("tunnelUrl", ""),
+            rawStatus = obj.optString("tunnelStatus", ""),
+            rawError = obj.optString("tunnelError", ""),
+            clearWhenEmpty = false,
+        )
+        obj.optJSONArray("iceServers")?.let { arr ->
+            _iceServers.value = parseIceServers(arr)
+        }
+        obj.optJSONArray("monitors")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val m = arr.optJSONObject(i) ?: continue
+                val idx = m.optInt("index", -1)
+                val mw = m.optDouble("width", 0.0).toFloat()
+                val mh = m.optDouble("height", 0.0).toFloat()
+                if (idx >= 0 && mw > 0f && mh > 0f) {
+                    monitorResolutions[idx] = Pair(mw, mh)
+                }
+            }
+            monitorResolutions[activeMonitorIndex]?.let { (mw, mh) ->
+                if (mw > 0f && mh > 0f) _videoAspect.value = mw / mh
+            }
+        }
+        obj.optJSONObject("state")?.let { st ->
+            applyScreen(st.optString("screen", "home"), st.optBoolean("confirmed", false))
+        }
+    }
+
     private fun handleServerMessage(host: String, text: String) {
         val obj = runCatching { JSONObject(text) }.getOrNull() ?: return
         val type = obj.optString("type")
         if (bridge.handleServerMessage(type, obj)) return
         when (type) {
-            "welcome" -> {
-                _lastError.value = null
-                _connState.value = ConnState.Connected(host, obj.optString("version", "?"))
-                applyTunnelUpdate(
-                    rawUrl = obj.optString("tunnelUrl", ""),
-                    rawStatus = obj.optString("tunnelStatus", ""),
-                    rawError = obj.optString("tunnelError", ""),
-                    clearWhenEmpty = false,
-                )
-                obj.optJSONArray("iceServers")?.let { arr ->
-                    _iceServers.value = parseIceServers(arr)
-                }
-                obj.optJSONArray("monitors")?.let { arr ->
-                    for (i in 0 until arr.length()) {
-                        val m = arr.optJSONObject(i) ?: continue
-                        val idx = m.optInt("index", -1)
-                        val mw = m.optDouble("width", 0.0).toFloat()
-                        val mh = m.optDouble("height", 0.0).toFloat()
-                        if (idx >= 0 && mw > 0f && mh > 0f) {
-                            monitorResolutions[idx] = Pair(mw, mh)
-                        }
-                    }
-                    monitorResolutions[activeMonitorIndex]?.let { (mw, mh) ->
-                        if (mw > 0f && mh > 0f) _videoAspect.value = mw / mh
-                    }
-                }
-                obj.optJSONObject("state")?.let { st ->
-                    applyScreen(st.optString("screen", "home"), st.optBoolean("confirmed", false))
-                }
-            }
+            "welcome" -> handleWelcomeMessage(host, obj)
             "tunnel" -> {
                 applyTunnelUpdate(
                     rawUrl = obj.optString("url", ""),

@@ -1,5 +1,8 @@
 package com.nuvio.remote.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,9 +38,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsControllerCompat
 import com.nuvio.remote.connection.NuvioScreenState
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
@@ -46,6 +52,25 @@ import kotlin.math.sin
 import android.graphics.Color as AndroidColor
 
 private const val LIGHT_LUMINANCE_THRESHOLD = 0.56f
+
+internal const val WINDOW_BG_DARK: Int = 0xFF090A0D.toInt()
+internal const val WINDOW_BG_LIGHT: Int = 0xFFEEF2F7.toInt()
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Locked 6-tier corner radius scale for Liquid Glass v3.2 (DESIGN-SPEC §5.21.2). */
+object NuvioRadius {
+    val xs: Dp = 8.dp
+    val sm: Dp = 12.dp
+    val md: Dp = 14.dp
+    val lg: Dp = 18.dp
+    val xl: Dp = 24.dp
+    val pill: Dp = 999.dp
+}
 
 /** Safe chrome insets reserved for floating top bar and bottom dock over live page backdrop. */
 @Immutable
@@ -162,6 +187,18 @@ fun NuvioGlassTheme(
     val targetScheme = resolveNuvioColorScheme(colorTheme = colorTheme, isDark = darkTheme)
     val animatedScheme = animateNuvioColorSchemeAsState(target = targetScheme, reducedMotion = reducedMotion)
     val freeze = rememberBackdropTransitionFreeze()
+    val view = LocalView.current
+
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            WindowInsetsControllerCompat(window, view).apply {
+                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+            window.decorView.setBackgroundColor(if (darkTheme) WINDOW_BG_DARK else WINDOW_BG_LIGHT)
+        }
+    }
 
     CompositionLocalProvider(
         LocalNuvioColors provides animatedScheme,

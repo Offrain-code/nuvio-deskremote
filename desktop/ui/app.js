@@ -81,6 +81,11 @@ const I18N = {
     openNuvioBtn: 'Open Nuvio',
     localNetwork: 'Local Network',
     devicesHeading: 'PAIRED DEVICES',
+    devicesAndControlsHeading: 'DEVICES & CONTROLS',
+    advancedTitle: 'Advanced',
+    advancedSub: 'Local IP, ports 8787/47321, Nuvio HTPC path, and diagnostics',
+    headerBridgeOk: 'Nuvio Bridge OK',
+    headerBridgeWarn: 'Nuvio closed',
     emptyDevices: 'No phones paired yet. Scan the QR Code on the left to get started.',
     pcControlsHeading: 'COMPUTER CONTROLS',
     nuvioExeLabel: 'NUVIO HTPC PATH',
@@ -179,6 +184,11 @@ const I18N = {
     openNuvioBtn: 'Abrir Nuvio',
     localNetwork: 'Rede Local',
     devicesHeading: 'DISPOSITIVOS PAREADOS',
+    devicesAndControlsHeading: 'DISPOSITIVOS & CONTROLES',
+    advancedTitle: 'Avançado',
+    advancedSub: 'IP local, portas 8787/47321, caminho do Nuvio HTPC e diagnóstico',
+    headerBridgeOk: 'Ponte Nuvio OK',
+    headerBridgeWarn: 'Atenção: Nuvio fechado',
     emptyDevices: 'Nenhum celular pareado ainda. Escaneie o QR Code ao lado para começar.',
     pcControlsHeading: 'CONTROLES DO COMPUTADOR',
     nuvioExeLabel: 'CAMINHO DO NUVIO HTPC',
@@ -259,6 +269,9 @@ const els = {
   btnLangPt: document.getElementById('btnLangPt'),
   headerStatusBadge: document.getElementById('headerStatusBadge'),
   headerStatusLabel: document.getElementById('headerStatusLabel'),
+  headerBridgeBadge: document.getElementById('headerBridgeBadge'),
+  headerBridgeLed: document.getElementById('headerBridgeLed'),
+  headerBridgeLabel: document.getElementById('headerBridgeLabel'),
   pinCountdownBadge: document.getElementById('pinCountdownBadge'),
   qrBox: document.getElementById('qrBox'),
   pinCodeValue: document.getElementById('pinCodeValue'),
@@ -315,7 +328,7 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '0.15.0';
+let installedVersion = '0.16.3';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
 let dismissedVersionThisSession = null;
@@ -505,12 +518,18 @@ function renderStatusAndConfig(status, cfg) {
     els.bridgeBadge.className = 'chip chip-online';
     els.bridgeBadge.textContent = dict.bridgeConnected;
     els.bridgeWarningBox.classList.add('hidden');
+    if (els.headerBridgeBadge) els.headerBridgeBadge.className = 'chip chip-online';
+    if (els.headerBridgeLed) els.headerBridgeLed.className = 'led led-online';
+    if (els.headerBridgeLabel) els.headerBridgeLabel.textContent = dict.headerBridgeOk;
   } else {
     els.bridgeLed.className = 'led led-warn';
     els.bridgeBadge.className = 'chip chip-warn';
     els.bridgeBadge.textContent =
       bridgeStatus === 'pin_required' ? dict.bridgePinRequired : dict.bridgeUnlinked;
     els.bridgeWarningBox.classList.remove('hidden');
+    if (els.headerBridgeBadge) els.headerBridgeBadge.className = 'chip chip-warn';
+    if (els.headerBridgeLed) els.headerBridgeLed.className = 'led led-warn';
+    if (els.headerBridgeLabel) els.headerBridgeLabel.textContent = dict.headerBridgeWarn;
   }
 
   const resolvedExe = cfg.nuvio_exe_path || cfg.detected_nuvio_exe_path;
@@ -570,6 +589,12 @@ async function refreshStatusAndConfig() {
     ]);
     lastStatus = status;
     lastConfig = cfg;
+    if (status && typeof status.version === 'string' && status.version.trim()) {
+      installedVersion = status.version.trim();
+      if (els.headerVersionLabel && !updateInfo) {
+        els.headerVersionLabel.textContent = `v${installedVersion}`;
+      }
+    }
     renderStatusAndConfig(status, cfg);
   } catch {
     const dict = t();

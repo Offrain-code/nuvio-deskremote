@@ -2,6 +2,25 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.17.0] - 2026-12-20
+
+### Added
+- **Liquid Glass v3.2 Design Foundation (`NuvioGlassTheme.kt`, `NuvioTypography.kt`, `NuvioColors.kt`, `AppColorTheme.kt`, `ThemePaletteSelector.kt`, `RemoteScreen.kt`):**
+  - Introduced the locked 6-tier `NuvioRadius` scale (`8/12/14/18/24/999dp`), semantic typography (`DisplayHero`, `CardTitle`, `TabularMeta` with tabular numerals `tnum`), translucent chromatic CTA film tokens (`ctaBgTop`, `ctaBgBottom`, `ctaBorder`, `ctaFg`, zero flat solid fills), and WCAG AA `statusOnlineOnCell`.
+  - Upgraded theme palette swatches to `32x32dp` 3D frosted orbs and refined the Light Mode D-Pad with a frosted ring, diffuse ambient shadow, and elevated `OK` center control.
+- **Universal QR Pairing & `nuviodesk://pair` Deep Link (`wsServer.ts`, `protocol.ts`, `NuvioPhase3Models.kt`, `QrPairParserTest.kt`, `AndroidManifest.xml`, `MainActivity.kt`, `NuvioRemoteRoot.kt`):**
+  - Companion `/api/v1/local/pair-info` now emits `nuviodesk://pair?host=...&port=8787&pin=...&name=...` URIs.
+  - Added universal QR payload parsing distinguishing `COMPANION_PC` vs `NUVIO_BRIDGE` with strict `LAN_ONLY` target validation (`isSafeLanPairTarget`) and direct Android deep-link intent handling.
+- **2-Step Guided Onboarding & 3-Layer Settings (`OnboardingSection.kt`, `SettingsScreen.kt`, `SettingsComponents.kt`, `CallSettingsCard.kt`, `SavedPcsSettingsCard.kt`, `NuvioRemoteRoot.kt`):**
+  - Added full-screen 2-step onboarding without bottom dock interference (Step 1: PC pairing via LAN discovery, translucent QR CTA, or manual entry; Step 2: optional Nuvio Player sync with auto-skip and `Do it later`).
+  - Reorganized Settings into 3 scannable layers: Layer 1 (`MY COMPUTER` + `CONNECTIONS`), Layer 2 (4 preference groups preserving all controls including left-handed trackpad mode), and Layer 3 (collapsed `Advanced connection` drawer with IP/tunnel/QR-PIN/saved PCs and 2-tap unpair confirmation).
+- **2-Column Desktop Companion Tauri v2 (`desktop/ui/index.html`, `desktop/ui/styles.css`, `desktop/ui/app.js`):**
+  - Redesigned the Companion window into a compact 2-column layout (`Quick Pairing` and `Devices & Controls` preserving per-device `Revoke`) with live header health badges (`Server Active` + `Nuvio Bridge OK`), translucent v3.2 CTAs, and a collapsed `Advanced` drawer in the footer.
+
+### Fixed
+- **Light/Dark Startup Flash & System Bar Contrast (`MainActivity.kt`, `NuvioGlassTheme.kt`):** Resolved the initial `AppThemeMode` before `enableEdgeToEdge` / `setContent`, set the matching window backdrop color (`#090A0D` / `#EEF2F7`), and synced status/navigation bar icon appearance live via `WindowInsetsControllerCompat` when toggling Light/Dark mode.
+- **Settings Accessibility & Small-Screen Layout (`CallSettingsCard.kt`, `SavedPcsSettingsCard.kt`, `SettingsScreen.kt`):** Aligned legacy radii and section micro-titles to `NuvioRadius` / `textMuted`, made call auto-pause rows full-row clickable (`>= 52dp`), and compacted the 4-column `ScreenProfile` selector with `11sp` tabular numerals and ellipsis to prevent clipping on `360dp` displays.
+
 ## [0.16.3] - 2026-12-17
 
 ### Changed

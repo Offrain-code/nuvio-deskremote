@@ -3,7 +3,12 @@ package com.nuvio.remote
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -21,6 +26,8 @@ import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.NuvioConnection
 import com.nuvio.remote.connection.NuvioTab
 import com.nuvio.remote.connection.PrivateListeningState
+import com.nuvio.remote.connection.QrPairParser
+import com.nuvio.remote.connection.QrPairPayload
 import com.nuvio.remote.connection.ScreenProfile
 import com.nuvio.remote.connection.WifiLatencyLock
 import com.nuvio.remote.data.AppPrefs
@@ -34,6 +41,9 @@ import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.i18n.AppLanguage
 import com.nuvio.remote.ui.i18n.AppLocaleState
 import com.nuvio.remote.ui.i18n.resolveAppLanguage
+import com.nuvio.remote.ui.theme.AppThemeMode
+import com.nuvio.remote.ui.theme.WINDOW_BG_DARK
+import com.nuvio.remote.ui.theme.WINDOW_BG_LIGHT
 import com.nuvio.remote.webrtc.ScreenStreamController
 import com.nuvio.remote.widget.NuvioWidgetUpdater
 import kotlinx.coroutines.Dispatchers
@@ -57,9 +67,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var conn: NuvioConnection
     private lateinit var controller: ScreenStreamController
     private lateinit var wifiLatencyLock: WifiLatencyLock
+    private var wifiNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var activeTab: NuvioTab = NuvioTab.REMOTE
     private val activeTabFlow = MutableStateFlow(NuvioTab.REMOTE)
     private val shortcutTabFlow = MutableStateFlow<NuvioTab?>(null)
+    private val deepLinkPairFlow = MutableStateFlow<QrPairPayload?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -67,17 +79,17 @@ class MainActivity : ComponentActivity() {
         resolveTabFromShortcutExtra(intent.getStringExtra(EXTRA_INITIAL_TAB))?.let {
             shortcutTabFlow.value = it
         }
+        parseDeepLinkPairIntent(intent)?.let { deepLinkPairFlow.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
-        )
+        val initialDark = applyInitialEdgeToEdge()
         super.onCreate(savedInstanceState)
+        window.decorView.setBackgroundColor(if (initialDark) WINDOW_BG_DARK else WINDOW_BG_LIGHT)
         volumeControlStream = AudioManager.STREAM_MUSIC
         initializeServices()
         requestNotificationPermissionIfNeeded()
+        parseDeepLinkPairIntent(intent)?.let { deepLinkPairFlow.value = it }
 
         setContent {
             val initialTab = remember {
@@ -89,15 +101,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
             var tab by remember { mutableStateOf(initialTab) }
+            var pendingDeepLinkPair by remember { mutableStateOf<QrPairPayload?>(deepLinkPairFlow.value) }
             activeTab = tab
             LaunchedEffect(tab) { activeTabFlow.value = tab }
             LaunchedEffect(Unit) {
-                shortcutTabFlow.collect { requested ->
-                    if (requested != null) {
-                        tab = requested
+                shortcutTabFlow.collect { req ->
+                    req?.let {
+                        tab = it
                         shortcutTabFlow.value = null
                     }
                 }
+            }
+            LaunchedEffect(Unit) {
+                deepLinkPairFlow.collect { payload -> payload?.let { pendingDeepLinkPair = it } }
             }
             var hapticsEnabled by remember { mutableStateOf(appPrefs.hapticsEnabled) }
             var appLanguage by remember { mutableStateOf(AppLanguage.fromWire(appPrefs.appLanguage)) }
@@ -105,8 +121,7 @@ class MainActivity : ComponentActivity() {
             AppLocaleState.current = resolvedLanguage
             var defaultProfile by remember {
                 mutableStateOf(
-                    ScreenProfile.entries.find { it.wire == appPrefs.screenProfile }
-                        ?: ScreenProfile.P720_60,
+                    ScreenProfile.entries.find { it.wire == appPrefs.screenProfile } ?: ScreenProfile.P720_60,
                 )
             }
             var discovered by remember { mutableStateOf<PcService?>(null) }
@@ -147,6 +162,11 @@ class MainActivity : ComponentActivity() {
                     refreshDiscovery { found -> discovered = found }
                 },
                 onConnect = ::connectToTarget,
+                pendingDeepLinkPair = pendingDeepLinkPair,
+                onConsumeDeepLinkPair = {
+                    pendingDeepLinkPair = null
+                    deepLinkPairFlow.value = null
+                },
             )
         }
     }
@@ -160,6 +180,9 @@ class MainActivity : ComponentActivity() {
             onTunnelUrlDiscovered = { tun -> appPrefs.savedTunnelUrl = tun },
             initialTunnelUrl = appPrefs.savedTunnelUrl,
             initialScreenAudioEnabled = appPrefs.screenAudioEnabled,
+            expectedServerIdProvider = { pairing.savedServerId },
+            onServerHostnameDiscovered = { name -> pairing.updateActiveProfileMeta(hostname = name) },
+            onSwitchedToLan = { lanHost -> pairing.savedHost = lanHost },
         )
         conn.setPreferredLanHost(appPrefs.savedLanHost)
         controller = ScreenStreamController(conn)
@@ -211,6 +234,23 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun applyInitialEdgeToEdge(): Boolean {
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val initialDark = when (AppThemeMode.fromWire(AppPrefs(this).appThemeMode)) {
+            AppThemeMode.DARK -> true
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.SYSTEM -> systemDark
+        }
+        val barStyle = if (initialDark) {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        return initialDark
     }
 
     private fun resolveInitialHost(): String = pairing.savedHost?.trim().orEmpty()
@@ -295,6 +335,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if (::conn.isInitialized) {
             conn.setAppForeground(true)
+            registerWifiReturnCallback()
         }
     }
 
@@ -306,6 +347,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        unregisterWifiReturnCallback()
         if (::wifiLatencyLock.isInitialized) {
             wifiLatencyLock.setActive(false)
         }
@@ -313,6 +355,33 @@ class MainActivity : ComponentActivity() {
             conn.setAppForeground(false)
         }
         super.onStop()
+    }
+
+    private fun registerWifiReturnCallback() {
+        if (wifiNetworkCallback != null) return
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (::conn.isInitialized) {
+                    conn.probeAndSwitchToLanIfAvailable()
+                }
+            }
+        }
+        val req = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .build()
+        runCatching {
+            cm.registerNetworkCallback(req, callback)
+            wifiNetworkCallback = callback
+        }
+    }
+
+    private fun unregisterWifiReturnCallback() {
+        val cb = wifiNetworkCallback ?: return
+        wifiNetworkCallback = null
+        runCatching {
+            getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb)
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -371,6 +440,17 @@ class MainActivity : ComponentActivity() {
             "apps" -> NuvioTab.APPS
             "settings" -> NuvioTab.SETTINGS
             else -> null
+        }
+
+        internal fun parseDeepLinkPairIntent(intent: Intent?): QrPairPayload? {
+            if (intent?.action != Intent.ACTION_VIEW) return null
+            val uri = intent.data ?: return null
+            if (!uri.scheme.equals("nuviodesk", ignoreCase = true) ||
+                !uri.host.equals("pair", ignoreCase = true)
+            ) {
+                return null
+            }
+            return QrPairParser.parse(uri.toString())
         }
 
         /**

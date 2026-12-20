@@ -32,6 +32,7 @@ import com.nuvio.remote.ui.components.NuvioText
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 
@@ -55,9 +56,9 @@ internal fun SavedPcsSettingsCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(NuvioRadius.lg))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(20.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -69,7 +70,7 @@ internal fun SavedPcsSettingsCard(
             NuvioText(
                 text = l10n("SAVED COMPUTERS", "COMPUTADORES SALVOS"),
                 style = NuvioTypography.SectionMicroTitle.copy(fontSize = 10.sp, letterSpacing = 0.8.sp),
-                color = scheme.ctxPlayer,
+                color = scheme.textMuted,
                 maxLines = 1,
             )
             NuvioText(
@@ -129,7 +130,7 @@ private fun SavedPcSettingsRow(
     onRemoveClick: () -> Unit,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(NuvioRadius.md)
     val border = when {
         isConfirmingRemove -> scheme.statusError.copy(alpha = 0.65f)
         isActive -> scheme.statusOnline.copy(alpha = 0.55f)
@@ -216,7 +217,7 @@ private fun SettingsProfileActionChip(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(NuvioRadius.sm)
     val bgModifier = when {
         primary -> Modifier.background(
             Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)),
@@ -271,7 +272,7 @@ private fun RenamePcDialog(initialName: String, onDismiss: () -> Unit, onSave: (
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nuvioGlass(shape = RoundedCornerShape(22.dp), variant = GlassVariant.REGULAR, elevated = true)
+                .nuvioGlass(shape = RoundedCornerShape(NuvioRadius.xl), variant = GlassVariant.REGULAR, elevated = true)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -284,9 +285,9 @@ private fun RenamePcDialog(initialName: String, onDismiss: () -> Unit, onSave: (
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(NuvioRadius.sm))
                     .background(scheme.contentCardSurface)
-                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(12.dp))
+                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.sm))
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

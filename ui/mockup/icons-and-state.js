@@ -128,6 +128,41 @@ const state = {
 };
 
 const SCENARIO_META = {
+  'v32-settings-3layers': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Nova Aba Ajustes em 3 Camadas (Vista Principal Limpa)',
+    sub: 'Camada 1 unificada (Meu Computador + Conexões), Camada 2 com 4 grupos preservando 100% das configs e Camada 3 (Conexão avançada) recolhida.',
+    tab: 'ajustes', seg: -1
+  },
+  'v32-settings-advanced': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Aba Ajustes: Gaveta Conexão Avançada Expandida',
+    sub: 'IP local 192.0.2.10, links de acesso fora de casa, código PIN manual, Computadores salvos e remoção segura de pareamento.',
+    tab: 'ajustes', seg: -1
+  },
+  'v32-settings-themes': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Camada 2: Aparência & 6 Temas Orgânicos (Swatches 3D)',
+    sub: 'Seletor [ Sistema | Escuro | Claro ], pastilhas chanfradas 3D (32×32dp, NuvioRadius.sm = 12dp) e switches de vibração e modo canhoto.',
+    tab: 'ajustes', seg: -1
+  },
+  'v32-onboarding-2steps': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Primeiro Acesso Guiado em 2 Passos (Sem Dock Inferior)',
+    sub: 'Passo 1 conecta ao Windows Companion (Wi-Fi 1 toque + Scanner Universal nuviodesk://pair); Passo 2 opcional vincula o Nuvio Player.',
+    tab: 'ajustes', seg: -1
+  },
+  'v32-onboarding-step1': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Primeiro Acesso (Passo 1 de 2: Conexão com o PC)',
+    sub: 'Tela dedicada sem dock inferior, descoberta automática Wi-Fi, CTA translúcido v3.2 Escanear QR do PC e fallback manual.',
+    tab: 'ajustes', seg: -1
+  },
+  'v32-onboarding-step2': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Primeiro Acesso (Passo 2 de 2: Vincular Nuvio Player)',
+    sub: 'Etapa opcional não-bloqueante com confirmação do PC conectado, instrução clara, Scanner Universal e opção Fazer depois.',
+    tab: 'ajustes', seg: -1
+  },
+  'v32-companion-2col': {
+    title: 'Liquid Glass v3.2 (Fase 1) — Desktop Companion Tauri v2 (2 Colunas + Gaveta Avançado)',
+    sub: 'Layout horizontal em 2 colunas: QR + PIN tabular 120s à esquerda, Dispositivos Pareados (com Revogar) + switches à direita e Avançado recolhido.',
+    tab: 'ajustes', seg: -1
+  },
   'apps-livetv': {
     title: 'Aba Apps • Sub-aba Live TV (Populado — 5 sub-abas, Stages Sports & Cards AO VIVO)',
     sub: 'Barra de 5 sub-abas com scroll horizontal em 360dp, chips de estágios, cards 100% opacos com badge AO VIVO e progresso, e botões de ação.',

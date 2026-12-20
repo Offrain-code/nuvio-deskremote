@@ -45,6 +45,22 @@ enum class AppColorTheme(
 
 val LocalNuvioColorTheme = staticCompositionLocalOf { AppColorTheme.OBSIDIAN }
 
+private fun NuvioColorScheme.withChromaticCta(theme: AppColorTheme): NuvioColorScheme = if (isDark) {
+    copy(
+        ctaBgTop = theme.swatchOrbStart.copy(alpha = 0.26f),
+        ctaBgBottom = theme.swatchOrbStart.copy(alpha = 0.15f),
+        ctaBorder = theme.swatchOrbEnd.copy(alpha = 0.52f),
+        ctaFg = Color(0xFFF8FAFC),
+    )
+} else {
+    copy(
+        ctaBgTop = theme.swatchOrbStart.copy(alpha = 0.15f),
+        ctaBgBottom = theme.swatchOrbStart.copy(alpha = 0.08f),
+        ctaBorder = ctxPlayer.copy(alpha = 0.36f),
+        ctaFg = Color(0xFF0D1117),
+    )
+}
+
 private val UltravioletDarkColors = DarkNuvioColors.copy(
     canvasGradientTop = Color(0xFF130F24),
     canvasBackground = Color(0xFF0A0814),
@@ -249,20 +265,20 @@ private val ChampagneHazeLightColors = LightNuvioColors.copy(
 
 private val DarkSchemesByTheme: Map<AppColorTheme, NuvioColorScheme> = mapOf(
     AppColorTheme.OBSIDIAN to DarkNuvioColors,
-    AppColorTheme.ULTRAVIOLET to UltravioletDarkColors,
-    AppColorTheme.SEA_GLASS to SeaGlassDarkColors,
-    AppColorTheme.GLACIER_SKY to GlacierSkyDarkColors,
-    AppColorTheme.PEACH_SUNSET to PeachSunsetDarkColors,
-    AppColorTheme.CHAMPAGNE_HAZE to ChampagneHazeDarkColors,
+    AppColorTheme.ULTRAVIOLET to UltravioletDarkColors.withChromaticCta(AppColorTheme.ULTRAVIOLET),
+    AppColorTheme.SEA_GLASS to SeaGlassDarkColors.withChromaticCta(AppColorTheme.SEA_GLASS),
+    AppColorTheme.GLACIER_SKY to GlacierSkyDarkColors.withChromaticCta(AppColorTheme.GLACIER_SKY),
+    AppColorTheme.PEACH_SUNSET to PeachSunsetDarkColors.withChromaticCta(AppColorTheme.PEACH_SUNSET),
+    AppColorTheme.CHAMPAGNE_HAZE to ChampagneHazeDarkColors.withChromaticCta(AppColorTheme.CHAMPAGNE_HAZE),
 )
 
 private val LightSchemesByTheme: Map<AppColorTheme, NuvioColorScheme> = mapOf(
     AppColorTheme.OBSIDIAN to ObsidianLightColors,
-    AppColorTheme.ULTRAVIOLET to UltravioletLightColors,
-    AppColorTheme.SEA_GLASS to SeaGlassLightColors,
-    AppColorTheme.GLACIER_SKY to GlacierSkyLightColors,
-    AppColorTheme.PEACH_SUNSET to PeachSunsetLightColors,
-    AppColorTheme.CHAMPAGNE_HAZE to ChampagneHazeLightColors,
+    AppColorTheme.ULTRAVIOLET to UltravioletLightColors.withChromaticCta(AppColorTheme.ULTRAVIOLET),
+    AppColorTheme.SEA_GLASS to SeaGlassLightColors.withChromaticCta(AppColorTheme.SEA_GLASS),
+    AppColorTheme.GLACIER_SKY to GlacierSkyLightColors.withChromaticCta(AppColorTheme.GLACIER_SKY),
+    AppColorTheme.PEACH_SUNSET to PeachSunsetLightColors.withChromaticCta(AppColorTheme.PEACH_SUNSET),
+    AppColorTheme.CHAMPAGNE_HAZE to ChampagneHazeLightColors.withChromaticCta(AppColorTheme.CHAMPAGNE_HAZE),
 )
 
 /** Resolves the exact WCAG-audited Dark or Light semantic palette for [colorTheme]. */
@@ -291,6 +307,9 @@ fun animateNuvioColorSchemeAsState(target: NuvioColorScheme, reducedMotion: Bool
     val ctxNav by animateColorAsState(target.ctxNav, spec, label = "t_nav")
     val ctxPlayer by animateColorAsState(target.ctxPlayer, spec, label = "t_ply")
     val ctxSearch by animateColorAsState(target.ctxSearch, spec, label = "t_src")
+    val ctaTop by animateColorAsState(target.ctaBgTop, spec, label = "t_cta_top")
+    val ctaBottom by animateColorAsState(target.ctaBgBottom, spec, label = "t_cta_bot")
+    val ctaBorder by animateColorAsState(target.ctaBorder, spec, label = "t_cta_bdr")
 
     return target.copy(
         canvasBackground = canvasBg,
@@ -304,6 +323,9 @@ fun animateNuvioColorSchemeAsState(target: NuvioColorScheme, reducedMotion: Bool
         ctxNav = ctxNav,
         ctxPlayer = ctxPlayer,
         ctxSearch = ctxSearch,
+        ctaBgTop = ctaTop,
+        ctaBgBottom = ctaBottom,
+        ctaBorder = ctaBorder,
     )
 }
 

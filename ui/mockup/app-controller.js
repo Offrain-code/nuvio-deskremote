@@ -1,5 +1,39 @@
 // Nuvio DeskRemote — Controlador do Protótipo, Painel Geral (Overview) e Inicialização via Query String
 function renderPhoneHtml(scen, opts = {}) {
+  if (scen === 'v32-companion-2col') {
+    return renderV32Companion2Col(opts);
+  }
+  if (scen === 'v32-onboarding-2steps') {
+    return renderV32OnboardingPair(opts);
+  }
+  if (scen === 'v32-onboarding-step1') {
+    return renderV32OnboardingDevice(1, opts.palette || state.palette);
+  }
+  if (scen === 'v32-onboarding-step2') {
+    return renderV32OnboardingDevice(2, opts.palette || state.palette);
+  }
+  if (scen === 'v32-settings-3layers' || scen === 'v32-settings-advanced' || scen === 'v32-settings-themes') {
+    const framePaletteAttr = opts.palette ? ` data-frame-palette="${opts.palette}"` : '';
+    const v32Body = scen === 'v32-settings-advanced'
+      ? renderV32SettingsAdvanced(opts)
+      : scen === 'v32-settings-themes'
+      ? renderV32SettingsThemes3D(opts)
+      : renderV32Settings3Layers(opts);
+    return `
+      <div class="device-frame" id="device-frame-${scen}"${framePaletteAttr}>
+        <div class="sys-bar">
+          <span class="tnum">21:42</span>
+          <div class="punch-hole"></div>
+          <span class="tnum">Wi-Fi • 94%</span>
+        </div>
+        <div class="app-shell">
+          ${renderV32TopStatusOnly(opts)}
+          ${v32Body}
+          ${renderBottomDock('ajustes')}
+        </div>
+      </div>
+    `;
+  }
   if (scen === 'update-desktop') {
     return renderUpdateDesktopWindow();
   }
@@ -166,7 +200,33 @@ function renderPhoneHtml(scen, opts = {}) {
 // ==================== PAINEL OVERVIEW (TEMAS & MOTION 2.0 + TV CAST + v0.7.0 + v0.6.0 + v0.5.4 + AUTO-UPDATE + DESKREMOTE) ====================
 function renderOverviewHtml() {
   const isLight = state.theme === 'light';
+  const ovPal = isLight ? 'champagne-haze' : 'ultraviolet';
   return `
+    <section class="overview-section" id="overviewV32Phase1Section" style="width:1620px;max-width:none;margin:0 auto;padding:0 12px;">
+      <div class="overview-section-head">
+        <h2>Liquid Glass v3.2 — Fase 1 (v0.17.0): Nova Aba Ajustes em 3 Camadas, Onboarding 2 Passos &amp; Companion 2 Colunas</h2>
+        <span>Tokens NuvioRadius (8/12/14/18/24/999dp) • Numerais tabulares (tnum) • CTAs translúcidos (~24%/~13%) • Swatches 3D • Zero perda de configurações</span>
+      </div>
+      <div class="overview-row" style="flex-wrap:nowrap;gap:18px;justify-content:center;">
+        <div class="ov-item">
+          <div class="ov-label">1. Ajustes (3 Camadas • Vista Limpa)</div>
+          ${renderPhoneHtml('v32-settings-3layers', { palette: ovPal })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">2. Ajustes (Conexão Avançada Aberta)</div>
+          ${renderPhoneHtml('v32-settings-advanced', { palette: ovPal })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">3. Onboarding (Passo 1 • Sem Dock)</div>
+          ${renderPhoneHtml('v32-onboarding-step1', { palette: ovPal })}
+        </div>
+        <div class="ov-item">
+          <div class="ov-label">4. Onboarding (Passo 2 • Opcional)</div>
+          ${renderPhoneHtml('v32-onboarding-step2', { palette: ovPal })}
+        </div>
+      </div>
+    </section>
+
     <section class="overview-section" id="overviewAppsYouTubeSection" style="width:820px;max-width:none;margin:0 auto;padding:0 10px;">
       <div class="overview-section-head">
         <h2>Sub-aba YouTube em Apps &amp; Seletor de Sub-abas em Ajustes</h2>

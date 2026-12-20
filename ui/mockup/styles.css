@@ -3466,3 +3466,153 @@
       inset 0 2.5px 3px rgba(255, 255, 255, 0.98),
       inset 0 -2px 3px rgba(4, 120, 87, 0.30);
   }
+
+  /* ==================== LIQUID GLASS v3.2 — TOKENS BLOQUEADOS, CTA TRANSLÚCIDO, SWATCHES 3D & FASE 1 ==================== */
+  :root {
+    --nuvio-radius-xs: 8px;
+    --nuvio-radius-sm: 12px;
+    --nuvio-radius-md: 14px;
+    --nuvio-radius-lg: 18px;
+    --nuvio-radius-xl: 24px;
+    --nuvio-radius-pill: 999px;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* Película translúcida v3.2 (~24% escuro / ~13% claro, zero roxo/azul/branco chapado, contraste AAA) */
+  .v32-cta-vis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: var(--nuvio-radius-md);
+    font-family: var(--font-ui);
+    font-weight: 700;
+    color: var(--text-1);
+    background: linear-gradient(180deg, rgba(167, 139, 250, 0.25) 0%, rgba(99, 102, 241, 0.14) 100%);
+    border: 1px solid rgba(196, 181, 253, 0.44);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      0 4px 12px rgba(0, 0, 0, 0.22);
+    white-space: nowrap;
+  }
+
+  html[data-theme="dark"][data-palette="obsidian"] .v32-cta-vis,
+  html[data-theme="dark"] .device-frame[data-frame-palette="obsidian"] .v32-cta-vis {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.13) 100%);
+    border-color: rgba(255, 255, 255, 0.32);
+  }
+
+  html[data-theme="light"] .v32-cta-vis {
+    color: #0d1117;
+    background: linear-gradient(180deg, rgba(109, 40, 217, 0.14) 0%, rgba(79, 70, 229, 0.08) 100%);
+    border: 1px solid rgba(109, 40, 217, 0.30);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 3px 10px rgba(15, 23, 42, 0.07);
+  }
+
+  html[data-theme="light"][data-palette="obsidian"] .v32-cta-vis,
+  html[data-theme="light"] .device-frame[data-frame-palette="obsidian"] .v32-cta-vis {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0.07) 100%);
+    border-color: rgba(15, 23, 42, 0.22);
+  }
+
+  /* Botão destrutivo seguro em Ajustes > Conexão avançada */
+  .v32-danger-vis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border-radius: var(--nuvio-radius-md);
+    font-family: var(--font-ui);
+    font-weight: 700;
+    background: rgba(248, 113, 113, 0.13);
+    border: 1px solid rgba(248, 113, 113, 0.48);
+    color: #fca5a5;
+    white-space: nowrap;
+  }
+
+  html[data-theme="light"] .v32-danger-vis {
+    background: rgba(220, 38, 38, 0.08);
+    border: 1px solid rgba(185, 28, 28, 0.38);
+    color: #b91c1c;
+  }
+
+  /* Pastilha chanfrada 3D das 6 paletas orgânicas (32×32dp, NuvioRadius.sm = 12dp) */
+  .v32-swatch-3d {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--nuvio-radius-sm);
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow:
+      inset 0 2px 2px rgba(255, 255, 255, 0.56),
+      inset 0 -3px 4px rgba(0, 0, 0, 0.28),
+      0 3px 7px rgba(0, 0, 0, 0.22);
+  }
+
+  html[data-theme="light"] .v32-swatch-3d {
+    border-color: rgba(15, 23, 42, 0.18);
+    box-shadow:
+      inset 0 2px 2px rgba(255, 255, 255, 0.72),
+      inset 0 -2px 3px rgba(15, 23, 42, 0.18),
+      0 2px 6px rgba(15, 23, 42, 0.10);
+  }
+
+  /* Switch Liquid Glass v3.2 compacto dentro de linha >= 48px */
+  .v32-switch-track {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    border-radius: var(--nuvio-radius-pill);
+    background: rgba(148, 163, 184, 0.24);
+    border: 1px solid var(--content-border);
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+  }
+
+  .v32-switch-track.on {
+    background: linear-gradient(90deg, rgba(52, 211, 153, 0.42) 0%, rgba(16, 185, 129, 0.58) 100%);
+    border-color: rgba(52, 211, 153, 0.56);
+  }
+
+  html[data-theme="light"] .v32-switch-track.on {
+    background: linear-gradient(90deg, rgba(4, 120, 87, 0.26) 0%, rgba(4, 120, 87, 0.40) 100%);
+    border-color: rgba(4, 120, 87, 0.46);
+  }
+
+  .v32-switch-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--nuvio-radius-pill);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(226, 232, 240, 0.88) 100%);
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.30),
+      inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    transform: translateX(0);
+  }
+
+  .v32-switch-track.on .v32-switch-thumb {
+    transform: translateX(20px);
+  }
+
+  /* Container par Onboarding 2 Passos lado a lado */
+  .v32-onb-pair-stage {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 22px;
+    padding: 4px;
+  }
+
+  /* Janela Desktop Companion Tauri v2 (780×540px, 2 Colunas + Gaveta Avançado) */
+  .device-frame.v32-companion-window {
+    width: 780px;
+    height: 540px;
+    border-radius: 20px;
+  }

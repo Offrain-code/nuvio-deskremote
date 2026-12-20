@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -727,6 +728,18 @@ private fun PrecisionDPadRing(
     Box(
         modifier = Modifier
             .size(diameter)
+            .then(
+                if (!scheme.isDark) {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0x1A0F172A),
+                        spotColor = Color(0x1A0F172A),
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .graphicsLayer {
                 rotationX = tiltX
                 rotationY = tiltY
@@ -744,7 +757,17 @@ private fun PrecisionDPadRing(
                     pressState = dpadPressState,
                 ),
             )
-            .padding(2.dp),
+            .then(
+                if (!scheme.isDark) {
+                    Modifier
+                        .border(1.dp, Color(0x210F172A), CircleShape)
+                        .padding(1.dp)
+                        .border(1.dp, Color(0xEBFFFFFF), CircleShape)
+                        .padding(1.dp)
+                } else {
+                    Modifier.padding(2.dp)
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -913,6 +936,7 @@ private fun CenterOkButton(size: Dp, accentColor: Color, textColor: Color, reduc
         label = "centerOkScale",
     )
 
+    val scheme = LocalNuvioColors.current
     val okDesc = l10n("Select OK", "Selecionar OK")
     Box(
         modifier = Modifier
@@ -921,6 +945,25 @@ private fun CenterOkButton(size: Dp, accentColor: Color, textColor: Color, reduc
                 scaleY = scale
             }
             .size(size.coerceAtLeast(48.dp))
+            .then(
+                if (!scheme.isDark) {
+                    Modifier
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0x170F172A),
+                            spotColor = Color(0x170F172A),
+                        )
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xEBFFFFFF), Color(0xD1ECF1F8)),
+                            ),
+                        )
+                } else {
+                    Modifier
+                },
+            )
             .nuvioGlass(
                 shape = CircleShape,
                 variant = GlassVariant.REGULAR,
@@ -928,7 +971,11 @@ private fun CenterOkButton(size: Dp, accentColor: Color, textColor: Color, reduc
                 pressed = isPressed,
                 accentTint = accentColor,
             )
-            .border(1.dp, accentColor.copy(alpha = 0.28f), CircleShape)
+            .border(
+                1.dp,
+                if (scheme.isDark) accentColor.copy(alpha = 0.28f) else Color(0x240F172A),
+                CircleShape,
+            )
             .semantics {
                 role = Role.Button
                 contentDescription = okDesc

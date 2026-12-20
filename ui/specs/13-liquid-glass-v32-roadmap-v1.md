@@ -214,26 +214,45 @@ As regras abaixo já ficam travadas nesta especificação para guiar os mockups 
 
 1. **Aba `Tela` em Paisagem (`ScreenShareScreen.kt` + `ScreenShareToolbar.kt` — Prancha 06):**
    - **Remover `ScreenShareRadialDock.kt`** (elimina a colisão com a faixa de rolagem direita e animações mortas).
-   - **Barra Inferior Fixa Minimalista (`GlassVariant.CLEAR` com `+35%` scrim em cena clara, `NuvioRadius.xl = 24.dp`, auto-hide ao interagir):**
-     - **6 controles sem duplicatas (`>= 48.dp` cada):**
-       1. **`▾`** (recolhe a barra para pílula mínima discreta);
-       2. **`● 1080p • <Monitor Real>`** (usa o nome real vindo do servidor Windows, ex.: `1080p • Monitor 1` / `LG TV`, com `tnum`; toque abre seletor rápido de monitor e qualidade);
-       3. **`[ Toque | Cursor ]`** (`LiquidSegmentedControl` compacto alternando toque direto vs. cursor relativo `sendMouseMove`);
-       4. **`Áudio`** (liga/desliga áudio do PC no celular, destacando com pílula translúcida quando ativo);
+   - **Regra Óptica de Vídeo (`GlassVariant.CLEAR`):** todos os controles flutuantes sobre o stream usam `GlassVariant.CLEAR` (nunca desenham `underlayLayer` opaca por trás) com **`+35%` de scrim escuro** quando `isBackdropLight == true` e sombra de texto para leitura `>= 4.5:1` sobre janelas brancas do Windows.
+   - **Barra Inferior Fixa Minimalista (`GlassVariant.CLEAR`, `NuvioRadius.xl = 24.dp`, auto-hide ao interagir, `>= 48.dp` por alvo):**
+     - **6 controles sem duplicatas:**
+       1. **`▾`** (recolhe a barra para pílula mínima discreta de 1 toque na base central);
+       2. **`● 1080p • <Monitor Real>`** (usa o nome real vindo do servidor Windows, ex.: `1080p • LG TV` ou `1080p • Monitor 1`, com **`TabularMeta` `tnum`**; toque abre seletor rápido de monitor e qualidade);
+       3. **`[ Toque | Cursor ]`** (`LiquidSegmentedControl` compacto com seleção translúcida v3.2 — zero branco/roxo chapado — alternando toque direto vs. cursor relativo `sendMouseMove`);
+       4. **`Áudio`** (liga/desliga áudio do PC no celular, destacando com película translúcida `ctaBgTop/Bottom` + borda especular quando ativo);
        5. **`Teclado`** (abre teclado remoto do PC);
-       6. **`Mais` (`•••`)** (abre/fecha o Popover `4×2` logo acima da barra).
-   - **Popover Compacto `4 × 2` (`Mais` — `GlassVariant.CLEAR` elevado, `NuvioRadius.xl = 24.dp`, 8 ações sem repetir a barra inferior, `>= 48.dp` por tile):**
+       6. **`Mais` (`•••`)** (abre/fecha o Popover `4×2` ancorado logo acima da barra).
+   - **Popover Compacto `4 × 2` (`Mais` — `GlassVariant.CLEAR` elevado, `NuvioRadius.xl = 24.dp`, 8 ações sem repetir a barra inferior, tiles `NuvioRadius.md = 14.dp`, `>= 48.dp` por tile):**
      - **Linha 1:** `Clique Dir.` · `Arrastar` · `Colar` · `Copiar`
      - **Linha 2:** `Alt+Tab` · `F11` · `Silenciar PC` · `Cast TV`
+     - **Estados de toggle nos tiles:** `Arrastar`, `Silenciar PC` e `Cast TV` exibem película translúcida ativa (`ctaBgTop/Bottom` + borda `ctaBorder`) quando ligados.
    - **Borda Direita 100% Livre + Topo Paisagem:**
-     - Faixa de rolagem vertical dedicada na extremidade direita (`30.dp` visual dentro de zona `48.dp`) **100% desobstruída** de ponta a ponta.
-     - No topo: à esquerda, pílulas `GlassVariant.CLEAR` `↺ 1.5x • Resetar` e `Seguir cursor` (visíveis quando `zoom > 1.01f`, com easing suave e compatíveis com scroll de 2 dedos); à direita, botão circular `Sair da tela cheia` (`36.dp` visual em hitbox `48.dp`).
+     - Faixa de rolagem vertical dedicada na extremidade direita (`30.dp` visual dentro de zona `48.dp`, rótulo discreto `ROLAR`) **100% desobstruída** de ponta a ponta (zero botões sobrepostos na margem direita).
+     - No topo: à esquerda, pílulas `GlassVariant.CLEAR` **`↺ 1.5x • Resetar`** (`TabularMeta` `tnum`) e **`Seguir cursor`** (visíveis somente quando `zoom > 1.01f`, com easing suave e compatíveis com scroll de 2 dedos); à direita (respeitando margem de segurança da faixa de rolagem), botão circular **`Sair da tela cheia`** (`36.dp` visual em hitbox `48.dp`).
 2. **Aba `Tela` em Retrato (`ScreenSharePortrait.kt` — Prancha 04):**
-   - Card opaco superior com preview `16:9`, cabeçalho com nome real do monitor (`Desktop Windows • Monitor Principal`) e badge `AO VIVO • 1080p 60fps`.
-   - Card opaco de 4 ações diretas abaixo do preview (`Tela Cheia`, `Som no Celular`, `TV Cast`, `Mais` — `>= 48.dp`, onde `Mais` abre sheet com `Mixer de Áudio`, `Escuta Privada` e `Energia do PC`), mantendo `TvCastActiveBanner` opaco quando `castStatus == running`.
+   - **Camada 100% opaca** nos cards de conteúdo (vidro apenas na `NuvioGlassTopBar` com indicador de monitor ativo e no `NuvioGlassDock` inferior).
+   - **Card Superior de Preview (`ContentCardSurface`, `NuvioRadius.lg = 18.dp`):** cabeçalho com nome real do monitor (`Desktop Windows • Monitor 1`) + badge opaco **`AO VIVO • 1080p 60fps`** (`TabularMeta` `tnum`, `NuvioRadius.xs = 8.dp`) + viewport `16:9` (`NuvioRadius.md = 14.dp`).
+   - **`TvCastActiveBanner` (condicional):** preservado como card 100% opaco entre o preview e o card de ações quando `castState.status == running`.
+   - **Card de 4 Ações Diretas (`ContentCardSurface`, `NuvioRadius.lg = 18.dp`, grade `2 × 2` de células opacas `NuvioRadius.md = 14.dp`, `>= 48.dp` cada):**
+     1. **`Tela Cheia`** (CTA translúcido v3.2 — abre o modo Paisagem);
+     2. **`Som no Celular`** (toggle de áudio do PC no celular);
+     3. **`TV Cast`** (abre `TvCastSheetDialog`; mostra badge `TV Ativa` quando transmitindo);
+     4. **`Mais`** (abre folha flutuante `GlassVariant.REGULAR`, `NuvioRadius.xl = 24.dp`, com **`Mixer de Áudio`**, **`Escuta Privada`** e **`Energia do PC`**).
 3. **Aba `Trackpad` (`TrackpadScreen.kt` — Prancha 04 + Guardrail Tier Ouro):**
-   - Preserva `Alt+Tab` e `Cortina` na `NuvioGlassTopBar`, card `Velocidade do Cursor`, área tátil ampla + faixa `ROLAR` (`48.dp`, direita ou esquerda no Modo Canhoto) e botões `Clique Esquerdo` / `Clique Direito`.
-   - Mantém obrigatoriamente a **barra inferior de atalhos rápidos do PC (`>= 48.dp`)** com **`Teclado`** em primeiro plano + slots para os controles **Tier Ouro** (`Saída de Áudio` HDMI/Headset em 1 toque, `Tela Win+P` e `Janelas / Apps`).
+   - **Top Bar (`NuvioGlassTopBar`):** preserva status de rede `tnum` à esquerda e ações rápidas **`Alt+Tab`** e **`Cortina`** à direita (`>= 48.dp`, sem duplicar abaixo).
+   - **Card `Velocidade do Cursor` (`ContentCardSurface`, `NuvioRadius.lg = 18.dp`, 100% opaco):** slider `NuvioGlassSlider` com lente 3D + valor `1.6x` (`TabularMeta` `tnum`) e presets rápidos (`1.0x`, `1.8x`, `2.5x`, `3.5x`).
+   - **Área Tátil + Faixa `ROLAR` (`TrackpadSurface`, `NuvioRadius.lg = 18.dp`, 100% opaca):** superfície ampla com grade de pontos sutil e faixa vertical dedicada `ROLAR` (`48.dp`, posicionada à direita por padrão ou à esquerda no Modo Canhoto).
+   - **Botões de Clique (`NuvioRadius.md = 14.dp`, `>= 48.dp`, 100% opacos):** linha simétrica `Clique Esquerdo` e `Clique Direito`.
+   - **Barra Inferior de Atalhos Rápidos do PC — Tier Ouro (`ContentCardSurface`, `NuvioRadius.lg = 18.dp`, 4 botões `>= 48.dp` sem truncamento em `360.dp`):**
+     1. **`Teclado`** (destaque translúcido v3.2 — abre teclado remoto do PC);
+     2. **`Saída Áudio`** (alternância 1 toque HDMI / Headset, exibindo estado atual);
+     3. **`Tela Win+P`** (alterna modo de projeção do Windows);
+     4. **`Janelas`** (abre seletor/visão de janelas e apps do PC).
+   - **Mockups Auditados da Fase 2 (`ui/mockups/`):**
+     - `mockup-v32-screen-landscape-dark.png` / `mockup-v32-screen-landscape-light.png` (`800×360` @2x — barra 6 botões + Popover `4×2` + pílulas de zoom + faixa `ROLAR` livre);
+     - `mockup-v32-screen-portrait-dark.png` / `mockup-v32-screen-portrait-light.png` (`360×800` @2x — preview `16:9` + `AO VIVO • 1080p 60fps` + 4 ações diretas);
+     - `mockup-v32-trackpad-tierouro-dark.png` / `mockup-v32-trackpad-tierouro-light.png` (`360×800` @2x — `Alt+Tab`/`Cortina` no topo + `Velocidade do Cursor` + trackpad/scroll + cliques + barra Tier Ouro).
 
 ### 2. Fase 3 (`v0.19.0` → `v1.0.0`) — Remote/Cinema OLED, Catálogo Responsivo & `Curiosidades` (Watch-along PT-BR)
 

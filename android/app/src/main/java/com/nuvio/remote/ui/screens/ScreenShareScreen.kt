@@ -230,13 +230,7 @@ fun ScreenShareScreen(
         onFeedback = { uiState.feedbackMessage = it },
         onPasteToPc = { uiState.pasteClipboardToPc(context, conn) },
         onOpenPowerMenu = { showPowerDialog = true },
-    )
-
-    val radialCallbacks = buildRadialDockCallbacks(
-        conn = conn,
-        onToggleKeyboard = { uiState.keyboardVisible = !uiState.keyboardVisible },
-        onPasteToPc = { uiState.pasteClipboardToPc(context, conn) },
-        onToggleAudio = moreCallbacks.onToggleAudio,
+        onOpenCastSheet = { showCastSheet = true },
     )
 
     if (isImmersive) {
@@ -255,9 +249,13 @@ fun ScreenShareScreen(
             showMorePopover = uiState.showMorePopover,
             keyboardVisible = uiState.keyboardVisible,
             textInputFocusTick = textInputFocusTick,
-            moreMenuState = MorePcMenuState(curtainActive, uiState.dragHoldActive, screenAudioEnabled),
+            moreMenuState = MorePcMenuState(
+                curtainActive = curtainActive,
+                dragHoldActive = uiState.dragHoldActive,
+                screenAudioEnabled = screenAudioEnabled,
+                castStatus = castState.status,
+            ),
             moreCallbacks = moreCallbacks,
-            radialCallbacks = radialCallbacks,
             feedbackMessage = uiState.feedbackMessage,
             hideFallbackFrame = hideFallbackFrame,
             onSurfaceReady = { surfaceRef.value = it },
@@ -275,9 +273,6 @@ fun ScreenShareScreen(
             },
             onToggleKeyboard = uiState::toggleKeyboard,
             onKeyboardVisibilityChange = { uiState.keyboardVisible = it },
-            onToggleOrientation = {
-                uiState.toggleOrientation(activity, isLandscape) { manualFullscreen = false }
-            },
             onToggleMorePc = uiState::toggleMore,
             onSelectMonitor = onMonitorChange,
             onSelectProfile = onDefaultProfileChange,
@@ -296,6 +291,7 @@ fun ScreenShareScreen(
             showFallbackCursor = needFallbackCursor,
             directTouch = uiState.directTouch,
             activeMonitor = activeMonitor,
+            defaultProfile = defaultProfile,
             screenAudioEnabled = screenAudioEnabled,
             curtainActive = curtainActive,
             isBackdropLight = isBackdropLight,
@@ -396,7 +392,6 @@ private fun FullscreenScreenShareContent(
     textInputFocusTick: Long,
     moreMenuState: MorePcMenuState,
     moreCallbacks: MorePcMenuCallbacks,
-    radialCallbacks: RadialDockCallbacks,
     feedbackMessage: String?,
     hideFallbackFrame: Boolean,
     onSurfaceReady: (SurfaceViewRenderer) -> Unit,
@@ -409,7 +404,6 @@ private fun FullscreenScreenShareContent(
     onToggleTouchMode: () -> Unit,
     onToggleKeyboard: () -> Unit,
     onKeyboardVisibilityChange: (Boolean) -> Unit,
-    onToggleOrientation: () -> Unit,
     onToggleMorePc: () -> Unit,
     onSelectMonitor: (Int) -> Unit,
     onSelectProfile: (ScreenProfile) -> Unit,
@@ -447,16 +441,7 @@ private fun FullscreenScreenShareContent(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .displayCutoutPadding()
-                .padding(top = 6.dp, end = 10.dp),
-        )
-
-        ScreenShareRadialDock(
-            isBackdropLight = isBackdropLight,
-            screenAudioEnabled = moreMenuState.screenAudioEnabled,
-            callbacks = radialCallbacks,
-            modifier = Modifier
-                .fillMaxSize()
-                .displayCutoutPadding(),
+                .padding(top = 6.dp, end = 44.dp),
         )
 
         AnimatedVisibility(
@@ -563,17 +548,15 @@ private fun FullscreenScreenShareContent(
                     activeProfile = defaultProfile,
                     showQualityPopover = showQualityPopover,
                     directTouch = directTouch,
+                    screenAudioEnabled = moreMenuState.screenAudioEnabled,
                     keyboardVisible = keyboardVisible,
-                    isLandscape = isLandscape,
                     showMorePopover = showMorePopover,
                     onHideBar = onHideBar,
                     onToggleQuality = onToggleQuality,
                     onToggleTouchMode = onToggleTouchMode,
+                    onToggleAudio = moreCallbacks.onToggleAudio,
                     onToggleKeyboard = onToggleKeyboard,
-                    onToggleOrientation = onToggleOrientation,
                     onToggleMorePc = onToggleMorePc,
-                    castStatus = castState.status,
-                    onOpenCastSheet = onOpenCastSheet,
                 )
             }
         }
@@ -1500,7 +1483,9 @@ private fun buildMorePcCallbacks(
     onFeedback: (String) -> Unit,
     onPasteToPc: () -> Unit,
     onOpenPowerMenu: () -> Unit,
+    onOpenCastSheet: () -> Unit,
 ): MorePcMenuCallbacks = MorePcMenuCallbacks(
+    onRightClick = { conn.sendMouseClick(MouseButtons.RIGHT) },
     onPasteToPc = onPasteToPc,
     onCopyFromPc = { conn.requestClipboardGet() },
     onPrintScreen = {
@@ -1528,20 +1513,5 @@ private fun buildMorePcCallbacks(
     onToggleWindowFullscreen = { conn.sendKey("F11") },
     onSendEscape = { conn.sendKey("Escape") },
     onSuspendDisplay = onOpenPowerMenu,
-)
-
-private fun buildRadialDockCallbacks(
-    conn: NuvioConnection,
-    onToggleKeyboard: () -> Unit,
-    onPasteToPc: () -> Unit,
-    onToggleAudio: () -> Unit,
-): RadialDockCallbacks = RadialDockCallbacks(
-    onRightClick = { conn.sendMouseClick(MouseButtons.RIGHT) },
-    onToggleKeyboard = onToggleKeyboard,
-    onAltTab = { conn.sendKey("AltTab") },
-    onCopyFromPc = { conn.requestClipboardGet() },
-    onPasteToPc = onPasteToPc,
-    onSendEscape = { conn.sendKey("Escape") },
-    onToggleAudio = onToggleAudio,
-    onToggleWindowFullscreen = { conn.sendKey("F11") },
+    onOpenCastSheet = onOpenCastSheet,
 )

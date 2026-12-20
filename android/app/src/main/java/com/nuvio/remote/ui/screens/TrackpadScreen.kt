@@ -31,12 +31,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
@@ -71,12 +71,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nuvio.remote.connection.MouseButtons
 import com.nuvio.remote.connection.NuvioConnection
+import com.nuvio.remote.ui.components.AudioMixerSheetDialog
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioGlassSlider
 import com.nuvio.remote.ui.components.NuvioGlassSwitch
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
-import com.nuvio.remote.ui.components.PcPowerDialog
 import com.nuvio.remote.ui.components.RemoteTextInputBar
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
@@ -85,6 +85,7 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,19 +112,19 @@ fun TrackpadScreen(
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val textInputFocusTick by conn.textInputFocusTick.collectAsState()
+    val audioMixerState by conn.audioMixerState.collectAsState()
 
     var sensitivity by remember(initialSensitivity) {
         mutableFloatStateOf(initialSensitivity.coerceIn(SENSITIVITY_MIN, SENSITIVITY_MAX))
     }
     var keyboardVisible by remember { mutableStateOf(false) }
-    var dragLocked by remember { mutableStateOf(false) }
     var gestureDragActive by remember { mutableStateOf(false) }
     var sensitivityExpanded by rememberSaveable { mutableStateOf(DEFAULT_SENSITIVITY_EXPANDED) }
-    var showPowerDialog by remember { mutableStateOf(false) }
+    var showAudioMixerDialog by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
-            if (dragLocked || gestureDragActive) {
+            if (gestureDragActive) {
                 conn.sendMouseHold(MouseButtons.LEFT, false)
             }
         }
@@ -144,24 +145,21 @@ fun TrackpadScreen(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TrackpadQuickActions(
-                keyboardVisible = keyboardVisible,
-                dragLocked = dragLocked,
-                onToggleKeyboard = { keyboardVisible = !keyboardVisible },
-                onMutePc = { conn.sendWindow("mute_toggle") },
-                onToggleDragLock = {
-                    val next = !dragLocked
-                    if (conn.sendMouseHold(MouseButtons.LEFT, next)) {
-                        dragLocked = next
-                        if (hapticsEnabled) Haptics.toggle(context)
-                    }
+            TrackpadSensitivityCard(
+                sensitivity = sensitivity,
+                expanded = sensitivityExpanded,
+                leftHanded = leftHanded,
+                onToggleExpanded = { sensitivityExpanded = !sensitivityExpanded },
+                onSensitivityChange = { next ->
+                    sensitivity = next
+                    onSensitivityChange(next)
                 },
-                onOpenPowerMenu = { showPowerDialog = true },
+                onLeftHandedChange = onLeftHandedChange,
             )
 
             TrackpadSurfaceRow(
                 sensitivity = sensitivity,
-                dragLocked = dragLocked || gestureDragActive,
+                dragLocked = gestureDragActive,
                 leftHanded = leftHanded,
                 callbacks = gestureCallbacks,
                 onScroll = { delta ->
@@ -173,22 +171,21 @@ fun TrackpadScreen(
             )
 
             MouseButtonsRow(
-                dragLocked = dragLocked,
+                dragLocked = gestureDragActive,
                 onClickButton = { btn ->
                     if (conn.sendMouseClick(btn) && hapticsEnabled) Haptics.action(context)
                 },
             )
 
-            TrackpadSensitivityCard(
-                sensitivity = sensitivity,
-                expanded = sensitivityExpanded,
-                leftHanded = leftHanded,
-                onToggleExpanded = { sensitivityExpanded = !sensitivityExpanded },
-                onSensitivityChange = { next ->
-                    sensitivity = next
-                    onSensitivityChange(next)
+            TrackpadQuickActions(
+                keyboardVisible = keyboardVisible,
+                onToggleKeyboard = { keyboardVisible = !keyboardVisible },
+                onOpenAudioOutput = {
+                    conn.requestAudioMixer()
+                    showAudioMixerDialog = true
                 },
-                onLeftHandedChange = onLeftHandedChange,
+                onProjectDisplay = { conn.sendKey("WinP") },
+                onWindowsOverview = { conn.sendKey("WinTab") },
             )
         }
 
@@ -206,10 +203,13 @@ fun TrackpadScreen(
         )
     }
 
-    if (showPowerDialog) {
-        PcPowerDialog(
-            onAction = { action -> conn.sendWindow(action) },
-            onDismiss = { showPowerDialog = false },
+    if (showAudioMixerDialog) {
+        AudioMixerSheetDialog(
+            state = audioMixerState,
+            onRefresh = { conn.requestAudioMixer() },
+            onSelectOutput = { id -> conn.setAudioMixerOutput(id) },
+            onSetAppVolume = { pid, vol, muted -> conn.setAudioMixerApp(pid, vol, muted) },
+            onDismiss = { showAudioMixerDialog = false },
         )
     }
 }
@@ -315,25 +315,24 @@ private data class TrackpadActionSpec(
 @Composable
 private fun TrackpadQuickActions(
     keyboardVisible: Boolean,
-    dragLocked: Boolean,
     onToggleKeyboard: () -> Unit,
-    onMutePc: () -> Unit,
-    onToggleDragLock: () -> Unit,
-    onOpenPowerMenu: () -> Unit,
+    onOpenAudioOutput: () -> Unit,
+    onProjectDisplay: () -> Unit,
+    onWindowsOverview: () -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val mode = resolveTrackpadQuickActionsMode(maxWidth, fontScale)
         val compactLabels = mode == TrackpadQuickActionsMode.COMPACT_4_COL
         val kbLabel = l10n("Keyboard", "Teclado")
-        val dragLabel = if (dragLocked) l10n("Release", "Soltar") else l10n("Drag", "Arrastar")
-        val muteLabel = if (compactLabels) l10n("Mute", "Mudo") else l10n("Mute PC", "Mudo PC")
-        val powerLabel = l10n("Power", "Energia")
+        val audioLabel = if (compactLabels) l10n("Audio", "Áudio") else l10n("Audio Out", "Saída Áudio")
+        val displayLabel = if (compactLabels) "Win+P" else l10n("Win+P", "Tela Win+P")
+        val windowsLabel = l10n("Windows", "Janelas")
         val actions = listOf(
             TrackpadActionSpec(kbLabel, Icons.Rounded.Keyboard, keyboardVisible, onToggleKeyboard),
-            TrackpadActionSpec(dragLabel, Icons.Rounded.OpenWith, dragLocked, onToggleDragLock),
-            TrackpadActionSpec(muteLabel, Icons.AutoMirrored.Rounded.VolumeOff, false, onMutePc),
-            TrackpadActionSpec(powerLabel, Icons.Rounded.PowerSettingsNew, false, onOpenPowerMenu),
+            TrackpadActionSpec(audioLabel, Icons.AutoMirrored.Rounded.VolumeUp, false, onOpenAudioOutput),
+            TrackpadActionSpec(displayLabel, Icons.Rounded.DesktopWindows, false, onProjectDisplay),
+            TrackpadActionSpec(windowsLabel, Icons.Rounded.Apps, false, onWindowsOverview),
         )
 
         if (mode == TrackpadQuickActionsMode.ACCESSIBLE_GRID_2X2) {
@@ -414,13 +413,16 @@ private fun TrackpadActionChip(
         label = "trackpadChipScale",
     )
 
-    val fg = if (active) scheme.pillActiveFg else scheme.textPrimary
+    val fg = if (active) scheme.ctaFg else scheme.textPrimary
+    val chipShape = RoundedCornerShape(NuvioRadius.md)
     val bgModifier = if (active) {
-        Modifier.background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+        Modifier
+            .background(Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)), chipShape)
+            .border(1.dp, scheme.ctaBorder, chipShape)
     } else {
         Modifier
             .background(if (pressed) scheme.contentCellPressed else scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(14.dp))
+            .border(1.dp, scheme.contentBorder, chipShape)
     }
 
     val chipModifier = Modifier
@@ -429,7 +431,7 @@ private fun TrackpadActionChip(
             scaleX = scale
             scaleY = scale
         }
-        .clip(RoundedCornerShape(14.dp))
+        .clip(chipShape)
         .then(bgModifier)
 
     Box(

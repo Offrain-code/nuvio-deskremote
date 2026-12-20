@@ -24,18 +24,20 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,13 +49,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.nuvio.remote.connection.CastProfile
 import com.nuvio.remote.connection.CastState
 import com.nuvio.remote.connection.CastStreamStatus
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.NuvioConnection
+import com.nuvio.remote.connection.ScreenProfile
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
@@ -64,6 +69,7 @@ import com.nuvio.remote.ui.theme.ClearContentShadow
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import org.webrtc.SurfaceViewRenderer
@@ -77,6 +83,7 @@ internal fun PortraitScreenShareContent(
     showFallbackCursor: Boolean,
     directTouch: Boolean,
     activeMonitor: Int,
+    defaultProfile: ScreenProfile,
     screenAudioEnabled: Boolean,
     curtainActive: Boolean,
     isBackdropLight: Boolean,
@@ -98,6 +105,7 @@ internal fun PortraitScreenShareContent(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
+    var showMoreSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -105,45 +113,23 @@ internal fun PortraitScreenShareContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(videoAspect.coerceIn(1.2f, 2.4f))
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.Black)
-                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(18.dp)),
-            ) {
-                VideoStreamViewport(
-                    conn = conn,
-                    showFallbackCursor = showFallbackCursor,
-                    directTouch = directTouch,
-                    activeMonitor = activeMonitor,
-                    isBackdropLight = isBackdropLight,
-                    hideFallbackFrame = hideFallbackFrame,
-                    onSurfaceReady = onSurfaceReady,
-                    onSurfaceRelease = onSurfaceRelease,
-                )
-
-                PortraitCornerGlassPill(
-                    label = l10n("Fullscreen", "Tela Cheia"),
-                    icon = Icons.Rounded.Fullscreen,
-                    isBackdropLight = isBackdropLight,
-                    onClick = onEnterFullscreen,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 4.dp, top = 2.dp),
-                )
-
-                PortraitCornerGlassPill(
-                    label = l10n("Landscape", "Paisagem"),
-                    icon = Icons.Rounded.ScreenRotation,
-                    isBackdropLight = isBackdropLight,
-                    onClick = onRotateLandscape,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 4.dp, top = 2.dp),
-                )
-            }
+            PortraitPreviewCard(
+                conn = conn,
+                connState = connState,
+                isTunnelActive = isTunnelActive,
+                videoAspect = videoAspect,
+                showFallbackCursor = showFallbackCursor,
+                directTouch = directTouch,
+                activeMonitor = activeMonitor,
+                defaultProfile = defaultProfile,
+                isBackdropLight = isBackdropLight,
+                hideFallbackFrame = hideFallbackFrame,
+                onSurfaceReady = onSurfaceReady,
+                onSurfaceRelease = onSurfaceRelease,
+                onEnterFullscreen = onEnterFullscreen,
+                onRotateLandscape = onRotateLandscape,
+                onReconnect = onReconnect,
+            )
         }
 
         if (castState.status != CastStreamStatus.IDLE) {
@@ -159,20 +145,499 @@ internal fun PortraitScreenShareContent(
         }
 
         item {
-            PortraitStatusControlCard(
-                connState = connState,
-                isTunnelActive = isTunnelActive,
-                activeMonitor = activeMonitor,
+            PortraitPrimaryActionsCard(
                 screenAudioEnabled = screenAudioEnabled,
-                curtainActive = curtainActive,
-                moreCallbacks = moreCallbacks,
-                onReconnect = onReconnect,
-                onEnterFullscreen = onEnterFullscreen,
-                privateListeningActive = privateListeningActive,
-                onTogglePrivateListening = onTogglePrivateListening,
-                onOpenAudioMixer = onOpenAudioMixer,
                 castStatus = castState.status,
+                onEnterFullscreen = onEnterFullscreen,
+                onToggleAudio = moreCallbacks.onToggleAudio,
                 onOpenCastSheet = onOpenCastSheet,
+                onOpenMore = { showMoreSheet = true },
+            )
+        }
+    }
+
+    if (showMoreSheet) {
+        PortraitMorePcDialog(
+            privateListeningActive = privateListeningActive,
+            curtainActive = curtainActive,
+            onOpenAudioMixer = {
+                showMoreSheet = false
+                onOpenAudioMixer()
+            },
+            onTogglePrivateListening = {
+                showMoreSheet = false
+                onTogglePrivateListening()
+            },
+            onToggleCurtain = {
+                showMoreSheet = false
+                moreCallbacks.onToggleCurtain()
+            },
+            onOpenPowerMenu = {
+                showMoreSheet = false
+                moreCallbacks.onSuspendDisplay()
+            },
+            onDismiss = { showMoreSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun PortraitPreviewCard(
+    conn: NuvioConnection,
+    connState: ConnState,
+    isTunnelActive: Boolean,
+    videoAspect: Float,
+    showFallbackCursor: Boolean,
+    directTouch: Boolean,
+    activeMonitor: Int,
+    defaultProfile: ScreenProfile,
+    isBackdropLight: Boolean,
+    hideFallbackFrame: Boolean,
+    onSurfaceReady: (SurfaceViewRenderer) -> Unit,
+    onSurfaceRelease: (SurfaceViewRenderer) -> Unit,
+    onEnterFullscreen: () -> Unit,
+    onRotateLandscape: () -> Unit,
+    onReconnect: () -> Unit,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val scheme = LocalNuvioColors.current
+    val monitorTitle = if (activeMonitor == 1) {
+        l10n("Windows Desktop • Monitor 1", "Desktop Windows • Monitor 1")
+    } else {
+        l10n("Windows Desktop • TV 2", "Desktop Windows • TV 2")
+    }
+    val liveBadgeText = when (connState) {
+        is ConnState.Connected -> {
+            val origin = if (isTunnelActive) "4G" else "Wi-Fi"
+            "${l10n("LIVE", "AO VIVO")} • ${defaultProfile.shortLabel} • $origin"
+        }
+        is ConnState.Connecting -> l10n("CONNECTING…", "CONECTANDO…")
+        is ConnState.Failed -> l10n("FAILED", "FALHA")
+        is ConnState.Disconnected -> l10n("OFFLINE", "OFFLINE")
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(NuvioRadius.lg))
+            .background(scheme.contentCardSurface)
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatusLed(connState = connState)
+                    NuvioText(
+                        text = monitorTitle,
+                        style = NuvioTypography.CardTitle,
+                        color = scheme.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(NuvioRadius.xs))
+                        .background(scheme.contentCellSurface)
+                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.xs))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    NuvioText(
+                        text = liveBadgeText,
+                        style = NuvioTypography.TabularMeta,
+                        color = if (connState is ConnState.Connected) {
+                            scheme.statusOnlineOnCell
+                        } else {
+                            scheme.textSecondary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            val reconnectDesc = l10n("Reconnect screen", "Reconectar tela")
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = reconnectDesc
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (hapticsEnabled) Haptics.action(context)
+                        onReconnect()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(NuvioRadius.sm))
+                        .background(scheme.contentCellSurface)
+                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.sm)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NuvioIcon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = scheme.textPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(videoAspect.coerceIn(1.2f, 2.4f))
+                .clip(RoundedCornerShape(NuvioRadius.md))
+                .background(Color.Black)
+                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md)),
+        ) {
+            VideoStreamViewport(
+                conn = conn,
+                showFallbackCursor = showFallbackCursor,
+                directTouch = directTouch,
+                activeMonitor = activeMonitor,
+                isBackdropLight = isBackdropLight,
+                hideFallbackFrame = hideFallbackFrame,
+                onSurfaceReady = onSurfaceReady,
+                onSurfaceRelease = onSurfaceRelease,
+            )
+
+            PortraitCornerGlassPill(
+                label = l10n("Fullscreen", "Tela Cheia"),
+                icon = Icons.Rounded.Fullscreen,
+                isBackdropLight = isBackdropLight,
+                onClick = onEnterFullscreen,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 4.dp, top = 2.dp),
+            )
+
+            PortraitCornerGlassPill(
+                label = l10n("Landscape", "Paisagem"),
+                icon = Icons.Rounded.ScreenRotation,
+                isBackdropLight = isBackdropLight,
+                onClick = onRotateLandscape,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 4.dp, top = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortraitPrimaryActionsCard(
+    screenAudioEnabled: Boolean,
+    castStatus: CastStreamStatus,
+    onEnterFullscreen: () -> Unit,
+    onToggleAudio: () -> Unit,
+    onOpenCastSheet: () -> Unit,
+    onOpenMore: () -> Unit,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val scheme = LocalNuvioColors.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(NuvioRadius.lg))
+            .background(scheme.contentCardSurface)
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        NuvioText(
+            text = l10n("QUICK ACTIONS", "AÇÕES RÁPIDAS"),
+            style = NuvioTypography.SectionMicroTitle,
+            color = scheme.textMuted,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PortraitActionTile(
+                label = l10n("Fullscreen", "Tela Cheia"),
+                icon = Icons.Rounded.Fullscreen,
+                highlighted = true,
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onEnterFullscreen()
+                },
+                modifier = Modifier.weight(1f),
+            )
+            PortraitActionTile(
+                label = if (screenAudioEnabled) {
+                    l10n("Phone Audio", "Som no Celular")
+                } else {
+                    l10n("Audio Muted", "Som Mudo")
+                },
+                icon = if (screenAudioEnabled) {
+                    Icons.AutoMirrored.Rounded.VolumeUp
+                } else {
+                    Icons.AutoMirrored.Rounded.VolumeOff
+                },
+                highlighted = screenAudioEnabled,
+                onClick = {
+                    if (hapticsEnabled) Haptics.toggle(context)
+                    onToggleAudio()
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            PortraitCastTile(
+                castStatus = castStatus,
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onOpenCastSheet()
+                },
+                modifier = Modifier.weight(1f),
+            )
+            PortraitActionTile(
+                label = l10n("More", "Mais"),
+                icon = Icons.Rounded.MoreHoriz,
+                highlighted = false,
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onOpenMore()
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortraitActionTile(
+    label: String,
+    icon: ImageVector,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalNuvioColors.current
+    val shape = RoundedCornerShape(NuvioRadius.md)
+    val fg = if (highlighted) scheme.ctaFg else scheme.textPrimary
+    val bgModifier = if (highlighted) {
+        Modifier
+            .background(Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)), shape)
+            .border(1.dp, scheme.ctaBorder, shape)
+    } else {
+        Modifier
+            .background(scheme.contentCellSurface, shape)
+            .border(1.dp, scheme.contentBorder, shape)
+    }
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(shape)
+                .then(bgModifier)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NuvioIcon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(18.dp),
+            )
+            NuvioText(
+                text = label,
+                style = NuvioTypography.KeyLabelPrimary.copy(fontWeight = FontWeight.SemiBold),
+                color = fg,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortraitCastTile(castStatus: CastStreamStatus, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = LocalNuvioColors.current
+    val label = when (castStatus) {
+        CastStreamStatus.IDLE -> l10n("TV Cast", "TV Cast")
+        CastStreamStatus.STARTING -> l10n("Starting…", "Conectando…")
+        CastStreamStatus.RUNNING -> l10n("Casting", "TV Ativa")
+        CastStreamStatus.ERROR -> l10n("Cast Error", "Erro Cast")
+    }
+    val icon = if (castStatus == CastStreamStatus.RUNNING) Icons.Rounded.CastConnected else Icons.Rounded.Cast
+    val borderColor = when (castStatus) {
+        CastStreamStatus.RUNNING -> scheme.statusOnlineOnCell
+        CastStreamStatus.STARTING -> scheme.statusWarning
+        CastStreamStatus.ERROR -> scheme.statusError
+        CastStreamStatus.IDLE -> scheme.contentBorder
+    }
+    val fgColor = when (castStatus) {
+        CastStreamStatus.RUNNING -> scheme.statusOnlineOnCell
+        CastStreamStatus.STARTING -> scheme.statusWarning
+        CastStreamStatus.ERROR -> scheme.statusErrorOnCell
+        CastStreamStatus.IDLE -> scheme.textPrimary
+    }
+    val shape = RoundedCornerShape(NuvioRadius.md)
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(shape)
+                .background(scheme.contentCellSurface)
+                .border(if (castStatus == CastStreamStatus.IDLE) 1.dp else 1.5.dp, borderColor, shape)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            NuvioIcon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fgColor,
+                modifier = Modifier.size(18.dp),
+            )
+            NuvioText(
+                text = label,
+                style = NuvioTypography.KeyLabelPrimary.copy(fontWeight = FontWeight.SemiBold),
+                color = fgColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PortraitMorePcDialog(
+    privateListeningActive: Boolean,
+    curtainActive: Boolean,
+    onOpenAudioMixer: () -> Unit,
+    onTogglePrivateListening: () -> Unit,
+    onToggleCurtain: () -> Unit,
+    onOpenPowerMenu: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = LocalNuvioColors.current
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .nuvioGlass(shape = RoundedCornerShape(NuvioRadius.xl), variant = GlassVariant.REGULAR, elevated = true)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NuvioText(
+                    text = l10n("MORE PC CONTROLS", "MAIS CONTROLES DO PC"),
+                    style = NuvioTypography.SectionMicroTitle,
+                    color = scheme.textMuted,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismiss,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NuvioIcon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = l10n("Close", "Fechar"),
+                        tint = scheme.textPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            PortraitActionTile(
+                label = l10n("Audio Mixer", "Mixer de Áudio"),
+                icon = Icons.Rounded.Tune,
+                highlighted = false,
+                onClick = onOpenAudioMixer,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PortraitActionTile(
+                label = l10n("Private Listening", "Escuta Privada"),
+                icon = Icons.Rounded.Headphones,
+                highlighted = privateListeningActive,
+                onClick = onTogglePrivateListening,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PortraitActionTile(
+                label = l10n("Privacy Curtain", "Cortina de Privacidade"),
+                icon = Icons.Rounded.VisibilityOff,
+                highlighted = curtainActive,
+                onClick = onToggleCurtain,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            PortraitActionTile(
+                label = l10n("PC Power", "Energia do PC"),
+                icon = Icons.Rounded.PowerSettingsNew,
+                highlighted = false,
+                onClick = onOpenPowerMenu,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -233,370 +698,6 @@ private fun PortraitCornerGlassPill(
                 shadow = ClearContentShadow,
                 maxLines = 1,
                 softWrap = false,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PortraitStatusControlCard(
-    connState: ConnState,
-    isTunnelActive: Boolean,
-    activeMonitor: Int,
-    screenAudioEnabled: Boolean,
-    curtainActive: Boolean,
-    moreCallbacks: MorePcMenuCallbacks,
-    onReconnect: () -> Unit,
-    onEnterFullscreen: () -> Unit,
-    privateListeningActive: Boolean = false,
-    onTogglePrivateListening: () -> Unit = {},
-    onOpenAudioMixer: () -> Unit = {},
-    castStatus: CastStreamStatus = CastStreamStatus.IDLE,
-    onOpenCastSheet: () -> Unit = {},
-) {
-    val context = LocalContext.current
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val scheme = LocalNuvioColors.current
-    val monitorName = if (activeMonitor == 1) {
-        l10n("PC Monitor 1", "Monitor PC 1")
-    } else {
-        l10n("TV Monitor 2", "Monitor TV 2")
-    }
-    val originName = if (isTunnelActive) l10n("Remote", "Remoto") else l10n("Home", "Casa")
-    val statusText = when (connState) {
-        is ConnState.Connected -> "${l10n("Live", "Ao vivo")} • $monitorName • $originName"
-        is ConnState.Connecting -> l10n("Connecting PC screen…", "Conectando tela do PC…")
-        is ConnState.Failed -> l10n("Connection failed", "Falha ao conectar")
-        is ConnState.Disconnected -> l10n("Waiting for connection", "Aguardando conexão")
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(22.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusLed(connState = connState)
-                NuvioText(
-                    text = statusText,
-                    style = NuvioTypography.KeyLabelPrimary,
-                    color = scheme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            PortraitCompactPill(
-                label = l10n("Reconnect", "Reconectar"),
-                icon = Icons.Rounded.Refresh,
-                highlighted = false,
-                visualHeight = 34.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onReconnect()
-                },
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            PortraitCompactPill(
-                label = l10n("Open Fullscreen", "Abrir Tela Cheia"),
-                icon = Icons.Rounded.Fullscreen,
-                highlighted = true,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onEnterFullscreen()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCastPill(
-                castStatus = castStatus,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onOpenCastSheet()
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PortraitCompactPill(
-                label = if (screenAudioEnabled) l10n("PC Audio", "Som PC") else l10n("Muted", "Mudo"),
-                icon = if (screenAudioEnabled) {
-                    Icons.AutoMirrored.Rounded.VolumeUp
-                } else {
-                    Icons.AutoMirrored.Rounded.VolumeOff
-                },
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    moreCallbacks.onToggleAudio()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCompactPill(
-                label = if (privateListeningActive) l10n("Private", "Escuta") else l10n("Listen", "Escuta"),
-                icon = Icons.Rounded.Headphones,
-                highlighted = privateListeningActive,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    onTogglePrivateListening()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCompactPill(
-                label = l10n("Mixer", "Mixer"),
-                icon = Icons.Rounded.Tune,
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onOpenAudioMixer()
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        NuvioText(
-            text = l10n("PC SHORTCUTS", "ATALHOS DO COMPUTADOR"),
-            style = NuvioTypography.SectionMicroTitle,
-            color = scheme.textMuted,
-        )
-
-        PortraitShortcutsGrid(
-            curtainActive = curtainActive,
-            moreCallbacks = moreCallbacks,
-        )
-    }
-}
-
-@Composable
-private fun PortraitCastPill(castStatus: CastStreamStatus, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = LocalNuvioColors.current
-    val label = when (castStatus) {
-        CastStreamStatus.IDLE -> l10n("TV Cast", "Transmitir TV")
-        CastStreamStatus.STARTING -> l10n("Starting Cast…", "Conectando TV…")
-        CastStreamStatus.RUNNING -> l10n("Casting", "TV Ativa")
-        CastStreamStatus.ERROR -> l10n("Cast Error", "Erro no Cast")
-    }
-    val icon = if (castStatus == CastStreamStatus.RUNNING) Icons.Rounded.CastConnected else Icons.Rounded.Cast
-    val borderColor = when (castStatus) {
-        CastStreamStatus.RUNNING -> scheme.statusOnline
-        CastStreamStatus.STARTING -> scheme.statusWarning
-        CastStreamStatus.ERROR -> scheme.statusError
-        CastStreamStatus.IDLE -> scheme.contentBorder
-    }
-    val fgColor = when (castStatus) {
-        CastStreamStatus.RUNNING -> scheme.statusOnline
-        CastStreamStatus.STARTING -> scheme.statusWarning
-        CastStreamStatus.ERROR -> scheme.statusErrorOnCell
-        CastStreamStatus.IDLE -> scheme.textPrimary
-    }
-    val shape = RoundedCornerShape(12.dp)
-
-    Box(
-        modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .semantics {
-                role = Role.Button
-                contentDescription = label
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .clip(shape)
-                .background(scheme.contentCellSurface)
-                .border(if (castStatus == CastStreamStatus.IDLE) 1.dp else 1.5.dp, borderColor, shape)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        ) {
-            NuvioIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = fgColor,
-                modifier = Modifier.size(15.dp),
-            )
-            NuvioText(
-                text = label,
-                style = NuvioTypography.KeyLabelCompact,
-                color = fgColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PortraitShortcutsGrid(curtainActive: Boolean, moreCallbacks: MorePcMenuCallbacks) {
-    val context = LocalContext.current
-    val hapticsEnabled = LocalHapticsEnabled.current
-
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PortraitCompactPill(
-                label = l10n("Paste", "Colar"),
-                icon = Icons.Rounded.ContentPaste,
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    moreCallbacks.onPasteToPc()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCompactPill(
-                label = l10n("Copy", "Copiar"),
-                icon = Icons.Rounded.ContentCopy,
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    moreCallbacks.onCopyFromPc()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCompactPill(
-                label = "Alt+Tab",
-                icon = Icons.Rounded.SwapHoriz,
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    moreCallbacks.onAltTab()
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PortraitCompactPill(
-                label = l10n("Overview", "Foco PC"),
-                icon = Icons.Rounded.CenterFocusStrong,
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    moreCallbacks.onWindowsOverview()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCompactPill(
-                label = l10n("Curtain", "Cortina"),
-                icon = Icons.Rounded.VisibilityOff,
-                highlighted = curtainActive,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.toggle(context)
-                    moreCallbacks.onToggleCurtain()
-                },
-                modifier = Modifier.weight(1f),
-            )
-            PortraitCompactPill(
-                label = l10n("Mute PC", "Mudo PC"),
-                icon = Icons.AutoMirrored.Rounded.VolumeOff,
-                highlighted = false,
-                visualHeight = 38.dp,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    moreCallbacks.onMutePc()
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun PortraitCompactPill(
-    label: String,
-    icon: ImageVector,
-    highlighted: Boolean,
-    visualHeight: androidx.compose.ui.unit.Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = LocalNuvioColors.current
-    val fg = if (highlighted) scheme.pillActiveFg else scheme.textPrimary
-    val bgModifier = if (highlighted) {
-        Modifier.background(
-            Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)),
-        )
-    } else {
-        Modifier
-            .background(scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(13.dp))
-    }
-
-    Box(
-        modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(visualHeight)
-                .clip(RoundedCornerShape(13.dp))
-                .then(bgModifier)
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NuvioIcon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = fg,
-                modifier = Modifier.size(15.dp),
-            )
-            NuvioText(
-                text = label,
-                style = NuvioTypography.KeyLabelCompact,
-                color = fg,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

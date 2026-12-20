@@ -5,7 +5,7 @@ const ndc = require('node-datachannel');
 
 const dist = path.resolve(__dirname, '..', 'dist');
 const { H264AccessUnitParser, PIPE_READ_CHUNK_SIZE } = require(path.join(dist, 'screen', 'h264FrameParser.js'));
-const { resolveH264StreamCodec } = require(path.join(dist, 'screen', 'encoder.js'));
+const { resolveH264StreamCodec, selectBestH264Codec } = require(path.join(dist, 'screen', 'encoder.js'));
 const { shouldMarkTunnelWebRtcFailed } = require(path.join(dist, 'screen', 'screenServer.js'));
 const { pickH264OfferCodec, pickPlayoutDelayExtId, WebRtcScreenSession } = require(
   path.join(dist, 'screen', 'webrtc.js'),
@@ -200,9 +200,14 @@ test('H264AccessUnitParser splits consecutive frames without AUD via first_mb_in
   assert.deepEqual(units.map((u) => u.isKeyFrame), [true, false, false]);
 });
 
-test('resolveH264StreamCodec selects zerolatency libx264 without GPU frame queue', async () => {
+test('selectBestH264Codec prioritizes nvenc -> amf -> qsv -> libx264 and resolveH264StreamCodec returns a valid codec', async () => {
+  assert.equal(selectBestH264Codec(' V..... h264_nvenc\n V..... h264_amf', 'win32'), 'h264_nvenc');
+  assert.equal(selectBestH264Codec(' V..... h264_amf\n V..... h264_qsv', 'win32'), 'h264_amf');
+  assert.equal(selectBestH264Codec(' V..... h264_qsv', 'win32'), 'h264_qsv');
+  assert.equal(selectBestH264Codec(' V..... libx264', 'win32'), 'libx264');
+  assert.equal(selectBestH264Codec(' V..... h264_nvenc', 'linux'), 'libx264');
   const codec = await resolveH264StreamCodec();
-  assert.equal(codec, 'libx264');
+  assert.ok(['h264_nvenc', 'h264_amf', 'h264_qsv', 'libx264'].includes(codec));
 });
 
 test('shouldMarkTunnelWebRtcFailed never bans WebRTC after TURN already reached live state', () => {

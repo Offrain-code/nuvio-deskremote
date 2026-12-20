@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -89,20 +88,15 @@ import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
-import com.nuvio.remote.ui.theme.isBottomFrameRegionLight
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.resolveClearBackdropLight
 import com.nuvio.remote.webrtc.ScreenStreamController
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import org.webrtc.EglRenderer
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import kotlin.math.abs
 
 private const val MAX_VIDEO_ZOOM = 3.0f
-private const val RTC_LUMA_SAMPLE_INTERVAL_MS = 1500L
-private const val RTC_LUMA_SAMPLE_SCALE = 0.08f
 
 /**
  * Screen tab exclusive to PC Mode:
@@ -1185,12 +1179,11 @@ private class ViewportGestureHelper(
             )
             conn.sendMouseAbs(nx, ny, monitor)
         } else {
-            val cur = conn.remoteCursor.value
-            val vw = viewSize.width.coerceAtLeast(1).toFloat() * zoom.coerceAtLeast(1f)
-            val vh = viewSize.height.coerceAtLeast(1).toFloat() * zoom.coerceAtLeast(1f)
-            val nx = (cur.first + (delta.x / vw) * 1.35f).coerceIn(0f, 1f)
-            val ny = (cur.second + (delta.y / vh) * 1.35f).coerceIn(0f, 1f)
-            conn.sendMouseAbs(nx, ny, monitor)
+            val dx = (delta.x * 1.35f).toInt()
+            val dy = (delta.y * 1.35f).toInt()
+            if (dx != 0 || dy != 0) {
+                conn.sendMouseMove(dx, dy)
+            }
         }
         if (totalMovedPx > 2.5f || doubleTapDrag.isDragging) {
             change.consume()
@@ -1300,13 +1293,13 @@ private class ScreenShareUiState(initialDirectTouch: Boolean) {
         dismissPopovers()
         keyboardVisible = false
         clearManualFullscreen()
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     fun toggleOrientation(activity: Activity?, isLandscape: Boolean, clearManualFullscreen: () -> Unit) {
         if (isLandscape) {
             clearManualFullscreen()
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         } else {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
@@ -1377,38 +1370,8 @@ private fun rememberRtcBackdropLight(
     surface: SurfaceViewRenderer?,
     streamStatus: String,
     hasFallbackFrame: Boolean,
-): Boolean? {
-    var sampledLight by remember(surface) { mutableStateOf<Boolean?>(null) }
-
-    LaunchedEffect(surface, streamStatus, hasFallbackFrame) {
-        if (surface != null && !hasFallbackFrame && streamStatus == "live") {
-            while (isActive) {
-                val listener = createOneShotLumaListener(surface) { isLight ->
-                    sampledLight = isLight
-                }
-                try {
-                    runCatching { surface.addFrameListener(listener, RTC_LUMA_SAMPLE_SCALE) }
-                    delay(RTC_LUMA_SAMPLE_INTERVAL_MS)
-                } finally {
-                    runCatching { surface.removeFrameListener(listener) }
-                }
-            }
-        } else if (streamStatus == "idle" || streamStatus == "closed") {
-            sampledLight = null
-        }
-    }
-    return sampledLight
-}
-
-private fun createOneShotLumaListener(
-    surface: SurfaceViewRenderer,
-    onSample: (Boolean) -> Unit,
-): EglRenderer.FrameListener = object : EglRenderer.FrameListener {
-    override fun onFrame(bitmap: Bitmap?) {
-        runCatching { surface.removeFrameListener(this) }
-        val isLight = isBottomFrameRegionLight(bitmap)
-        surface.post { onSample(isLight) }
-    }
+): Boolean? = remember(surface, streamStatus, hasFallbackFrame) {
+    if (surface != null && !hasFallbackFrame && streamStatus == "live") false else null
 }
 
 @Composable

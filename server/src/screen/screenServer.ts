@@ -4,6 +4,7 @@ import { Config, ScreenProfile, formatNodeDataChannelIceUrls, resolveIceServersA
 import { info, warn } from '../logger';
 import { GdiCapture } from './capture';
 import {
+  H264CodecId,
   H264StreamEncoder,
   MjpegCaptureMode,
   MjpegEncoder,
@@ -55,7 +56,8 @@ interface ScreenSession {
   qscale: number;
   targetFps: number;
   h264BitrateKbps: number;
-  h264Codec: 'h264_amf' | 'libx264';
+  h264Codec: H264CodecId;
+  lastAbrRestartAt?: number;
   h264Tier: MjpegCaptureMode;
   hasH264Frame: boolean;
   h264StartupTimer: NodeJS.Timeout | null;
@@ -563,7 +565,7 @@ export class ScreenServer {
     }
   }
 
-  /** Adjusts off-LAN H.264 encoder bitrate smoothly based on periodic WebRTC stats from the client. */
+  /** Adjusts off-LAN H.264 encoder bitrate with hysteresis/cooldown to avoid destructive FFmpeg restarts. */
   reportWebRtcStats(ownerId: string, sample: WebRtcQualitySample): void {
     const s = this.session;
     if (!s || s.ownerId !== ownerId || !s.isTunnel || !s.webrtcLive || !s.abr || !s.webrtc?.isOpen()) {
@@ -572,12 +574,25 @@ export class ScreenServer {
     const nextKbps = s.abr.evaluate(sample);
     if (nextKbps === null || nextKbps === s.h264BitrateKbps) return;
     const prevKbps = s.h264BitrateKbps;
+    const relChange = Math.abs(nextKbps - prevKbps) / Math.max(prevKbps, 1);
+    const now = Date.now();
+    const cooldownMs = 15_000;
     s.h264BitrateKbps = nextKbps;
-    this.launchH264Tier(s, s.h264Tier, s.h264Codec);
-    info(
-      `screen: ABR adjusted H.264 bitrate ${prevKbps} -> ${nextKbps} kbps ` +
-      `(loss=${sample.lossPct.toFixed(1)}%, rtt=${Math.round(sample.rttMs)}ms, jitter=${Math.round(sample.jitterMs)}ms)`,
-    );
+
+    // Only restart FFmpeg on major sustained bitrate drops/recoveries (>= 30%) outside the cooldown window
+    if (relChange >= 0.30 && (!s.lastAbrRestartAt || now - s.lastAbrRestartAt >= cooldownMs)) {
+      s.lastAbrRestartAt = now;
+      this.launchH264Tier(s, s.h264Tier, s.h264Codec);
+      info(
+        `screen: ABR restarted H.264 encoder ${prevKbps} -> ${nextKbps} kbps ` +
+        `(loss=${sample.lossPct.toFixed(1)}%, rtt=${Math.round(sample.rttMs)}ms, jitter=${Math.round(sample.jitterMs)}ms)`,
+      );
+    } else {
+      info(
+        `screen: ABR updated target bitrate ${prevKbps} -> ${nextKbps} kbps without restarting FFmpeg ` +
+        `(loss=${sample.lossPct.toFixed(1)}%, rtt=${Math.round(sample.rttMs)}ms)`,
+      );
+    }
   }
 
   /** Android client confirms SurfaceViewRenderer decoded and displayed a real H.264 frame -> stops MJPEG TCP stream. */
@@ -634,7 +649,7 @@ export class ScreenServer {
     info(`screen: MJPEG fallback active (${detail})`);
   }
 
-  private launchH264Tier(session: ScreenSession, tier: MjpegCaptureMode, codec: 'h264_amf' | 'libx264'): string {
+  private launchH264Tier(session: ScreenSession, tier: MjpegCaptureMode, codec: H264CodecId): string {
     this.stopH264Only(session);
     session.h264Tier = tier;
     session.h264Codec = codec;

@@ -1,12 +1,12 @@
 {
   "en": [
-    "Opaque themed Android navigation bar and consistent status/navigation bar safe insets across all tabs and the QR scanner.",
-    "Remote tab fixes: Info and Fullscreen satellite buttons stay 1:1 circular with Player open, removed the truncated '...' chip next to Cinema, and routed the side volume rocker directly to the Nuvio HTPC player.",
-    "Portrait fullscreen Screen Share exit button (><) now aligns cleanly to the top-right corner."
+    "Trackpad, Watch & Settings polish: collapsible top Tools drawer with larger touchpad and bottom mouse buttons, 2-column cinematic Watch posters on phones, collapsible Settings sections, and non-truncated theme names.",
+    "Watch-Along Trivia overhaul: accurate movie/series matching (no disambiguation pages), spoiler-free multi-section facts, cast & character portraits, 88% height sheet, and fixed Trivia dock button.",
+    "Screen Share fluency: relative cursor drag without 40Hz stutter, zero-stall WebRTC rendering (removed glReadPixels), natural orientation restore, zoomed two-finger scroll, smoothed follow-zoom, ABR hysteresis, and GPU H.264 auto-detection (NVENC/AMF/QSV/libx264)."
   ],
   "pt-BR": [
-    "Barra de navegação do Android opaca na cor do tema ativo e margens seguras de barra de status/navegação em todas as abas e no scanner QR.",
-    "Correções na aba Remote: botões Info e Tela Cheia sempre circulares com o Player aberto, remoção do chip '...' ao lado de Cinema e controle de volume lateral roteado direto para o Nuvio HTPC.",
-    "Botão de sair da tela cheia (><) no modo retrato da Tela agora alinhado corretamente ao canto superior direito."
+    "Trackpad, Assistir e Ajustes: gaveta Ferramentas recolhível no topo com área de toque maior e botões do mouse na base, pôsteres maiores em 2 colunas no celular, seções recolhíveis nos Ajustes e nomes de tema sem corte.",
+    "Curiosidades (Watch-along) reconstruído: detecção exata de filmes/séries sem desambiguação, seções reais sem spoilers, carrossel de elenco e personagens, sheet de 88% de altura e botão Curiosidades corrigido.",
+    "Fluidez na Tela do PC: arrasto relativo sem travar em 40Hz, vídeo sem engasgos de glReadPixels, rotação natural ao sair da tela cheia, rolagem com 2 dedos com zoom, follow-zoom suave, histerese no ABR e detecção automática de GPU H.264 (NVENC/AMF/QSV/libx264)."
   ]
 }

@@ -1,132 +1,17 @@
-import { spawn, spawnSync, ChildProcess, ChildProcessWithoutNullStreams } from 'child_process';
+import { spawn, spawnSync, ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg') as { path: string; version: string };
 
-/**
- * H.264 encoder (BGRA in -> Annex-B out) for the WebRTC packetizer.
- * - Hardware (h264_mf / Media Foundation) when supported by the FFmpeg build;
- * - Fallback to libx264 (ultrafast/zerolatency).
- * Output: Annex-B chunks; NAL fragmentation is handled by H264RtpPacketizer.
- */
+export type H264CodecId = 'h264_nvenc' | 'h264_amf' | 'h264_qsv' | 'libx264';
 
-export type EncodedCb = (chunk: Buffer) => void;
-
-interface EncoderOpts {
-  width: number;   // Input width (native desktop)
-  height: number;
-  fps: number;
-  scaleTo: { width: number; height: number };
-  bitrateKbps: number;
-  gopSeconds: number;
-  preferred: 'auto' | 'h264_mf' | 'libx264';
-}
-
-export class H264Encoder {
-  private proc: ChildProcessWithoutNullStreams | null = null;
-  private annexB: EncodedCb | null = null;
-  private codecUsed = '';
-  private stderrTail = '';
-
-  async resolveCodec(preferred: EncoderOpts['preferred']): Promise<string> {
-    if (preferred !== 'auto') return preferred;
-    try {
-      const stdout = await new Promise<string>((resolve, reject) => {
-        const p = spawn(ffmpegInstaller.path, ['-hide_banner', '-encoders'], { windowsHide: true });
-        let out = '';
-        p.stdout?.on('data', (d: Buffer) => (out += d.toString()));
-        p.on('error', reject);
-        p.on('close', () => resolve(out));
-        setTimeout(() => reject(new Error('encoder list probe timeout')), 10000);
-      });
-      if (process.platform === 'linux') return 'libx264';
-      return /h264_mf/.test(stdout) ? 'h264_mf' : 'libx264';
-    } catch {
-      return 'libx264';
-    }
-  }
-
-  async start(opts: EncoderOpts, onAnnexB: EncodedCb): Promise<{ ok: boolean; detail: string }> {
-    this.stop();
-    const codec = await this.resolveCodec(opts.preferred);
-    const sw = Math.max(2, opts.scaleTo.width - (opts.scaleTo.width % 2));
-    const sh = Math.max(2, opts.scaleTo.height - (opts.scaleTo.height % 2));
-    const args = [
-      '-hide_banner', '-loglevel', 'error',
-      '-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', `${opts.width}x${opts.height}`,
-      '-r', String(opts.fps), '-i', 'pipe:0',
-      '-vf', `scale=${sw}:${sh},format=yuv420p`,
-    ];
-    if (codec === 'h264_mf') {
-      args.push('-c:v', 'h264_mf', '-b:v', `${opts.bitrateKbps}k`);
-    } else {
-      args.push(
-        '-c:v', 'libx264',
-        '-profile:v', 'baseline', '-level', '3.1', '-pix_fmt', 'yuv420p',
-        '-preset', 'ultrafast', '-tune', 'zerolatency',
-        '-x264-params', 'repeat-headers=1:annexb=1',
-        '-g', String(Math.max(15, opts.fps)), '-keyint_min', String(Math.max(10, Math.floor(opts.fps / 2))),
-        '-b:v', `${opts.bitrateKbps}k`, '-minrate', `${opts.bitrateKbps}k`,
-        '-maxrate', `${Math.round(opts.bitrateKbps * 1.5)}k`, '-bufsize', `${opts.bitrateKbps * 2}k`,
-        '-bf', '0',
-      );
-    }
-    args.push('-f', 'h264', 'pipe:1');
-
-    const proc = spawn(ffmpegInstaller.path, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    proc.stdout?.on('data', (d: Buffer) => this.annexB?.(d));
-    proc.stderr?.on('data', (d: Buffer) => {
-      this.stderrTail = (this.stderrTail + d.toString()).slice(-400);
-    });
-    // Record early FFmpeg exit details (missing codec / launch error) for diagnostics
-    proc.on('close', (code) => {
-      if (this.proc === proc && code !== null && code !== 0) {
-        this.diedWith = `${code}: ${this.stderrTail}`;
-      }
-    });
-    this.proc = proc;
-    this.annexB = onAnnexB;
-    this.codecUsed = codec;
-    return { ok: true, detail: `ffmpeg active codec=${codec} in=${opts.width}x${opts.height} out=${sw}x${sh}@${opts.fps}fps` };
-  }
-
-  get codec(): string {
-    return this.codecUsed;
-  }
-
-  get died(): string | null {
-    return this.diedWith;
-  }
-
-  private diedWith: string | null = null;
-
-  writeFrame(bgra: Buffer): boolean {
-    const proc = this.proc;
-    if (!proc || !proc.stdin.writable) return false;
-    try {
-      proc.stdin.write(bgra);
-      return true;
-    } catch {
-      return false; // stream closed; caller decides whether to stop
-    }
-  }
-
-  isRunning(): boolean {
-    return !!this.proc && !this.proc.killed && this.proc.stdin.writable;
-  }
-
-  stop(): void {
-    const proc = this.proc;
-    this.proc = null;
-    if (!proc) return;
-    try {
-      proc.stdin.end();
-      setTimeout(() => {
-        try { proc.kill(); } catch { /* already exited */ }
-      }, 500);
-    } catch { /* already exited */ }
-  }
+export function selectBestH264Codec(encodersStdout: string, platform: NodeJS.Platform = process.platform): H264CodecId {
+  if (platform === 'linux') return 'libx264';
+  if (/\bh264_nvenc\b/.test(encodersStdout)) return 'h264_nvenc';
+  if (/\bh264_amf\b/.test(encodersStdout)) return 'h264_amf';
+  if (/\bh264_qsv\b/.test(encodersStdout)) return 'h264_qsv';
+  return 'libx264';
 }
 
 let cachedFfmpegResolution: { path: string; supportsDdagrab: boolean; supportsFpsMode: boolean } | null = null;
@@ -183,7 +68,7 @@ export interface DdaOutputInfo {
 
 let cachedDdaProbe: { at: number; supported: boolean; outputs: DdaOutputInfo[] } | null = null;
 let cachedDdaInflight: Promise<{ supported: boolean; outputs: DdaOutputInfo[] }> | null = null;
-let cachedH264Codec: 'h264_amf' | 'libx264' | null = null;
+let cachedH264Codec: H264CodecId | null = null;
 
 /** Warms up DXGI output and H.264 codec caches in the background on server boot. */
 export function warmUpCaptureCapabilities(): void {
@@ -192,12 +77,29 @@ export function warmUpCaptureCapabilities(): void {
 }
 
 /**
- * Picks the lowest-latency H.264 encoder for WebRTC streaming:
- * `libx264` (`ultrafast` + `zerolatency` + `threads=1`) runs with 0 frames of internal buffering (~7ms/frame),
- * whereas `h264_amf` holds 1–2 frames in its async D3D11 queue (~53–105ms).
+ * Auto-detects the best available hardware H.264 encoder once (h264_nvenc -> h264_amf -> h264_qsv)
+ * with safe software fallback to `libx264` ultrafast/zerolatency.
  */
-export async function resolveH264StreamCodec(): Promise<'h264_amf' | 'libx264'> {
-  cachedH264Codec = 'libx264';
+export async function resolveH264StreamCodec(): Promise<H264CodecId> {
+  if (cachedH264Codec) return cachedH264Codec;
+  const ff = getFfmpegPath();
+  try {
+    const stdout = await new Promise<string>((resolve) => {
+      const p = spawn(ff.path, ['-hide_banner', '-encoders'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      let out = '';
+      const timer = setTimeout(() => {
+        try { p.kill(); } catch { /* ignore */ }
+        resolve('');
+      }, 2500);
+      timer.unref?.();
+      p.stdout?.on('data', (d: Buffer) => { out += d.toString('utf8'); });
+      p.on('error', () => { clearTimeout(timer); resolve(''); });
+      p.on('close', () => { clearTimeout(timer); resolve(out); });
+    });
+    cachedH264Codec = selectBestH264Codec(stdout);
+  } catch {
+    cachedH264Codec = 'libx264';
+  }
   return cachedH264Codec;
 }
 
@@ -493,7 +395,7 @@ export class MjpegEncoder {
 
 export interface H264StreamOpts {
   mode: MjpegCaptureMode;
-  codec: 'h264_amf' | 'libx264';
+  codec: H264CodecId;
   width: number;
   height: number;
   srcX?: number;
@@ -614,7 +516,7 @@ export class H264StreamEncoder {
   public outWidth = 1280;
   public outHeight = 720;
   public isDirectCapture = false;
-  public codecUsed: 'h264_amf' | 'libx264' = 'h264_amf';
+  public codecUsed: H264CodecId = 'libx264';
 
   start(
     opts: H264StreamOpts,
@@ -631,7 +533,7 @@ export class H264StreamEncoder {
     this.stderrTail = '';
 
     const ff = getFfmpegPath();
-    const pixFmt = opts.codec === 'h264_amf' ? 'nv12' : 'yuv420p';
+    const pixFmt = opts.codec === 'libx264' ? 'yuv420p' : 'nv12';
     const inputSpec = buildH264CaptureInputArgs(opts, pixFmt);
     this.isDirectCapture = inputSpec.directCapture;
 
@@ -639,8 +541,36 @@ export class H264StreamEncoder {
     const bufSizeKbps = Math.max(400, Math.round(opts.bitrateKbps / 2));
     const gopSize = Math.max(30, opts.fps * 2);
     const codecArgs =
-      opts.codec === 'h264_amf'
+      opts.codec === 'h264_nvenc'
         ? [
+            ...fpsModeArgs(ff.supportsFpsMode),
+            '-c:v', 'h264_nvenc',
+            '-preset', 'p1',
+            '-tune', 'ull',
+            '-profile:v', 'baseline',
+            '-rc', 'cbr',
+            '-zerolatency', '1',
+            '-g', String(gopSize),
+            '-b:v', `${opts.bitrateKbps}k`,
+            '-maxrate', `${maxRateKbps}k`,
+            '-bufsize', `${bufSizeKbps}k`,
+            '-bf', '0',
+          ]
+        : opts.codec === 'h264_qsv'
+          ? [
+              ...fpsModeArgs(ff.supportsFpsMode),
+              '-c:v', 'h264_qsv',
+              '-preset', 'veryfast',
+              '-profile:v', 'baseline',
+              '-low_power', '1',
+              '-g', String(gopSize),
+              '-b:v', `${opts.bitrateKbps}k`,
+              '-maxrate', `${maxRateKbps}k`,
+              '-bufsize', `${bufSizeKbps}k`,
+              '-bf', '0',
+            ]
+          : opts.codec === 'h264_amf'
+            ? [
             ...fpsModeArgs(ff.supportsFpsMode),
             '-c:v', 'h264_amf',
             '-usage', 'ultralowlatency',

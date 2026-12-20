@@ -103,9 +103,9 @@ private fun ThemePaletteSwatchCard(
     val title = colorThemeTitle(theme)
     val subtitle = colorThemeSubtitle(theme)
 
-    Row(
+    Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 58.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -121,55 +121,62 @@ private fun ThemePaletteSwatchCard(
             ) {
                 if (hapticsEnabled) Haptics.tab(context)
                 onSelect()
-            }
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            },
     ) {
-        val swatchShape = RoundedCornerShape(NuvioRadius.sm)
-        Box(
+        Row(
             modifier = Modifier
-                .size(32.dp)
-                .clip(swatchShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(theme.swatchOrbStart, theme.swatchOrbEnd),
-                    ),
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.58f),
-                            Color.Black.copy(alpha = 0.24f),
+                .fillMaxWidth()
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val swatchShape = RoundedCornerShape(NuvioRadius.sm)
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(swatchShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(theme.swatchOrbStart, theme.swatchOrbEnd),
                         ),
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.58f),
+                                Color.Black.copy(alpha = 0.24f),
+                            ),
+                        ),
+                        shape = swatchShape,
                     ),
-                    shape = swatchShape,
-                ),
-        )
+            )
 
-        Column(modifier = Modifier.weight(1f)) {
-            NuvioText(
-                text = title,
-                style = NuvioTypography.KeyLabelPrimary.copy(
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                ),
-                color = scheme.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            NuvioText(
-                text = subtitle,
-                style = NuvioTypography.KeyShortcutBadge,
-                color = scheme.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                NuvioText(
+                    text = title,
+                    style = NuvioTypography.KeyLabelCompact.copy(
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    ),
+                    color = scheme.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                NuvioText(
+                    text = subtitle,
+                    style = NuvioTypography.KeyShortcutBadge,
+                    color = scheme.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .align(Alignment.TopEnd)
+                .padding(6.dp)
+                .size(8.dp)
                 .clip(CircleShape)
                 .background(if (isSelected) accentBorder else Color.Transparent)
                 .border(

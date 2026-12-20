@@ -143,6 +143,9 @@ fun SettingsScreen(
     var qrBridgePin by remember { mutableStateOf<String?>(null) }
     var qrPairStatus by remember { mutableStateOf<String?>(null) }
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
+    var callsExpanded by rememberSaveable { mutableStateOf(false) }
+    var appsSubTabsExpanded by rememberSaveable { mutableStateOf(false) }
     var savedProfiles by remember(pairing, connState) { mutableStateOf(pairing.savedProfiles()) }
     var activeProfileId by remember(pairing, connState) { mutableStateOf(pairing.activeProfile()?.id) }
     val ctx = LocalContext.current
@@ -200,6 +203,8 @@ fun SettingsScreen(
         // LAYER 2: Daily Preferences (4 groups)
         item {
             AppearanceAndControlsCard(
+                expanded = appearanceExpanded,
+                onToggle = { appearanceExpanded = !appearanceExpanded },
                 appThemeMode = appThemeMode,
                 onAppThemeModeChange = onAppThemeModeChange,
                 appColorTheme = appColorTheme,
@@ -212,26 +217,48 @@ fun SettingsScreen(
         }
 
         item {
-            CallAutoPauseSettingsCard(
-                pauseOnCall = pauseOnCall,
-                resumeAfterCall = resumeAfterCall,
-                onPauseOnCallChange = { enabled ->
-                    pauseOnCall = enabled
-                    settingsPrefs.pauseOnCall = enabled
+            CollapsibleSettingsSection(
+                title = l10n("Phone calls", "Chamadas telefônicas"),
+                summary = if (pauseOnCall) {
+                    l10n("Auto-pause active", "Pausa automática ativa")
+                } else {
+                    l10n("Disabled", "Desativado")
                 },
-                onResumeAfterCallChange = { enabled ->
-                    resumeAfterCall = enabled
-                    settingsPrefs.resumeAfterCall = enabled
-                },
-            )
+                expanded = callsExpanded,
+                onToggle = { callsExpanded = !callsExpanded },
+            ) {
+                CallAutoPauseSettingsCard(
+                    pauseOnCall = pauseOnCall,
+                    resumeAfterCall = resumeAfterCall,
+                    onPauseOnCallChange = { enabled ->
+                        pauseOnCall = enabled
+                        settingsPrefs.pauseOnCall = enabled
+                    },
+                    onResumeAfterCallChange = { enabled ->
+                        resumeAfterCall = enabled
+                        settingsPrefs.resumeAfterCall = enabled
+                    },
+                )
+            }
         }
 
         item {
-            AppsSubTabsVisibilityCard(
-                hiddenSubTabs = hiddenAppsSubTabs,
-                hapticsEnabled = hapticsEnabled,
-                onToggleSubTab = onToggleAppsSubTab,
-            )
+            CollapsibleSettingsSection(
+                title = l10n("Apps sub-tabs", "Sub-abas da aba Apps"),
+                summary = if (hiddenAppsSubTabs.isEmpty()) {
+                    l10n("All sub-tabs visible", "Todas as sub-abas visíveis")
+                } else {
+                    l10n("${hiddenAppsSubTabs.size} hidden", "${hiddenAppsSubTabs.size} oculta(s)")
+                },
+                expanded = appsSubTabsExpanded,
+                onToggle = { appsSubTabsExpanded = !appsSubTabsExpanded },
+            ) {
+                AppsSubTabsVisibilityCard(
+                    hiddenSubTabs = hiddenAppsSubTabs,
+                    hapticsEnabled = hapticsEnabled,
+                    onToggleSubTab = onToggleAppsSubTab,
+                )
+            }
         }
 
         item {
@@ -271,7 +298,6 @@ fun SettingsScreen(
                 },
                 onRefreshDiscovery = onRefreshDiscovery,
                 onConnectRemote = { url ->
-                    hostInput = url
                     onConnect(url, 443)
                 },
                 onOpenQrScanner = { qrScanTarget = "pc" },
@@ -745,7 +771,78 @@ private fun ConnectionSummaryRow(
 }
 
 @Composable
+private fun CollapsibleSettingsSection(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val scheme = LocalNuvioColors.current
+    val reducedMotion = LocalReducedMotion.current
+    val shape = RoundedCornerShape(NuvioRadius.lg)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(scheme.contentCardSurface)
+            .border(1.dp, scheme.contentBorder, shape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable {
+                    if (hapticsEnabled) Haptics.tab(context)
+                    onToggle()
+                },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                NuvioText(
+                    text = title,
+                    style = NuvioTypography.CardTitle,
+                    color = scheme.textPrimary,
+                )
+                NuvioText(
+                    text = summary,
+                    style = NuvioTypography.KeyShortcutBadge,
+                    color = scheme.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            NuvioIcon(
+                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (expanded) l10n("Collapse", "Recolher") else l10n("Expand", "Expandir"),
+                tint = scheme.textSecondary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = NuvioMotion.morphEnter(reducedMotion),
+            exit = NuvioMotion.morphExit(reducedMotion),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+@Suppress("LongParameterList")
+@Composable
 private fun AppearanceAndControlsCard(
+    expanded: Boolean,
+    onToggle: () -> Unit,
     appThemeMode: AppThemeMode,
     onAppThemeModeChange: (AppThemeMode) -> Unit,
     appColorTheme: AppColorTheme,
@@ -757,8 +854,18 @@ private fun AppearanceAndControlsCard(
 ) {
     val context = LocalContext.current
     val scheme = LocalNuvioColors.current
+    val modeLabel = when (appThemeMode) {
+        AppThemeMode.SYSTEM -> l10n("System", "Sistema")
+        AppThemeMode.DARK -> l10n("Dark", "Escuro")
+        AppThemeMode.LIGHT -> l10n("Light", "Claro")
+    }
 
-    SettingsSectionCard(title = l10n("APPEARANCE & CONTROLS", "APARÊNCIA E CONTROLES")) {
+    CollapsibleSettingsSection(
+        title = l10n("Appearance & controls", "Aparência e controles"),
+        summary = "${colorThemeTitle(appColorTheme)} • $modeLabel",
+        expanded = expanded,
+        onToggle = onToggle,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

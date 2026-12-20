@@ -23,6 +23,7 @@ import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.ClearContentShadow
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import java.util.Locale
@@ -39,18 +40,27 @@ internal fun CursorFollowZoomEffect(
     currentPan: Offset,
     onPanChange: (Offset) -> Unit,
 ) {
-    LaunchedEffect(remoteCursor, zoom, followCursor, videoSize) {
-        if (!followCursor) return@LaunchedEffect
-        val next = computeCursorFollowPan(
+    val reducedMotion = LocalReducedMotion.current
+    LaunchedEffect(remoteCursor, zoom, followCursor, videoSize, reducedMotion) {
+        if (!followCursor || zoom <= 1.01f) return@LaunchedEffect
+        val target = computeCursorFollowPan(
             currentPan = currentPan,
             cursorNormX = remoteCursor.first,
             cursorNormY = remoteCursor.second,
             size = videoSize,
             zoom = zoom,
         )
-        if (zoom > 1.01f && next != currentPan) {
-            onPanChange(next)
+        if (target == currentPan) return@LaunchedEffect
+        val smoothed = if (reducedMotion) {
+            target
+        } else {
+            val alpha = 0.28f
+            Offset(
+                x = currentPan.x + (target.x - currentPan.x) * alpha,
+                y = currentPan.y + (target.y - currentPan.y) * alpha,
+            )
         }
+        onPanChange(smoothed)
     }
 }
 

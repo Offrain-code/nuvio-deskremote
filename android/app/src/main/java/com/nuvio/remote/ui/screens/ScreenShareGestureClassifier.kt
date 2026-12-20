@@ -45,11 +45,7 @@ class MultiTouchGestureClassifier(
 
     fun process(zoomChange: Float, panChange: Offset, currentZoom: Float): MultiTouchDecision {
         if (mode == MultiTouchMode.UNDECIDED) {
-            if (currentZoom > 1.01f) {
-                mode = MultiTouchMode.PINCH_ZOOM
-            } else {
-                resolveInitialMode(zoomChange, panChange)
-            }
+            resolveInitialMode(zoomChange, panChange, currentZoom)
         }
         return when (mode) {
             MultiTouchMode.UNDECIDED -> MultiTouchDecision(MultiTouchMode.UNDECIDED)
@@ -67,7 +63,7 @@ class MultiTouchGestureClassifier(
 
     fun consumeSingleFingerScroll(deltaY: Float): Int = consumeScrollDelta(deltaY)
 
-    private fun resolveInitialMode(zoomChange: Float, panChange: Offset) {
+    private fun resolveInitialMode(zoomChange: Float, panChange: Offset, currentZoom: Float) {
         cumulativeScale *= zoomChange
         accumPanX += panChange.x
         accumPanY += panChange.y
@@ -75,10 +71,12 @@ class MultiTouchGestureClassifier(
         val absY = abs(accumPanY)
         val absX = abs(accumPanX)
         val panMag = hypot(accumPanX, accumPanY)
+        val isZoomed = currentZoom > 1.01f
 
         mode = when {
             scaleDelta >= pinchRatioThreshold -> MultiTouchMode.PINCH_ZOOM
             absY >= decisionDistancePx && absY >= absX * 1.15f -> MultiTouchMode.SCROLL
+            isZoomed && absX >= decisionDistancePx && absX > absY -> MultiTouchMode.PINCH_ZOOM
             panMag >= decisionDistancePx && scaleDelta >= pinchRatioThreshold * 0.65f -> MultiTouchMode.PINCH_ZOOM
             else -> MultiTouchMode.UNDECIDED
         }

@@ -2,6 +2,29 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.0.2] - 2026-12-20
+
+### Added
+- **Watch-Along Trivia Overhaul (`WatchAlongTriviaService.kt`, `PlayerTriviaSheet.kt`, `PlayerSheets.kt`):**
+  - Media-aware Wikipedia candidate ranking with strict disambiguation rejection and Wikidata `P31` media validation (`Film`, `TV series`, `Miniseries`, `Anime`).
+  - Full multi-section extraction (`Production`, `Behind the Scenes`, `Cast`, `Soundtrack`, `Reception & Awards`, `Trivia`) excluding plot/spoiler sections, plus Wikidata `P161`/`P453`/`P18` cast & character portraits available from `00:00`.
+  - Expanded Trivia sheet up to `88%` screen height with single-line `PT-BR`/`EN` badge, cast carousel, and category filter chips.
+- **Hardware H.264 GPU Auto-Detection (`server/src/screen/encoder.ts`):**
+  - Removed dead `H264Encoder` class and wired one-time GPU encoder probing (`h264_nvenc` -> `h264_amf` -> `h264_qsv` -> `libx264` ultrafast/zerolatency fallback).
+
+### Changed
+- **Trackpad, Watch Library & Collapsible Settings (`TrackpadScreen.kt`, `AppsWatchTab.kt`, `SettingsScreen.kt`, `ThemePaletteSelector.kt`):**
+  - Combined Trackpad quick actions, sensitivity, and left-handed toggle into a single collapsible top `Tools` drawer (collapsed by default), maximizing touchpad height and anchoring mouse click buttons at the bottom.
+  - Updated `Apps > Watch` grid to `2` larger poster columns on portrait phones (`< 600dp`) and `3` columns on tablets/wide screens.
+  - Converted `Appearance & controls`, `Phone calls`, and `Apps sub-tabs` into collapsible accordion sections with concise header summaries, and refined `ThemePaletteSwatchCard` so all 6 theme names fit without ellipsis.
+
+### Fixed
+- **Screen Share Fluency (`ScreenShareScreen.kt`, `ScreenShareGestureClassifier.kt`, `ScreenShareZoomControls.kt`, `ScreenShareToolbar.kt`, `server/src/screen/screenServer.ts`):**
+  - Switched relative drag on Screen Share to `sendMouseMove(dx, dy)` (eliminating 40Hz rubber-banding), removed blocking periodic `glReadPixels` backdrop sampling, restored `SCREEN_ORIENTATION_UNSPECIFIED` on fullscreen exit, unblocked two-finger vertical scroll while zoomed in, smoothed follow-zoom cursor pan interpolation, replaced hardcoded `"PC 1"`/`"TV 2"` labels with `"Monitor 1"`/`"Monitor 2"`, and added ABR cooldown/hysteresis to prevent destructive FFmpeg restarts on minor bitrate shifts.
+- **Player Dock & Settings Hygiene (`PlayerNowPlayingDock.kt`, `DynamicContextDock.kt`, `RemoteScreen.kt`, `SettingsScreen.kt`):**
+  - Fixed stuck-active `Trivia` button (now active only when the Trivia sheet is open) and single-line fit for `"Curiosidades"`.
+  - Prevented remote URL connections from overwriting the LAN `hostInput` field.
+
 ## [1.0.1] - 2026-12-20
 
 ### Fixed

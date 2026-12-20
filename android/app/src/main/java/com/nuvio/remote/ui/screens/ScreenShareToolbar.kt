@@ -241,7 +241,7 @@ internal fun FullscreenBottomToolBar(
     val scheme = LocalNuvioColors.current
     val isResting = !(isBarAwake || showQualityPopover || showMorePopover)
     val fgColor = scheme.clearOverlayText
-    val monitorTag = if (activeMonitor == 1) l10n("Monitor 1", "Monitor 1") else l10n("TV 2", "TV 2")
+    val monitorTag = l10n("Monitor $activeMonitor", "Monitor $activeMonitor")
     val qualityLabel = "${activeProfile.shortLabel.substringBefore(" ")} • $monitorTag"
 
     Box(
@@ -512,13 +512,13 @@ internal fun QualityAndMonitorPopover(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PopoverSelectPill(
-                    label = "PC 1",
+                    label = l10n("Monitor 1", "Monitor 1"),
                     selected = activeMonitor == 1,
                     onClick = { onSelectMonitor(1) },
                     modifier = Modifier.weight(1f),
                 )
                 PopoverSelectPill(
-                    label = "TV 2",
+                    label = l10n("Monitor 2", "Monitor 2"),
                     selected = activeMonitor == 2,
                     onClick = { onSelectMonitor(2) },
                     modifier = Modifier.weight(1f),

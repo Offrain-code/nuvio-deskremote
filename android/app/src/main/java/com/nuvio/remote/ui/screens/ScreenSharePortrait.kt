@@ -126,7 +126,6 @@ internal fun PortraitScreenShareContent(
                 hideFallbackFrame = hideFallbackFrame,
                 onSurfaceReady = onSurfaceReady,
                 onSurfaceRelease = onSurfaceRelease,
-                onEnterFullscreen = onEnterFullscreen,
                 onRotateLandscape = onRotateLandscape,
                 onReconnect = onReconnect,
             )
@@ -195,7 +194,6 @@ private fun PortraitPreviewCard(
     hideFallbackFrame: Boolean,
     onSurfaceReady: (SurfaceViewRenderer) -> Unit,
     onSurfaceRelease: (SurfaceViewRenderer) -> Unit,
-    onEnterFullscreen: () -> Unit,
     onRotateLandscape: () -> Unit,
     onReconnect: () -> Unit,
 ) {
@@ -321,16 +319,6 @@ private fun PortraitPreviewCard(
                 hideFallbackFrame = hideFallbackFrame,
                 onSurfaceReady = onSurfaceReady,
                 onSurfaceRelease = onSurfaceRelease,
-            )
-
-            PortraitCornerGlassPill(
-                label = l10n("Fullscreen", "Tela Cheia"),
-                icon = Icons.Rounded.Fullscreen,
-                isBackdropLight = isBackdropLight,
-                onClick = onEnterFullscreen,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 4.dp, top = 2.dp),
             )
 
             PortraitCornerGlassPill(

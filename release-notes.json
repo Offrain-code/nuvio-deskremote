@@ -1,12 +1,12 @@
 {
   "en": [
-    "Screen Share landscape redesigned: removed the floating radial dock so the right scroll strip is 100% unobstructed, introduced a 6-control CLEAR bottom capsule with tabular monitor/quality badge, and compacted the More menu into a 4x2 popover.",
-    "Portrait Screen Share simplified into a clean 16:9 preview card with tabular LIVE badge and 4 direct actions (Fullscreen, Phone Audio, TV Cast, and More for Audio Mixer, Private Listening, Curtain, and PC Power).",
-    "Trackpad upgraded with a Tier Gold bottom quick bar (Keyboard, Audio Out mixer, Win+P display switch, and Windows overview) using Liquid Glass v3.2 translucent states."
+    "Nuvio DeskRemote v1.0.0 completes the Liquid Glass v3.2 visual system across Android and the Windows/Linux Companion.",
+    "Nuvio Mode: pure #000000 OLED Cinema Mode without bottom dock, responsive 3/4-column Library catalog, and spoiler-free Watch-Along Trivia with real cast portraits.",
+    "PC Mode: unobstructed Landscape Screen Share (6-button CLEAR bar + 4x2 More popover), clean Portrait preview with 4 direct actions, and Trackpad Tier Gold quick bar (Keyboard, Audio Out, Win+P, Windows)."
   ],
   "pt-BR": [
-    "Tela em Paisagem redesenhada: dock radial removido para deixar a faixa de rolagem direita 100% livre, nova barra inferior CLEAR de 6 botões com badge tabular de monitor/qualidade e menu Mais compactado em popover 4x2.",
-    "Tela em Retrato simplificada para um card limpo de preview 16:9 com badge AO VIVO tabular e 4 ações diretas (Tela Cheia, Som no Celular, TV Cast e Mais para Mixer de Áudio, Escuta Privada, Cortina e Energia do PC).",
-    "Trackpad evoluído com barra rápida inferior Tier Ouro (Teclado, Saída de Áudio/Mixer, Tela Win+P e Janelas) no padrão translúcido Liquid Glass v3.2."
+    "Nuvio DeskRemote v1.0.0 conclui o sistema visual Liquid Glass v3.2 no Android e no Companion Windows/Linux.",
+    "Modo Nuvio: Modo Cinema OLED #000000 puro sem dock inferior, Biblioteca responsiva em 3/4 colunas e Curiosidades sem spoilers (Watch-along) com fotos reais do elenco.",
+    "Modo PC: Tela em Paisagem livre para rolagem (barra CLEAR de 6 botões + popover Mais 4x2), Retrato limpo com 4 ações diretas e Trackpad com barra rápida Tier Ouro (Teclado, Saída Áudio, Win+P e Janelas)."
   ]
 }

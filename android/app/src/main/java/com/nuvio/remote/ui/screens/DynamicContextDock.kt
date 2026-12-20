@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -287,44 +289,63 @@ private fun DockSheetHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (dockMode == DockMode.SEARCH) {
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(dotColor),
+            if (dockMode == DockMode.PLAYER && expanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                ) {
+                    DockHeaderTrailing(
+                        dockMode = dockMode,
+                        nowPlaying = nowPlaying,
+                        expanded = expanded,
+                        onSkipIntro = onSkipIntro,
+                        onNextEpisode = onNextEpisode,
+                        onOpenLyrics = onOpenLyrics,
+                        onOpenSpeedTimer = onOpenSpeedTimer,
+                        onOpenCinemaMode = onOpenCinemaMode,
                     )
                 }
-                val titleColor = if (dockMode == DockMode.SEARCH || dockMode == DockMode.PLAYER) {
-                    dotColor
-                } else {
-                    scheme.textMuted
+            } else {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (dockMode == DockMode.SEARCH) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
+                    }
+                    val titleColor = if (dockMode == DockMode.SEARCH || dockMode == DockMode.PLAYER) {
+                        dotColor
+                    } else {
+                        scheme.textMuted
+                    }
+                    NuvioText(
+                        text = title,
+                        style = NuvioTypography.SectionMicroTitle,
+                        color = titleColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                NuvioText(
-                    text = title,
-                    style = NuvioTypography.SectionMicroTitle,
-                    color = titleColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+
+                DockHeaderTrailing(
+                    dockMode = dockMode,
+                    nowPlaying = nowPlaying,
+                    expanded = expanded,
+                    onSkipIntro = onSkipIntro,
+                    onNextEpisode = onNextEpisode,
+                    onOpenLyrics = onOpenLyrics,
+                    onOpenSpeedTimer = onOpenSpeedTimer,
+                    onOpenCinemaMode = onOpenCinemaMode,
                 )
             }
-
-            DockHeaderTrailing(
-                dockMode = dockMode,
-                nowPlaying = nowPlaying,
-                expanded = expanded,
-                onSkipIntro = onSkipIntro,
-                onNextEpisode = onNextEpisode,
-                onOpenLyrics = onOpenLyrics,
-                onOpenSpeedTimer = onOpenSpeedTimer,
-                onOpenCinemaMode = onOpenCinemaMode,
-            )
         }
     }
 }

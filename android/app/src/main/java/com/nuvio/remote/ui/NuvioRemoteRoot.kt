@@ -857,14 +857,19 @@ private fun NuvioRouteHost(
     val isCockpitRoute = route is NuvioRoute.Remote ||
         route is NuvioRoute.Trackpad ||
         (route is NuvioRoute.Screen && !isScreenImmersive)
-    val routeModifier = if (isCockpitRoute) {
-        Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(top = chromeInsets.topBarHeight, bottom = chromeInsets.bottomDockHeight)
-    } else {
-        Modifier.fillMaxSize()
+    val routeModifier = when {
+        isScreenImmersive -> Modifier.fillMaxSize()
+        isCockpitRoute ->
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(top = chromeInsets.topBarHeight, bottom = chromeInsets.bottomDockHeight)
+        else ->
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
     }
     Box(modifier = routeModifier) {
         when (route) {

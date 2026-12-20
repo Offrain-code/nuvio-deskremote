@@ -441,10 +441,10 @@ private fun PlayerSourcesSheetBody(
                     "Carregando fontes disponíveis no Nuvio…",
                 )
                 timedOutWaitingSources -> l10n(
-                    "The sources panel opened on TV. Use the D-pad — " +
-                        "Nuvio does not send the list while inside the player.",
-                    "O painel de fontes foi aberto na TV. Use o D-pad — " +
-                        "o Nuvio ainda não envia a lista dentro do player.",
+                    "The sources panel opened on TV. Use the D-pad, " +
+                        "as Nuvio does not send the list while inside the player.",
+                    "O painel de fontes foi aberto na TV. Use o D-pad, " +
+                        "pois o Nuvio ainda não envia a lista dentro do player.",
                 )
                 else -> l10n(
                     "Open the sources panel in Nuvio to list streams here.",

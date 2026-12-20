@@ -2,7 +2,16 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
-## [0.18.0] - 2026-12-20
+## [1.0.0] - 2026-12-20
+
+### Added
+- **Pure OLED Cinema Mode (`CinemaDarkScreen.kt`, `NuvioRemoteRoot.kt`):**
+  - Absolute `#000000` dark-room screen with zero glass and hidden bottom dock (`NuvioGlassDock`), minimal top actions (`Exit`, `Subtitles`, `Audio` with `>= 48dp` hitboxes), tabular media summary (`TabularMeta`), dotted central gesture pad (`NuvioRadius.xl`), tactile `−10s` / `Play-Pause` (`64dp`) / `+10s` controls, and a single slim bottom progress bar.
+- **Spoiler-Free Watch-Along Trivia (`WatchAlongTriviaService.kt`, `PlayerTriviaSheet.kt`, `PlayerNowPlayingDock.kt`, `PlayerSheets.kt`):**
+  - Moved the `1x • Timer` tabular chip to the `Now Playing` card header and updated the bottom action row to `Subtitles`, `Audio`, `Sources`, and `Trivia`.
+  - Added `PlayerTriviaSheetBody` inside `PlayerOverlaySheetHost` (`GlassVariant.REGULAR`) with `Spoiler-free` and active-language badges (`PT-BR` / `EN`), `Cast on Screen` with real portraits from Wikidata/Wikimedia Commons (initials fallback), reverse-chronological `So Far` facts unlocked only up to the current playback minute, and all 4 required states.
+- **Responsive Library Catalog (`AppsWatchTab.kt`):**
+  - Updated `Apps > Watch` library grid to adapt automatically to **3 columns** on compact phones (`<= 390dp`) and **4 columns** on wider screens (`>= 420dp`) with 100% opaque poster cards (`NuvioRadius.lg` / `NuvioRadius.sm`) and a `48dp` hitbox on the poster action button.
 
 ### Changed
 - **Screen Share Landscape Redesign (`ScreenShareScreen.kt`, `ScreenShareToolbar.kt`):**
@@ -10,10 +19,12 @@ All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Compani
   - Replaced the fullscreen bottom bar with a minimal 6-control `GlassVariant.CLEAR` capsule (`NuvioRadius.xl`, +35% light-backdrop scrim, `>= 48dp` hitboxes) without duplicates: collapse (`▾`), tabular quality/monitor badge (`TabularMeta`), `Touch / Cursor`, `Audio`, `Keyboard`, and `More`.
   - Compacted the `More` menu into a focused `4x2` `GlassVariant.CLEAR` popover (`Right Click`, `Drag`, `Paste`, `Copy` / `Alt+Tab`, `F11`, `Mute PC`, `Cast TV`).
 - **Clean Portrait Screen Share (`ScreenSharePortrait.kt`):**
-  - Grouped the live `16:9` preview into a single opaque card (`NuvioRadius.lg`) with monitor name, tabular `LIVE` badge, quick `Reconnect` action, and `Fullscreen` / `Landscape` overlay pills, preserving `TvCastActiveBanner` when active.
+  - Grouped the live `16:9` preview into a single opaque card (`NuvioRadius.lg`) with monitor name, tabular `LIVE` badge, quick `Reconnect` action, and `Landscape` overlay pill, preserving `TvCastActiveBanner` when active.
   - Replaced the crowded portrait button grid with 4 direct actions (`Fullscreen` with translucent Liquid Glass v3.2 CTA, `Phone Audio`, `TV Cast`, and `More` opening a `GlassVariant.REGULAR` dialog for `Audio Mixer`, `Private Listening`, `Privacy Curtain`, and `PC Power`).
 - **Trackpad Tier Gold Quick Bar (`TrackpadScreen.kt`):**
   - Positioned `Cursor Speed` above the touch surface and moved the responsive PC quick bar (`>= 48dp`) below the mouse buttons with `Keyboard`, `Audio Out` (direct `AudioMixerSheetDialog`), `Win+P`, and `Windows` (`Win+Tab`) using Liquid Glass v3.2 translucent active states and `NuvioRadius.md`.
+- **UI/UX Copy & Surface Polish (`desktop/ui/`, `SettingsScreen.kt`, `OnboardingSection.kt`, `AutoUpdateDialog.kt`, `PlayerSheets.kt`):**
+  - Removed internal jargon and decorative chips (`Native Desktop`, `Tauri v2`, `GITHUB RELEASE` kickers, redundant helper lines) and replaced multi-hue brand gradients in the Desktop Companion with neutral Liquid Glass v3.2 translucent surfaces.
 
 ## [0.17.0] - 2026-12-20
 

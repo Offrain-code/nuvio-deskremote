@@ -182,7 +182,7 @@ private fun UpdateAvailableContent(
     val sizeLabel = if (release.apkSizeBytes > 0L) formatFileSize(release.apkSizeBytes, lang) else "APK"
 
     UpdateModalHeader(
-        kicker = l10n("GITHUB RELEASE • AUTO-UPDATE", "GITHUB RELEASE • ATUALIZAÇÃO"),
+        kicker = "",
         title = l10n("Update available", "Atualização disponível"),
         badgeText = "v$currentVersion → v${release.version}",
         isError = false,

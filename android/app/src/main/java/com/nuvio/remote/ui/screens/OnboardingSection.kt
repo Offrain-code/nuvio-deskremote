@@ -590,25 +590,13 @@ private fun OnboardingStepOneContent(
     }
 
     // Primary translucent CTA (zero solid blue/purple)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OnboardingTranslucentCta(
-            label = l10n("Scan PC QR Code", "Escanear QR do PC"),
-            icon = Icons.Rounded.QrCodeScanner,
-            minVisualHeight = 52.dp,
-            onClick = onOpenQrScanner,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        NuvioText(
-            text = l10n(
-                "Point the camera at the QR shown in Nuvio DeskRemote on your PC",
-                "Aponte a câmera para o QR exibido no DeskRemote do Windows ou Linux",
-            ),
-            style = NuvioTypography.KeyShortcutBadge,
-            color = scheme.textMuted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    OnboardingTranslucentCta(
+        label = l10n("Scan PC QR Code", "Escanear QR do PC"),
+        icon = Icons.Rounded.QrCodeScanner,
+        minVisualHeight = 52.dp,
+        onClick = onOpenQrScanner,
+        modifier = Modifier.fillMaxWidth(),
+    )
 
     // Discreet manual fallback
     OnboardingSecondaryButton(

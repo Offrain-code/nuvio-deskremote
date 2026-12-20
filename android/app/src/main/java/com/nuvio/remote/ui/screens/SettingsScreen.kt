@@ -765,7 +765,7 @@ private fun AppearanceAndControlsCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NuvioText(
-                text = l10n("Appearance mode:", "Modo de luz:"),
+                text = l10n("Appearance mode", "Modo de luz"),
                 style = NuvioTypography.KeyShortcutBadge,
                 color = scheme.textSecondary,
             )
@@ -783,7 +783,7 @@ private fun AppearanceAndControlsCard(
         )
 
         NuvioText(
-            text = l10n("Color theme (Liquid Glass atmosphere):", "Tema de cor (atmosfera Liquid Glass):"),
+            text = l10n("Color theme", "Tema de cor"),
             style = NuvioTypography.KeyShortcutBadge,
             color = scheme.textSecondary,
         )
@@ -795,11 +795,8 @@ private fun AppearanceAndControlsCard(
         )
 
         SettingsToggleCell(
-            title = l10n("Haptic feedback", "Vibração tátil ao tocar"),
-            subtitle = l10n(
-                "Tactile response on buttons and trackpad",
-                "Resposta física ao tocar nos botões e trackpad",
-            ),
+            title = l10n("Haptic feedback", "Vibração tátil"),
+            subtitle = "",
             checked = hapticsEnabled,
             onCheckedChange = { next ->
                 if (next) Haptics.toggle(context)
@@ -844,11 +841,13 @@ private fun SettingsToggleCell(title: String, subtitle: String, checked: Boolean
                 style = NuvioTypography.KeyLabelPrimary,
                 color = scheme.textPrimary,
             )
-            NuvioText(
-                text = subtitle,
-                style = NuvioTypography.KeyShortcutBadge,
-                color = scheme.textMuted,
-            )
+            if (subtitle.isNotEmpty()) {
+                NuvioText(
+                    text = subtitle,
+                    style = NuvioTypography.KeyShortcutBadge,
+                    color = scheme.textMuted,
+                )
+            }
         }
         NuvioGlassSwitch(
             checked = checked,
@@ -873,7 +872,7 @@ private fun SystemAndUpdatesCard(
 
     SettingsSectionCard(title = l10n("SYSTEM, LANGUAGE & UPDATES", "SISTEMA, IDIOMA E ATUALIZAÇÕES")) {
         NuvioText(
-            text = l10n("App language:", "Idioma do aplicativo:"),
+            text = l10n("App language", "Idioma do aplicativo"),
             style = NuvioTypography.KeyShortcutBadge,
             color = scheme.textSecondary,
         )

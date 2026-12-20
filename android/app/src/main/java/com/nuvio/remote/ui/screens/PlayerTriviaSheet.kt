@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +13,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,13 +37,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.remote.connection.NuvioNowPlaying
 import com.nuvio.remote.connection.NuvioScreenState
-import com.nuvio.remote.connection.formatMediaTime
 import com.nuvio.remote.media.WatchAlongCastMember
 import com.nuvio.remote.media.WatchAlongTriviaBundle
 import com.nuvio.remote.media.WatchAlongTriviaFact
@@ -56,11 +60,12 @@ import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 
-private const val CAST_AVATAR_MAX_PX = 180
+private const val CAST_AVATAR_MAX_PX = 240
+private const val SHEET_MAX_HEIGHT_FRACTION = 0.88f
 
 /**
  * Floating Watch-along Trivia sheet (GlassVariant.REGULAR, NuvioRadius.xl = 24.dp)
- * showing spoiler-safe facts and cast members up to the current playback minute
+ * showing spoiler-safe multi-section trivia and cast/character portraits
  * (DESIGN-SPEC.md section 5.21.6.2).
  */
 @Composable
@@ -69,40 +74,48 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
     val lang = LocalAppLanguage.current
     val langCode = if (lang == ResolvedLanguage.PT_BR) "pt-BR" else "en"
     val rawTitle = nowPlaying?.title.orEmpty()
-    var loading by remember(rawTitle, langCode) { mutableStateOf(rawTitle.isNotBlank()) }
-    var bundle by remember(rawTitle, langCode) { mutableStateOf<WatchAlongTriviaBundle?>(null) }
+    val rawSubtitle = nowPlaying?.subtitle?.takeIf { it.isNotBlank() }
+    val mediaContext = remember(rawTitle, rawSubtitle) {
+        WatchAlongTriviaService.inferMediaContext(rawTitle, rawSubtitle)
+    }
 
-    LaunchedEffect(rawTitle, langCode) {
+    var loading by remember(rawTitle, rawSubtitle, langCode) { mutableStateOf(rawTitle.isNotBlank()) }
+    var bundle by remember(rawTitle, rawSubtitle, langCode) { mutableStateOf<WatchAlongTriviaBundle?>(null) }
+    var selectedCategory by remember(rawTitle, langCode) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(rawTitle, rawSubtitle, langCode) {
         if (rawTitle.isBlank()) {
             loading = false
             bundle = null
         } else {
             loading = true
-            bundle = WatchAlongTriviaService.loadForTitle(rawTitle, langCode)
+            bundle = WatchAlongTriviaService.loadForTitle(rawTitle, langCode, mediaContext)
             loading = false
         }
     }
 
     val livePos = nowPlaying?.positionAt(System.currentTimeMillis()) ?: 0L
     val duration = nowPlaying?.durationMs ?: 0L
-    val currentFrac = if (duration > 0L) (livePos.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0.35f
+    val currentFrac = if (duration > 0L) (livePos.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 1f
 
     val visibleFacts = remember(bundle, currentFrac) {
-        bundle?.facts
-            ?.filter { it.unlockProgressFrac <= currentFrac }
-            ?.sortedByDescending { it.unlockProgressFrac }
-            .orEmpty()
+        bundle?.facts?.filter { it.unlockProgressFrac <= currentFrac }.orEmpty()
     }
     val visibleCast = remember(bundle, currentFrac) {
-        bundle?.cast
-            ?.filter { it.unlockProgressFrac <= currentFrac }
-            .orEmpty()
+        bundle?.cast?.filter { it.unlockProgressFrac <= currentFrac }.orEmpty()
     }
+    val categories = remember(visibleFacts) { visibleFacts.map { it.tag }.distinct() }
+    val filteredFacts = remember(visibleFacts, selectedCategory) {
+        if (selectedCategory == null) visibleFacts else visibleFacts.filter { it.tag == selectedCategory }
+    }
+
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * SHEET_MAX_HEIGHT_FRACTION).dp
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 520.dp),
+            .heightIn(max = maxSheetHeight)
+            .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
@@ -116,8 +129,8 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
 
         TriviaSheetHeader(
             title = bundle?.title ?: rawTitle.ifBlank { l10n("Nuvio Player", "Player Nuvio") },
-            unlockedCount = visibleFacts.size,
-            totalCount = bundle?.facts?.size ?: 0,
+            episodeSubtitle = rawSubtitle,
+            factCount = visibleFacts.size,
             sourceLabel = bundle?.sourceLabel ?: "Wikipedia / Wikidata",
             langBadge = if (lang == ResolvedLanguage.PT_BR) "PT-BR" else "EN",
             onDismiss = onDismiss,
@@ -125,7 +138,7 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
 
         when {
             loading -> TriviaStateCard(
-                text = l10n("Loading trivia…", "Carregando curiosidades…"),
+                text = l10n("Loading trivia and cast…", "Carregando curiosidades e elenco…"),
             )
             bundle == null -> TriviaStateCard(
                 text = l10n(
@@ -135,14 +148,17 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
             )
             visibleFacts.isEmpty() && visibleCast.isEmpty() -> TriviaStateCard(
                 text = l10n(
-                    "Start of movie (no trivia unlocked yet to avoid spoilers).",
-                    "Início do filme (nenhuma curiosidade liberada ainda para evitar spoilers).",
+                    "No spoiler-free trivia found for this title.",
+                    "Nenhuma curiosidade sem spoilers encontrada para este título.",
                 ),
             )
-            else -> TriviaSheetBody(
+            else -> TriviaSheetContent(
                 cast = visibleCast,
-                facts = visibleFacts,
-                durationMs = duration,
+                categories = categories,
+                selectedCategory = selectedCategory,
+                onSelectCategory = { selectedCategory = it },
+                facts = filteredFacts,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
     }
@@ -151,8 +167,8 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
 @Composable
 private fun TriviaSheetHeader(
     title: String,
-    unlockedCount: Int,
-    totalCount: Int,
+    episodeSubtitle: String?,
+    factCount: Int,
     sourceLabel: String,
     langBadge: String,
     onDismiss: () -> Unit,
@@ -166,10 +182,11 @@ private fun TriviaSheetHeader(
         verticalAlignment = Alignment.Top,
     ) {
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(end = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -183,46 +200,39 @@ private fun TriviaSheetHeader(
                     text = l10n("TRIVIA", "CURIOSIDADES"),
                     style = NuvioTypography.SectionMicroTitle,
                     color = scheme.textMuted,
+                    maxLines = 1,
+                    softWrap = false,
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(NuvioRadius.xs))
-                        .background(scheme.contentCellSurface)
-                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.xs))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    NuvioText(
-                        text = l10n("● Spoiler-free", "● Sem spoilers"),
-                        style = NuvioTypography.KeyShortcutBadge,
-                        color = scheme.statusOnlineOnCell,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(NuvioRadius.xs))
-                        .background(scheme.contentCellSurface)
-                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.xs))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    NuvioText(
-                        text = langBadge,
-                        style = NuvioTypography.KeyShortcutBadge,
-                        color = scheme.textSecondary,
-                    )
-                }
+                TriviaBadgePill(
+                    text = l10n("● Spoiler-free", "● Sem spoilers"),
+                    textColor = scheme.statusOnlineOnCell,
+                )
+                TriviaBadgePill(
+                    text = langBadge,
+                    textColor = scheme.textSecondary,
+                )
             }
             NuvioText(
                 text = title,
-                style = NuvioTypography.KeyLabelPrimary,
+                style = NuvioTypography.CardTitle,
                 color = scheme.textPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (totalCount > 0) {
+            if (!episodeSubtitle.isNullOrBlank()) {
+                NuvioText(
+                    text = episodeSubtitle,
+                    style = NuvioTypography.KeyLabelCompact,
+                    color = scheme.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (factCount > 0) {
                 NuvioText(
                     text = l10n(
-                        "$unlockedCount of $totalCount so far • $sourceLabel",
-                        "$unlockedCount de $totalCount até agora • $sourceLabel",
+                        "$factCount spoiler-free facts • $sourceLabel",
+                        "$factCount curiosidades sem spoilers • $sourceLabel",
                     ),
                     style = NuvioTypography.TabularMeta,
                     color = scheme.textMuted,
@@ -261,6 +271,26 @@ private fun TriviaSheetHeader(
 }
 
 @Composable
+private fun TriviaBadgePill(text: String, textColor: androidx.compose.ui.graphics.Color) {
+    val scheme = LocalNuvioColors.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(NuvioRadius.xs))
+            .background(scheme.contentCellSurface)
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.xs))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    ) {
+        NuvioText(
+            text = text,
+            style = NuvioTypography.KeyShortcutBadge,
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
 private fun TriviaStateCard(text: String) {
     val scheme = LocalNuvioColors.current
     Box(
@@ -282,22 +312,29 @@ private fun TriviaStateCard(text: String) {
 }
 
 @Composable
-private fun TriviaSheetBody(cast: List<WatchAlongCastMember>, facts: List<WatchAlongTriviaFact>, durationMs: Long) {
+private fun TriviaSheetContent(
+    cast: List<WatchAlongCastMember>,
+    categories: List<String>,
+    selectedCategory: String?,
+    onSelectCategory: (String?) -> Unit,
+    facts: List<WatchAlongTriviaFact>,
+    modifier: Modifier = Modifier,
+) {
     val scheme = LocalNuvioColors.current
     LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (cast.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NuvioText(
-                        text = l10n("CAST ON SCREEN", "ELENCO EM CENA"),
+                        text = l10n("CAST & CHARACTERS", "ELENCO E PERSONAGENS"),
                         style = NuvioTypography.SectionMicroTitle,
                         color = scheme.textMuted,
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(cast, key = { it.actorName }) { member ->
+                        items(cast, key = { "${it.actorName}:${it.characterName}" }) { member ->
                             CastAvatarItem(member = member)
                         }
                     }
@@ -305,19 +342,64 @@ private fun TriviaSheetBody(cast: List<WatchAlongCastMember>, facts: List<WatchA
             }
         }
 
-        if (facts.isNotEmpty()) {
+        if (categories.size > 1) {
             item {
-                NuvioText(
-                    text = l10n("SO FAR", "ATÉ AGORA"),
-                    style = NuvioTypography.SectionMicroTitle,
-                    color = scheme.textMuted,
-                )
-            }
-            items(facts, key = { it.id }) { fact ->
-                val timestampMs = if (durationMs > 0L) (fact.unlockProgressFrac * durationMs).toLong() else 0L
-                TriviaFactCard(fact = fact, timestampMs = timestampMs)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TriviaFilterChip(
+                        label = l10n("All", "Tudo"),
+                        selected = selectedCategory == null,
+                        onClick = { onSelectCategory(null) },
+                    )
+                    categories.forEach { category ->
+                        TriviaFilterChip(
+                            label = category,
+                            selected = selectedCategory == category,
+                            onClick = { onSelectCategory(category) },
+                        )
+                    }
+                }
             }
         }
+
+        if (facts.isNotEmpty()) {
+            items(facts, key = { it.id }) { fact ->
+                TriviaFactCard(fact = fact)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriviaFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = LocalNuvioColors.current
+    val playerAccent = accentForScreen(NuvioScreenState.PLAYER)
+    val shape = RoundedCornerShape(NuvioRadius.pill)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) playerAccent.surfaceTint else scheme.contentCellSurface)
+            .border(
+                width = 1.dp,
+                color = if (selected) playerAccent.primary else scheme.contentBorder,
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        NuvioText(
+            text = label,
+            style = NuvioTypography.KeyShortcutBadge.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = if (selected) playerAccent.primary else scheme.textSecondary,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -335,13 +417,13 @@ private fun CastAvatarItem(member: WatchAlongCastMember) {
     }
 
     Column(
-        modifier = Modifier.width(74.dp),
+        modifier = Modifier.width(84.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(64.dp)
                 .clip(CircleShape)
                 .background(scheme.contentCellSurface)
                 .border(1.dp, scheme.contentBorder, CircleShape),
@@ -382,7 +464,7 @@ private fun CastAvatarItem(member: WatchAlongCastMember) {
 }
 
 @Composable
-private fun TriviaFactCard(fact: WatchAlongTriviaFact, timestampMs: Long) {
+private fun TriviaFactCard(fact: WatchAlongTriviaFact) {
     val scheme = LocalNuvioColors.current
     val playerAccent = accentForScreen(NuvioScreenState.PLAYER)
 
@@ -392,30 +474,19 @@ private fun TriviaFactCard(fact: WatchAlongTriviaFact, timestampMs: Long) {
             .clip(RoundedCornerShape(NuvioRadius.md))
             .background(scheme.contentCellSurface)
             .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NuvioText(
-                text = fact.tag,
-                style = NuvioTypography.KeyShortcutBadge.copy(fontWeight = FontWeight.SemiBold),
-                color = playerAccent.primary,
-            )
-            if (timestampMs > 0L) {
-                NuvioText(
-                    text = formatMediaTime(timestampMs),
-                    style = NuvioTypography.TabularMeta,
-                    color = scheme.textMuted,
-                )
-            }
-        }
+        NuvioText(
+            text = fact.tag,
+            style = NuvioTypography.KeyShortcutBadge.copy(fontWeight = FontWeight.SemiBold),
+            color = playerAccent.primary,
+            maxLines = 1,
+            softWrap = false,
+        )
         NuvioText(
             text = fact.text,
-            style = NuvioTypography.BodyRegular,
+            style = NuvioTypography.BodyRegular.copy(lineHeight = 20.sp),
             color = scheme.textPrimary,
         )
     }

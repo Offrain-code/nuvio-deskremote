@@ -145,16 +145,24 @@ fun TrackpadScreen(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            TrackpadSensitivityCard(
+            TrackpadToolsDrawer(
                 sensitivity = sensitivity,
                 expanded = sensitivityExpanded,
                 leftHanded = leftHanded,
+                keyboardVisible = keyboardVisible,
                 onToggleExpanded = { sensitivityExpanded = !sensitivityExpanded },
                 onSensitivityChange = { next ->
                     sensitivity = next
                     onSensitivityChange(next)
                 },
                 onLeftHandedChange = onLeftHandedChange,
+                onToggleKeyboard = { keyboardVisible = !keyboardVisible },
+                onOpenAudioOutput = {
+                    conn.requestAudioMixer()
+                    showAudioMixerDialog = true
+                },
+                onProjectDisplay = { conn.sendKey("WinP") },
+                onWindowsOverview = { conn.sendKey("WinTab") },
             )
 
             TrackpadSurfaceRow(
@@ -175,17 +183,6 @@ fun TrackpadScreen(
                 onClickButton = { btn ->
                     if (conn.sendMouseClick(btn) && hapticsEnabled) Haptics.action(context)
                 },
-            )
-
-            TrackpadQuickActions(
-                keyboardVisible = keyboardVisible,
-                onToggleKeyboard = { keyboardVisible = !keyboardVisible },
-                onOpenAudioOutput = {
-                    conn.requestAudioMixer()
-                    showAudioMixerDialog = true
-                },
-                onProjectDisplay = { conn.sendKey("WinP") },
-                onWindowsOverview = { conn.sendKey("WinTab") },
             )
         }
 
@@ -751,14 +748,20 @@ private fun MouseButtonTile(label: String, highlighted: Boolean, onClick: () -> 
     }
 }
 
+@Suppress("LongMethod", "LongParameterList")
 @Composable
-private fun TrackpadSensitivityCard(
+private fun TrackpadToolsDrawer(
     sensitivity: Float,
     expanded: Boolean,
     leftHanded: Boolean,
+    keyboardVisible: Boolean,
     onToggleExpanded: () -> Unit,
     onSensitivityChange: (Float) -> Unit,
     onLeftHandedChange: (Boolean) -> Unit,
+    onToggleKeyboard: () -> Unit,
+    onOpenAudioOutput: () -> Unit,
+    onProjectDisplay: () -> Unit,
+    onWindowsOverview: () -> Unit,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -805,7 +808,7 @@ private fun TrackpadSensitivityCard(
                     modifier = Modifier.size(16.dp),
                 )
                 NuvioText(
-                    text = l10n("Cursor speed", "Velocidade do cursor"),
+                    text = l10n("Tools", "Ferramentas"),
                     style = NuvioTypography.KeyLabelCompact,
                     color = scheme.textSecondary,
                 )
@@ -819,11 +822,11 @@ private fun TrackpadSensitivityCard(
                 }
                 NuvioText(
                     text = sensFormatted,
-                    style = NuvioTypography.KeyLabelPrimary,
+                    style = NuvioTypography.TabularMeta,
                     color = scheme.textPrimary,
                 )
                 NuvioText(
-                    text = if (expanded) l10n("Hide", "Recolher") else l10n("Adjust", "Ajustar"),
+                    text = if (expanded) l10n("Hide", "Recolher") else l10n("Open", "Abrir"),
                     style = NuvioTypography.KeyLabelCompact,
                     color = scheme.textMuted,
                 )
@@ -848,9 +851,17 @@ private fun TrackpadSensitivityCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                TrackpadQuickActions(
+                    keyboardVisible = keyboardVisible,
+                    onToggleKeyboard = onToggleKeyboard,
+                    onOpenAudioOutput = onOpenAudioOutput,
+                    onProjectDisplay = onProjectDisplay,
+                    onWindowsOverview = onWindowsOverview,
+                )
+
                 NuvioGlassSlider(
                     value = sensitivity,
                     onValueChange = onSensitivityChange,

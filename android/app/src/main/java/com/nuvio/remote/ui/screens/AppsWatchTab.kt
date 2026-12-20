@@ -134,7 +134,7 @@ fun AppsWatchTab(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val libraryColumns = if (maxWidth >= 420.dp) 4 else 3
+        val libraryColumns = if (maxWidth >= 600.dp) 3 else 2
         LazyColumn(
             modifier = Modifier.fillMaxSize().nuvioScrollFreeze(),
             contentPadding = nuvioScrollableContentPadding(extraBottom = 16.dp + extraBottom),

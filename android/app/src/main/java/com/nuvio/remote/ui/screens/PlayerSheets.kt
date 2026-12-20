@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +94,11 @@ fun PlayerOverlaySheetHost(
 ) {
     val reducedMotion = LocalReducedMotion.current
     val playerAccent = accentForScreen(NuvioScreenState.PLAYER)
+    val sheetMaxHeight = if (sheet == PlayerSheetType.TRIVIA) {
+        (LocalConfiguration.current.screenHeightDp * 0.88f).dp
+    } else {
+        560.dp
+    }
 
     AnimatedVisibility(
         visible = sheet != PlayerSheetType.NONE,
@@ -114,7 +120,7 @@ fun PlayerOverlaySheetHost(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 560.dp)
+                    .heightIn(max = sheetMaxHeight)
                     .nuvioGlass(
                         shape = RoundedCornerShape(24.dp),
                         variant = GlassVariant.REGULAR,

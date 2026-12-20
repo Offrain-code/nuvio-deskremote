@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nuvio.remote.connection.NuvioNowPlaying
 import com.nuvio.remote.connection.NuvioScreenState
 import com.nuvio.remote.connection.computeFilmEndsAtEpochMs
@@ -109,6 +110,7 @@ fun PlayerNowPlayingDock(
     nowPlaying: NuvioNowPlaying?,
     bridgeConnected: Boolean,
     expanded: Boolean,
+    activeSheet: PlayerSheetType = PlayerSheetType.NONE,
     onKey: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
     onControl: (action: String, value: Int?) -> Unit,
@@ -157,7 +159,7 @@ fun PlayerNowPlayingDock(
             } else {
                 FilmBottomActionsRow(
                     bridgeConnected = bridgeConnected,
-                    hasActiveTitle = !nowPlaying?.title.isNullOrBlank(),
+                    activeSheet = activeSheet,
                     onKey = onKey,
                     onOpenSheet = onOpenSheet,
                 )
@@ -473,7 +475,7 @@ private fun PlayerTransportRow(
 @Composable
 private fun FilmBottomActionsRow(
     bridgeConnected: Boolean,
-    hasActiveTitle: Boolean,
+    activeSheet: PlayerSheetType,
     onKey: (String) -> Unit,
     onOpenSheet: (PlayerSheetType) -> Unit,
 ) {
@@ -484,7 +486,7 @@ private fun FilmBottomActionsRow(
         PlayerGridCell(
             label = l10n("Subtitles", "Legendas"),
             icon = Icons.Rounded.Subtitles,
-            active = false,
+            active = activeSheet == PlayerSheetType.SUBTITLES,
             onClick = {
                 if (bridgeConnected) onOpenSheet(PlayerSheetType.SUBTITLES) else onKey("S")
             },
@@ -494,7 +496,7 @@ private fun FilmBottomActionsRow(
         PlayerGridCell(
             label = l10n("Audio", "Áudio"),
             icon = Icons.Rounded.Audiotrack,
-            active = false,
+            active = activeSheet == PlayerSheetType.AUDIO,
             onClick = {
                 if (bridgeConnected) onOpenSheet(PlayerSheetType.AUDIO) else onKey("A")
             },
@@ -504,7 +506,7 @@ private fun FilmBottomActionsRow(
         PlayerGridCell(
             label = l10n("Sources", "Fontes"),
             icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-            active = false,
+            active = activeSheet == PlayerSheetType.SOURCES,
             onClick = {
                 if (bridgeConnected) onOpenSheet(PlayerSheetType.SOURCES) else onKey("O")
             },
@@ -513,7 +515,7 @@ private fun FilmBottomActionsRow(
         PlayerGridCell(
             label = l10n("Trivia", "Curiosidades"),
             icon = Icons.Rounded.AutoAwesome,
-            active = hasActiveTitle,
+            active = activeSheet == PlayerSheetType.TRIVIA,
             onClick = { onOpenSheet(PlayerSheetType.TRIVIA) },
             modifier = Modifier.weight(1f),
         )
@@ -697,21 +699,20 @@ private fun PlayerGridCell(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(bgColor)
-                .border(1.dp, borderColor, RoundedCornerShape(13.dp))
-                .padding(horizontal = 2.dp, vertical = 4.dp),
+                .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+                .padding(horizontal = 1.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
             NuvioIcon(imageVector = icon, contentDescription = label, tint = fgColor, modifier = Modifier.size(16.dp))
             NuvioText(
                 text = label,
-                style = NuvioTypography.KeyShortcutBadge,
+                style = NuvioTypography.KeyShortcutBadge.copy(fontSize = 10.sp, letterSpacing = (-0.2).sp),
                 color = if (active) fgColor else scheme.textSecondary,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

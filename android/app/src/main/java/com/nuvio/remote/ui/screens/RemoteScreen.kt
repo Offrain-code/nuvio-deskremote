@@ -430,6 +430,7 @@ fun RemoteScreen(
                     textInputFocusTick = textInputFocusTick,
                     nowPlaying = nowPlaying,
                     bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
+                    activeSheet = activeSheet,
                     onSeekTo = { bridge.seekTo(it) },
                     onControl = { action, value -> bridge.sendControl(action, value) },
                     onOpenSheet = { target ->

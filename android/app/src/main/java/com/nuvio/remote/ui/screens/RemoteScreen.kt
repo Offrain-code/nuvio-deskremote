@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.remote.connection.NuvioBridgeStateHolder
 import com.nuvio.remote.connection.NuvioBridgeStatus
+import com.nuvio.remote.connection.NuvioNowPlaying
 import com.nuvio.remote.connection.NuvioScreenState
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.LiquidCircleButton
@@ -160,6 +161,45 @@ internal fun computeCockpitMetrics(
         satelliteSize = 42.dp,
         sideGap = 12.dp,
     )
+}
+
+private fun applyRemoteVolumeStep(
+    bridgeConnected: Boolean,
+    nowPlaying: NuvioNowPlaying?,
+    delta: Int,
+    lastNonZero: Int,
+    onBridgeVolume: (Int) -> Unit,
+    onFallbackKey: () -> Unit,
+): Int {
+    val vol = nowPlaying?.volume
+    if (!bridgeConnected || vol == null) {
+        onFallbackKey()
+        return lastNonZero
+    }
+    val next = (vol + delta).coerceIn(0, nowPlaying.volumeMax)
+    onBridgeVolume(next)
+    return if (next > 0) next else lastNonZero
+}
+
+private fun applyRemoteVolumeMute(
+    bridgeConnected: Boolean,
+    nowPlaying: NuvioNowPlaying?,
+    lastNonZero: Int,
+    onBridgeVolume: (Int) -> Unit,
+    onFallbackKey: () -> Unit,
+): Int {
+    val vol = nowPlaying?.volume
+    if (!bridgeConnected || vol == null) {
+        onFallbackKey()
+        return lastNonZero
+    }
+    return if (vol > 0) {
+        onBridgeVolume(0)
+        vol
+    } else {
+        onBridgeVolume(lastNonZero.coerceIn(5, nowPlaying.volumeMax))
+        lastNonZero
+    }
 }
 
 private fun requestSheetData(bridge: NuvioBridgeStateHolder, target: PlayerSheetType) {
@@ -267,12 +307,40 @@ fun RemoteScreen(
                                 iconSize = 19.dp,
                                 onClick = { onNav("back") },
                             )
+                            var lastNonZeroVolume by remember { mutableStateOf(50) }
+                            val bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED
                             VolumeGlassRocker(
                                 rockerWidth = metrics.rockerWidth,
                                 rockerHeight = metrics.rockerHeight,
-                                onVolUp = { onKey("VolumeUp") },
-                                onMute = { onKey("VolumeMute") },
-                                onVolDown = { onKey("VolumeDown") },
+                                onVolUp = {
+                                    lastNonZeroVolume = applyRemoteVolumeStep(
+                                        bridgeConnected = bridgeConnected,
+                                        nowPlaying = nowPlaying,
+                                        delta = 5,
+                                        lastNonZero = lastNonZeroVolume,
+                                        onBridgeVolume = { bridge.setVolume(it) },
+                                        onFallbackKey = { onKey("VolumeUp") },
+                                    )
+                                },
+                                onMute = {
+                                    lastNonZeroVolume = applyRemoteVolumeMute(
+                                        bridgeConnected = bridgeConnected,
+                                        nowPlaying = nowPlaying,
+                                        lastNonZero = lastNonZeroVolume,
+                                        onBridgeVolume = { bridge.setVolume(it) },
+                                        onFallbackKey = { onKey("VolumeMute") },
+                                    )
+                                },
+                                onVolDown = {
+                                    lastNonZeroVolume = applyRemoteVolumeStep(
+                                        bridgeConnected = bridgeConnected,
+                                        nowPlaying = nowPlaying,
+                                        delta = -5,
+                                        lastNonZero = lastNonZeroVolume,
+                                        onBridgeVolume = { bridge.setVolume(it) },
+                                        onFallbackKey = { onKey("VolumeDown") },
+                                    )
+                                },
                             )
                             LiquidCircleButton(
                                 icon = Icons.Rounded.Info,

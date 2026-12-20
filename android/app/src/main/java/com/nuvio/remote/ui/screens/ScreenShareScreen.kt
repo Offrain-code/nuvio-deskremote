@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -440,8 +441,9 @@ private fun FullscreenScreenShareContent(
             onExitFullscreen = onExitFullscreen,
             modifier = Modifier
                 .align(Alignment.TopEnd)
+                .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(top = 6.dp, end = 44.dp),
+                .padding(top = 12.dp, end = if (isLandscape) 40.dp else 12.dp),
         )
 
         AnimatedVisibility(

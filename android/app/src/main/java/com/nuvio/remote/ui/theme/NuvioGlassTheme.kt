@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -190,13 +191,19 @@ fun NuvioGlassTheme(
     val view = LocalView.current
 
     if (!view.isInEditMode) {
+        val navBarArgb = animatedScheme.canvasBackground.toArgb()
         SideEffect {
             val window = view.context.findActivity()?.window ?: return@SideEffect
             WindowInsetsControllerCompat(window, view).apply {
                 isAppearanceLightStatusBars = !darkTheme
                 isAppearanceLightNavigationBars = !darkTheme
             }
-            window.decorView.setBackgroundColor(if (darkTheme) WINDOW_BG_DARK else WINDOW_BG_LIGHT)
+            window.decorView.setBackgroundColor(navBarArgb)
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = navBarArgb
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
         }
     }
 

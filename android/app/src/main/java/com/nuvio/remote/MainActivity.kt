@@ -244,12 +244,19 @@ class MainActivity : ComponentActivity() {
             AppThemeMode.LIGHT -> false
             AppThemeMode.SYSTEM -> systemDark
         }
-        val barStyle = if (initialDark) {
+        val statusStyle = if (initialDark) {
             SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         } else {
             SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         }
-        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        val navScrimDark = 0xFF090A0D.toInt()
+        val navScrimLight = 0xFFEEF2F7.toInt()
+        val navStyle = if (initialDark) {
+            SystemBarStyle.dark(navScrimDark)
+        } else {
+            SystemBarStyle.light(navScrimLight, navScrimDark)
+        }
+        enableEdgeToEdge(statusBarStyle = statusStyle, navigationBarStyle = navStyle)
         return initialDark
     }
 

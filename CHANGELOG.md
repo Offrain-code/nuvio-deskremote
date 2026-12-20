@@ -2,6 +2,20 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.0.1] - 2026-12-20
+
+### Fixed
+- **Opaque Themed Android Navigation Bar & Global `WindowInsets` (`MainActivity.kt`, `NuvioGlassTheme.kt`, `NuvioRemoteRoot.kt`, `QrScannerDialog.kt`):**
+  - Replaced the transparent Android 3-button navigation bar with an opaque surface matching the active theme's base surface color (`canvasBackground`) in both light and dark modes across all 6 color themes, keeping system icon contrast accurate.
+  - Applied `WindowInsets.statusBars` and `WindowInsets.navigationBars` safe padding across all routes (`Remote`, `Trackpad`, `Screen`, `Apps`, `Settings`) and full-screen overlays including `QrScannerDialog` so `Enter code` and `Cancel` never clip behind Android system buttons, while preserving fullscreen Screen Share immersive mode.
+- **Remote Satellite Circles & Player Dock Chip Row (`NuvioControls.kt`, `DynamicContextDock.kt`):**
+  - Locked `LiquidCircleButton` (`Info` and `Fullscreen`) to a strict `1:1` circle via `requiredSize` + `aspectRatio(1f)` so they never squash vertically when `PlayerNowPlayingDock` is open.
+  - Fixed the expanded `PLAYER` dock header so the action chips (`Cinema`, `Skip intro`, `Next ep.` / `Lyrics`, `Timer`) scroll horizontally cleanly without crushing the title into a truncated `"..."` chip on the left.
+- **Remote Volume Rocker Routed to Nuvio HTPC (`RemoteScreen.kt`):**
+  - Wired `VolumeGlassRocker` (`+`, `Mute`, `−`) on the `Remote` tab to control the Nuvio HTPC player volume via `bridge.setVolume(...)` (step `5` within `0..volumeMax` and mute toggle restoring the last non-zero volume) when the Nuvio bridge is connected, falling back to `onKey` only when disconnected.
+- **Portrait Fullscreen Exit Button Alignment (`ScreenShareScreen.kt`):**
+  - Aligned `DiscreetExitFullscreenButton` (`><`) cleanly to the top-right corner in portrait (`12dp` end padding) while keeping the `40dp` right-edge scroll clearance in landscape.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

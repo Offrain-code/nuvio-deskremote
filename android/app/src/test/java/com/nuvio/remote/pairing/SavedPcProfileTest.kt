@@ -2,6 +2,7 @@ package com.nuvio.remote.pairing
 
 import com.nuvio.remote.share.ShareToPcClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,5 +69,20 @@ class SavedPcProfileTest {
         assertNull(ShareToPcClient.extractFirstHttpUrl("just plain text"))
         assertNull(ShareToPcClient.extractFirstHttpUrl("file:///etc/passwd"))
         assertEquals("1.0 MB", ShareToPcClient.formatBytes(1024L * 1024L))
+    }
+
+    @Test
+    fun `resolveProfileName prefers real hostname over serverId and raw IP`() {
+        assertEquals(
+            "PC-SALA",
+            PairingManager.resolveProfileName("PC-SALA", "srv-deadbeef", "192.0.2.10"),
+        )
+        assertEquals(
+            "192.0.2.10",
+            PairingManager.resolveProfileName(null, "srv-deadbeef", "192.0.2.10"),
+        )
+        assertTrue(PairingManager.isFallbackProfileName("192.0.2.10", "192.0.2.10", "srv-deadbeef"))
+        assertTrue(PairingManager.isFallbackProfileName("deadbeef", "192.0.2.10", "srv-deadbeef"))
+        assertFalse(PairingManager.isFallbackProfileName("PC-SALA", "192.0.2.10", "srv-deadbeef"))
     }
 }

@@ -700,6 +700,7 @@ export class CompanionServer {
         status: 'ok',
         server: SERVER_NAME,
         version: SERVER_VERSION,
+        hostname: os.hostname(),
         server_id: getServerId(),
         ip: pickLanIp(),
         ws_port: this.cfg.port,
@@ -757,7 +758,10 @@ export class CompanionServer {
         const active = !forceRefresh ? this.pinManager.getActivePin() : null;
         const pinInfo = active ?? this.pinManager.generatePin(true);
         const lanIp = pickLanIp();
-        const qrPayload = `nuvio://pair?host=${encodeURIComponent(lanIp)}&port=${this.cfg.port}&pin=${pinInfo.pin}`;
+        const hostname = os.hostname();
+        const qrPayload =
+          `nuviodesk://pair?host=${encodeURIComponent(lanIp)}&port=${this.cfg.port}` +
+          `&pin=${pinInfo.pin}&name=${encodeURIComponent(hostname)}`;
         let connectedClients = 0;
         for (const s of this.sockets) {
           if (s.readyState === ws.WebSocket.OPEN && s._authed) connectedClients += 1;
@@ -767,6 +771,7 @@ export class CompanionServer {
           pin: pinInfo.pin,
           expires_in_seconds: pinInfo.expiresInSeconds,
           lan_ip: lanIp,
+          hostname,
           ws_port: this.cfg.port,
           qr_payload: qrPayload,
           connected_clients: connectedClients,
@@ -930,6 +935,7 @@ export class CompanionServer {
         res.end(JSON.stringify({
           status: 'paired',
           server_id: getServerId(),
+          hostname: os.hostname(),
           device_id: devId,
           token,
           expires_at: null,
@@ -1512,6 +1518,7 @@ export class CompanionServer {
           type: 'welcome',
           server: SERVER_NAME,
           version: SERVER_VERSION,
+          hostname: os.hostname(),
           state: this.state.snapshot(),
           capabilities: caps,
           monitors,

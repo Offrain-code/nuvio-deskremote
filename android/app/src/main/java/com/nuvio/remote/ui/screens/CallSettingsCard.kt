@@ -6,9 +6,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +27,7 @@ import com.nuvio.remote.ui.components.NuvioGlassSwitch
 import com.nuvio.remote.ui.components.NuvioText
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 
 /**
@@ -48,28 +51,46 @@ internal fun CallAutoPauseSettingsCard(
         }
     }
 
+    val togglePauseOnCall: (Boolean) -> Unit = { enable ->
+        if (!enable) {
+            onPauseOnCallChange(false)
+        } else {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_PHONE_STATE,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                onPauseOnCallChange(true)
+            } else {
+                permissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(NuvioRadius.lg))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(20.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         NuvioText(
             text = l10n("PHONE CALLS", "CHAMADAS TELEFÔNICAS"),
             style = NuvioTypography.SectionMicroTitle.copy(fontSize = 10.sp, letterSpacing = 0.8.sp),
-            color = scheme.ctxPlayer,
+            color = scheme.textMuted,
             maxLines = 1,
         )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .defaultMinSize(minHeight = 52.dp)
+                .clip(RoundedCornerShape(NuvioRadius.md))
                 .background(scheme.contentCellSurface)
-                .border(1.dp, scheme.contentBorder, RoundedCornerShape(14.dp))
+                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
+                .clickable { togglePauseOnCall(!pauseOnCall) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -91,21 +112,7 @@ internal fun CallAutoPauseSettingsCard(
             }
             NuvioGlassSwitch(
                 checked = pauseOnCall,
-                onCheckedChange = { enable ->
-                    if (!enable) {
-                        onPauseOnCallChange(false)
-                    } else {
-                        val granted = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.READ_PHONE_STATE,
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (granted) {
-                            onPauseOnCallChange(true)
-                        } else {
-                            permissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
-                        }
-                    }
-                },
+                onCheckedChange = togglePauseOnCall,
             )
         }
 
@@ -113,9 +120,11 @@ internal fun CallAutoPauseSettingsCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .defaultMinSize(minHeight = 52.dp)
+                    .clip(RoundedCornerShape(NuvioRadius.md))
                     .background(scheme.contentCellSurface)
-                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(14.dp))
+                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
+                    .clickable { onResumeAfterCallChange(!resumeAfterCall) }
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

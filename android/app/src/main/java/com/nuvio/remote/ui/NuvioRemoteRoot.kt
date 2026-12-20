@@ -84,6 +84,7 @@ import com.nuvio.remote.connection.NuvioRoute
 import com.nuvio.remote.connection.NuvioScreenState
 import com.nuvio.remote.connection.NuvioTab
 import com.nuvio.remote.connection.PrivateListeningState
+import com.nuvio.remote.connection.QrPairPayload
 import com.nuvio.remote.connection.ScreenProfile
 import com.nuvio.remote.connection.popNuvioRoute
 import com.nuvio.remote.connection.pushNuvioRoute
@@ -110,12 +111,15 @@ import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.screens.AppsScreen
 import com.nuvio.remote.ui.screens.CinemaDarkScreen
+import com.nuvio.remote.ui.screens.DeepLinkPairEffect
+import com.nuvio.remote.ui.screens.GuidedOnboardingScreen
 import com.nuvio.remote.ui.screens.LiveTvOverlaySheet
 import com.nuvio.remote.ui.screens.RemoteScreen
 import com.nuvio.remote.ui.screens.ScreenShareScreen
 import com.nuvio.remote.ui.screens.SettingsScreen
 import com.nuvio.remote.ui.screens.TonightOverlaySheet
 import com.nuvio.remote.ui.screens.TrackpadScreen
+import com.nuvio.remote.ui.screens.needsInitialOnboarding
 import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
@@ -166,6 +170,8 @@ fun NuvioRemoteRoot(
     discovered: PcService?,
     onRefreshDiscovery: () -> Unit,
     onConnect: (host: String, port: Int) -> Unit,
+    pendingDeepLinkPair: QrPairPayload? = null,
+    onConsumeDeepLinkPair: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appPrefs = remember(context) { AppPrefs(context) }
@@ -219,6 +225,9 @@ fun NuvioRemoteRoot(
     val activePcName = remember(savedProfiles, activeProfileId) {
         savedProfiles.firstOrNull { it.id == activeProfileId }?.name ?: "PC"
     }
+    var onboardingActive by rememberSaveable {
+        mutableStateOf(needsInitialOnboarding(pairing))
+    }
 
     PrivateListeningServiceEffects(
         context = context,
@@ -250,6 +259,20 @@ fun NuvioRemoteRoot(
         backStack.addAll(next)
         onTabChange(targetTab)
     }
+
+    DeepLinkPairEffect(
+        pendingDeepLinkPair = pendingDeepLinkPair,
+        pairing = pairing,
+        profilesRevision = profilesRevision,
+        onRequireOnboarding = { onboardingActive = true },
+        onConsumeDeepLinkPair = onConsumeDeepLinkPair,
+        onPaired = { host, wsPort ->
+            profilesRevision += 1
+            onConnect(host, wsPort)
+            onboardingActive = false
+            navigateToTab(NuvioTab.REMOTE)
+        },
+    )
 
     LaunchedEffect(tab) {
         syncBackStackForTab(backStack, tab)
@@ -300,6 +323,29 @@ fun NuvioRemoteRoot(
                 onSetVolume = { conn.bridge.setVolume(it) },
                 onExit = { isCinemaMode = false },
             )
+        } else if (onboardingActive) {
+            NuvioAmbientBackdropStage(
+                backdropState = stageBackdropState,
+                activeContext = NuvioScreenState.HOME,
+                enableAmbientDrift = true,
+                recordStageOnly = true,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                GuidedOnboardingScreen(
+                    pairing = pairing,
+                    bridge = conn.bridge,
+                    discovered = discovered,
+                    appLanguage = appLanguage,
+                    onAppLanguageChange = onAppLanguageChange,
+                    onRefreshDiscovery = onRefreshDiscovery,
+                    onConnect = onConnect,
+                    onProfilesChanged = { profilesRevision += 1 },
+                    onFinished = {
+                        onboardingActive = false
+                        navigateToTab(NuvioTab.REMOTE)
+                    },
+                )
+            }
         } else {
             CompositionLocalProvider(LocalNuvioChromeInsets provides chromeInsets) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -397,6 +443,8 @@ fun NuvioRemoteRoot(
                                         installedVersion = updateController.installedVersion,
                                         manualUpdateStatus = manualUpdateStatus,
                                         onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
+                                        onOpenMultiPc = { showMultiPcSheet = true },
+                                        onProfilesChanged = { profilesRevision += 1 },
                                     )
                                 }
                             }
@@ -802,6 +850,8 @@ private fun NuvioRouteHost(
     installedVersion: String,
     manualUpdateStatus: ManualUpdateCheckStatus,
     onCheckForUpdates: () -> Unit,
+    onOpenMultiPc: () -> Unit,
+    onProfilesChanged: () -> Unit,
 ) {
     val chromeInsets = LocalNuvioChromeInsets.current
     val isCockpitRoute = route is NuvioRoute.Remote ||
@@ -893,6 +943,8 @@ private fun NuvioRouteHost(
                     onAppColorThemeChange = onAppColorThemeChange,
                     hapticsEnabled = hapticsEnabled,
                     onHapticsChange = onHapticsChange,
+                    trackpadLeftHanded = trackpadLeftHanded,
+                    onTrackpadLeftHandedChange = onTrackpadLeftHandedChange,
                     defaultProfile = defaultProfile,
                     onDefaultProfileChange = onDefaultProfileChange,
                     discovered = discovered,
@@ -902,6 +954,8 @@ private fun NuvioRouteHost(
                     installedVersion = installedVersion,
                     manualUpdateStatus = manualUpdateStatus,
                     onCheckForUpdates = onCheckForUpdates,
+                    onOpenMultiPc = onOpenMultiPc,
+                    onProfilesChanged = onProfilesChanged,
                 )
             }
         }
@@ -970,7 +1024,7 @@ private fun NuvioGlassTopBar(
             Spacer(Modifier.width(7.dp))
             NuvioText(
                 text = formatConnectionStatus(connState, isTunnelActive, pingMs, lang),
-                style = NuvioTypography.KeyLabelCompact,
+                style = NuvioTypography.TabularMeta,
                 color = scheme.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

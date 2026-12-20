@@ -1,12 +1,12 @@
 {
   "en": [
-    "Hardware volume buttons and Private Listening volume controls now adjust the phone's local media volume (STREAM_MUSIC) whenever PC audio is playing on the phone, preventing accidental PC speaker unmute while keeping PC volume control active when phone audio is off.",
-    "Switched Android WebRTC audio output to stereo USAGE_MEDIA with live mute/unmute toggling and fixed the --unmute race when switching monitors so PC speakers stay silent.",
-    "Fixed 10 WebRTC/TURN, reconnection, and stability bugs: monitor switches over 4G no longer drop Cloudflare TURN to MJPEG, ICE Restart and Wi-Fi/4G handovers recover cleanly without black screens, rapid switches drop stale answers via reqId, and Private Listening notifications now open the Screen tab directly."
+    "Liquid Glass v3.2 overhaul: locked radius scale, tabular numerals, translucent CTAs without flat solid fills, 32x32dp 3D theme swatches, and a frosted Light Mode D-Pad.",
+    "New 2-step full-screen Onboarding, 3-layer Settings with collapsed Advanced connection drawer, and universal QR pairing with nuviodesk://pair deep link (LAN_ONLY).",
+    "Redesigned Desktop Companion (Tauri v2) into a clean 2-column layout with live Server/Nuvio Bridge badges, translucent buttons, and a collapsed Advanced drawer, plus Light/Dark system bar contrast fixes."
   ],
   "pt-BR": [
-    "Os botões físicos de volume do celular e os controles da Escuta Privada agora ajustam o volume local de mídia do celular (STREAM_MUSIC) sempre que o som do PC estiver tocando no celular, evitando desmutar o PC por acidente e mantendo o controle do PC quando o som no celular estiver desligado.",
-    "Áudio WebRTC no Android migrado para saída de mídia estéreo (USAGE_MEDIA) com ligar/desligar em tempo real e correção da corrida de --unmute na troca de monitor para o som não vazar nos alto-falantes do PC.",
-    "Corrigidos 10 bugs de WebRTC/TURN, reconexão e estabilidade: troca de monitor no 4G mantém Cloudflare TURN sem cair para MJPEG, ICE Restart e alternância Wi-Fi/4G recuperam sem tela preta, trocas rápidas descartam respostas atrasadas via reqId e a notificação da Escuta Privada agora abre direto a aba Tela."
+    "Evolução Liquid Glass v3.2: escala bloqueada de raios, números tabulares, CTAs translúcidos sem cor chapada, swatches de tema 3D 32x32dp e D-Pad Claro Frosted.",
+    "Novo Onboarding em 2 passos em tela cheia, aba Ajustes em 3 camadas com gaveta Conexão avançada recolhida e pareamento QR universal com deep link nuviodesk://pair (LAN_ONLY).",
+    "Desktop Companion (Tauri v2) redesenhado em 2 colunas com badges ao vivo de Servidor e Ponte Nuvio, botões translúcidos e gaveta Avançado recolhida, além de correção de contraste da barra de status no Modo Claro/Escuro."
   ]
 }

@@ -11,12 +11,35 @@ import androidx.compose.ui.unit.sp
 object NuvioTypography {
     private val uiFamily = FontFamily.SansSerif
 
+    val DisplayHero = TextStyle(
+        fontFamily = uiFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.4).sp,
+    )
+
     val ScreenTitle = TextStyle(
         fontFamily = uiFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
-        lineHeight = 24.sp,
+        lineHeight = 25.sp,
         letterSpacing = (-0.25).sp,
+    )
+
+    val CardTitle = TextStyle(
+        fontFamily = uiFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+    )
+
+    val TabularMeta = TextStyle(
+        fontFamily = uiFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontFeatureSettings = "tnum",
     )
 
     val DisplayKey = TextStyle(

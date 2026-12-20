@@ -39,6 +39,7 @@ import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 
 /**
@@ -95,7 +96,7 @@ private fun ThemePaletteSwatchCard(
         label = "swatch_scale_${theme.wire}",
     )
 
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(NuvioRadius.md)
     val accentBorder = if (theme == AppColorTheme.OBSIDIAN) scheme.textPrimary else scheme.ctxPlayer
     val borderColor = if (isSelected) accentBorder else scheme.contentBorder
     val borderWidth = if (isSelected) 1.5.dp else 1.dp
@@ -104,7 +105,7 @@ private fun ThemePaletteSwatchCard(
 
     Row(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 58.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -122,19 +123,29 @@ private fun ThemePaletteSwatchCard(
                 onSelect()
             }
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val swatchShape = RoundedCornerShape(NuvioRadius.sm)
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
+                .size(32.dp)
+                .clip(swatchShape)
                 .background(
                     Brush.linearGradient(
                         listOf(theme.swatchOrbStart, theme.swatchOrbEnd),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.38f), CircleShape),
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.58f),
+                            Color.Black.copy(alpha = 0.24f),
+                        ),
+                    ),
+                    shape = swatchShape,
+                ),
         )
 
         Column(modifier = Modifier.weight(1f)) {

@@ -105,7 +105,7 @@ class PairingManager(context: Context) {
         if (legacyHost.isEmpty() || legacyToken.isBlank()) return emptyList()
         val migrated = SavedPcProfile(
             id = UUID.randomUUID().toString(),
-            name = defaultProfileName(savedServerId, legacyHost),
+            name = resolveProfileName(hostname = null, serverId = savedServerId, host = legacyHost),
             host = legacyHost,
             port = 8787,
             serverId = savedServerId.orEmpty(),
@@ -157,9 +157,17 @@ class PairingManager(context: Context) {
         tunnelUrl: String? = null,
         wakeMacs: List<String>? = null,
         wakeBroadcasts: List<String>? = null,
+        hostname: String? = null,
     ) {
         val current = activeProfile() ?: return
+        val cleanHostname = hostname?.let(::cleanName)?.trim().orEmpty()
+        val shouldUpgradeName = cleanHostname.isNotEmpty() && isFallbackProfileName(
+            currentName = current.name,
+            host = current.host,
+            serverId = current.serverId,
+        )
         val updatedProfile = current.copy(
+            name = if (shouldUpgradeName) cleanHostname else current.name,
             tunnelUrl = tunnelUrl?.trim()?.ifEmpty { current.tunnelUrl } ?: current.tunnelUrl,
             wakeMacs = wakeMacs?.takeIf { it.isNotEmpty() } ?: current.wakeMacs,
             wakeBroadcasts = wakeBroadcasts?.takeIf { it.isNotEmpty() } ?: current.wakeBroadcasts,
@@ -179,11 +187,6 @@ class PairingManager(context: Context) {
                 }
             }
             .apply()
-    }
-
-    private fun defaultProfileName(serverId: String?, host: String): String {
-        val cleanServer = serverId?.removePrefix("srv-")?.trim().orEmpty()
-        return cleanServer.ifEmpty { host }
     }
 
     /** Requests a temporary 6-digit PIN displayed on the PC (POST /api/v1/pair/request). */
@@ -263,13 +266,14 @@ class PairingManager(context: Context) {
             return PairResult.NetworkError
         }
         val serverId = obj.optString("server_id", "").trim()
+        val hostname = cleanName(obj.optString("hostname", "").trim())
         val cleanHost = EndpointUrlResolver.extractHostOnly(host)
         savedToken = token
         savedHost = cleanHost
         if (serverId.isNotEmpty()) savedServerId = serverId
         val incoming = SavedPcProfile(
             id = UUID.randomUUID().toString(),
-            name = defaultProfileName(serverId, cleanHost),
+            name = resolveProfileName(hostname, serverId, cleanHost),
             host = cleanHost,
             port = 8787,
             serverId = serverId,
@@ -302,9 +306,24 @@ class PairingManager(context: Context) {
     }
 
     fun unpair() {
+        val active = activeProfile()
+        if (active != null) {
+            val remaining = SavedPcProfileCodec.remove(savedProfiles(), active.id)
+            val next = remaining.firstOrNull()
+            if (next != null) {
+                persistProfiles(remaining, next.id)
+                savedToken = next.token
+                savedHost = next.host
+                savedServerId = next.serverId.ifBlank { null }
+                return
+            }
+        }
         prefs.edit()
             .remove(KEY_TOKEN)
             .remove(KEY_SERVER_ID)
+            .remove(KEY_HOST)
+            .remove(KEY_ACTIVE_PROFILE_ID)
+            .remove(KEY_PROFILES_JSON)
             .apply()
     }
 
@@ -353,6 +372,23 @@ class PairingManager(context: Context) {
         private const val KEY_ACTIVE_PROFILE_ID = "active_pc_profile_id"
         private const val SECURE_PREFS_NAME = "nuvio_secure_prefs"
         private const val LEGACY_FALLBACK_PREFS = "nuvio_fallback_prefs"
+
+        internal fun resolveProfileName(hostname: String?, serverId: String?, host: String): String {
+            val cleanHostname = hostname?.trim().orEmpty()
+            if (cleanHostname.isNotEmpty()) return cleanHostname
+            val cleanHost = host.trim()
+            if (cleanHost.isNotEmpty()) return cleanHost
+            return serverId?.removePrefix("srv-")?.trim().orEmpty().ifEmpty { "PC" }
+        }
+
+        internal fun isFallbackProfileName(currentName: String, host: String, serverId: String): Boolean {
+            val trimmed = currentName.trim()
+            if (trimmed.isEmpty()) return true
+            if (trimmed.equals(host.trim(), ignoreCase = true)) return true
+            val strippedId = serverId.removePrefix("srv-").trim()
+            return strippedId.isNotEmpty() &&
+                (trimmed.equals(serverId.trim(), ignoreCase = true) || trimmed.equals(strippedId, ignoreCase = true))
+        }
     }
 }
 

@@ -25,10 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
-import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -40,11 +38,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.OpenWith
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -74,6 +69,7 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 
@@ -81,9 +77,11 @@ internal data class MorePcMenuState(
     val curtainActive: Boolean,
     val dragHoldActive: Boolean,
     val screenAudioEnabled: Boolean,
+    val castStatus: CastStreamStatus = CastStreamStatus.IDLE,
 )
 
 internal data class MorePcMenuCallbacks(
+    val onRightClick: () -> Unit = {},
     val onPasteToPc: () -> Unit,
     val onCopyFromPc: () -> Unit,
     val onPrintScreen: () -> Unit,
@@ -96,6 +94,7 @@ internal data class MorePcMenuCallbacks(
     val onToggleWindowFullscreen: () -> Unit,
     val onSendEscape: () -> Unit,
     val onSuspendDisplay: () -> Unit,
+    val onOpenCastSheet: () -> Unit = {},
 )
 
 private data class PcGridAction(
@@ -217,8 +216,8 @@ internal fun RestoreFullscreenBarButton(
 }
 
 /**
- * Single Liquid Glass Clear capsule for landscape/fullscreen mode:
- * 6 inline pills (32dp visual height inside a 40dp capsule with 48dp hitboxes).
+ * Single Liquid Glass Clear capsule for landscape/fullscreen mode (v3.2):
+ * 6 inline controls without duplicates (48dp hitboxes, tabular quality/monitor badge).
  */
 @Composable
 internal fun FullscreenBottomToolBar(
@@ -228,23 +227,21 @@ internal fun FullscreenBottomToolBar(
     activeProfile: ScreenProfile,
     showQualityPopover: Boolean,
     directTouch: Boolean,
+    screenAudioEnabled: Boolean,
     keyboardVisible: Boolean,
-    isLandscape: Boolean,
     showMorePopover: Boolean,
     onHideBar: () -> Unit,
     onToggleQuality: () -> Unit,
     onToggleTouchMode: () -> Unit,
+    onToggleAudio: () -> Unit,
     onToggleKeyboard: () -> Unit,
-    onToggleOrientation: () -> Unit,
     onToggleMorePc: () -> Unit,
-    castStatus: CastStreamStatus = CastStreamStatus.IDLE,
-    onOpenCastSheet: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
     val isResting = !(isBarAwake || showQualityPopover || showMorePopover)
     val fgColor = scheme.clearOverlayText
-    val monitorTag = if (activeMonitor == 1) "PC 1" else "TV 2"
+    val monitorTag = if (activeMonitor == 1) l10n("Monitor 1", "Monitor 1") else l10n("TV 2", "TV 2")
     val qualityLabel = "${activeProfile.shortLabel.substringBefore(" ")} • $monitorTag"
 
     Box(
@@ -259,7 +256,7 @@ internal fun FullscreenBottomToolBar(
                 .matchParentSize()
                 .padding(vertical = 4.dp)
                 .nuvioGlass(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(NuvioRadius.xl),
                     variant = GlassVariant.CLEAR,
                     isBackdropLight = isBackdropLight,
                     captureStageBackdrop = false,
@@ -289,39 +286,36 @@ internal fun FullscreenBottomToolBar(
                 leadingDotColor = scheme.statusOnline,
                 selected = showQualityPopover,
                 fgColor = fgColor,
+                tabular = true,
                 onClick = onToggleQuality,
             )
-            val castLabel = when (castStatus) {
-                CastStreamStatus.IDLE -> "Cast"
-                CastStreamStatus.STARTING -> "Cast…"
-                CastStreamStatus.RUNNING -> l10n("Casting", "TV Ativa")
-                CastStreamStatus.ERROR -> "Cast !"
-            }
-            val castDot = when (castStatus) {
-                CastStreamStatus.STARTING -> scheme.statusWarning
-                CastStreamStatus.ERROR -> scheme.statusError
-                else -> Color.Unspecified
-            }
             LandscapeCapsuleItem(
-                label = castLabel,
-                contentDescription = l10n("Cast PC screen to TV", "Transmitir tela do PC para TV"),
-                icon = if (castStatus == CastStreamStatus.RUNNING) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
-                leadingDotColor = castDot,
-                selected = castStatus == CastStreamStatus.RUNNING,
-                fgColor = fgColor,
-                onClick = onOpenCastSheet,
-            )
-            LandscapeCapsuleItem(
-                label = if (directTouch) l10n("Touch", "Toque") else "Trackpad",
+                label = if (directTouch) l10n("Touch", "Toque") else l10n("Cursor", "Cursor"),
                 contentDescription = if (directTouch) {
                     l10n("Direct Touch mode", "Modo Toque")
                 } else {
-                    l10n("Trackpad mode", "Modo Trackpad")
+                    l10n("Relative Cursor mode", "Modo Cursor")
                 },
                 icon = if (directTouch) Icons.Rounded.TouchApp else Icons.Rounded.Mouse,
                 selected = !directTouch,
                 fgColor = fgColor,
                 onClick = onToggleTouchMode,
+            )
+            LandscapeCapsuleItem(
+                label = l10n("Audio", "Áudio"),
+                contentDescription = if (screenAudioEnabled) {
+                    l10n("PC audio on phone enabled", "Áudio do PC no celular ligado")
+                } else {
+                    l10n("PC audio on phone muted", "Áudio do PC no celular mudo")
+                },
+                icon = if (screenAudioEnabled) {
+                    Icons.AutoMirrored.Rounded.VolumeUp
+                } else {
+                    Icons.AutoMirrored.Rounded.VolumeOff
+                },
+                selected = screenAudioEnabled,
+                fgColor = fgColor,
+                onClick = onToggleAudio,
             )
             LandscapeCapsuleItem(
                 label = l10n("Keyboard", "Teclado"),
@@ -332,19 +326,7 @@ internal fun FullscreenBottomToolBar(
                 onClick = onToggleKeyboard,
             )
             LandscapeCapsuleItem(
-                label = if (isLandscape) l10n("Portrait", "Retrato") else l10n("Rotate", "Girar"),
-                contentDescription = if (isLandscape) {
-                    l10n("Switch to portrait", "Voltar para retrato")
-                } else {
-                    l10n("Rotate screen", "Girar tela")
-                },
-                icon = Icons.Rounded.ScreenRotation,
-                selected = false,
-                fgColor = fgColor,
-                onClick = onToggleOrientation,
-            )
-            LandscapeCapsuleItem(
-                label = l10n("More PC", "Mais PC"),
+                label = l10n("More", "Mais"),
                 contentDescription = l10n("More PC actions", "Mais ações do PC"),
                 icon = Icons.Rounded.MoreHoriz,
                 selected = showMorePopover,
@@ -365,6 +347,7 @@ private fun LandscapeCapsuleItem(
     onClick: () -> Unit,
     leadingDotColor: Color = Color.Unspecified,
     iconOnly: Boolean = false,
+    tabular: Boolean = false,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -439,7 +422,7 @@ private fun LandscapeCapsuleItem(
             if (!iconOnly && label.isNotBlank()) {
                 NuvioText(
                     text = label,
-                    style = NuvioTypography.KeyLabelCompact,
+                    style = if (tabular) NuvioTypography.TabularMeta else NuvioTypography.KeyLabelCompact,
                     color = itemFg,
                     shadow = if (selected) null else ClearContentShadow,
                     maxLines = 1,
@@ -571,55 +554,43 @@ internal fun MorePcPopoverMenu(
     val scheme = LocalNuvioColors.current
     val reducedMotion = LocalReducedMotion.current
     val actions = listOf(
-        PcGridAction(l10n("Paste PC", "Colar no PC"), Icons.Rounded.ContentPaste) {
-            callbacks.onPasteToPc()
+        PcGridAction(l10n("Right Click", "Clique Dir."), Icons.Rounded.Mouse) {
+            callbacks.onRightClick()
             onDismiss()
-        },
-        PcGridAction(l10n("Copy PC", "Copiar do PC"), Icons.Rounded.ContentCopy) {
-            callbacks.onCopyFromPc()
-            onDismiss()
-        },
-        PcGridAction("Print", Icons.Rounded.CameraAlt) {
-            callbacks.onPrintScreen()
-            onDismiss()
-        },
-        PcGridAction(l10n("Curtain", "Cortina"), Icons.Rounded.VisibilityOff, state.curtainActive) {
-            callbacks.onToggleCurtain()
         },
         PcGridAction(l10n("Drag", "Arrastar"), Icons.Rounded.OpenWith, state.dragHoldActive) {
             callbacks.onToggleDragHold()
         },
-        PcGridAction(
-            if (state.screenAudioEnabled) l10n("PC Audio", "Som PC") else l10n("Muted", "Som Mudo"),
-            if (state.screenAudioEnabled) {
-                Icons.AutoMirrored.Rounded.VolumeUp
-            } else {
-                Icons.AutoMirrored.Rounded.VolumeOff
-            },
-            state.screenAudioEnabled,
-        ) { callbacks.onToggleAudio() },
+        PcGridAction(l10n("Paste", "Colar"), Icons.Rounded.ContentPaste) {
+            callbacks.onPasteToPc()
+            onDismiss()
+        },
+        PcGridAction(l10n("Copy", "Copiar"), Icons.Rounded.ContentCopy) {
+            callbacks.onCopyFromPc()
+            onDismiss()
+        },
         PcGridAction("Alt+Tab", Icons.Rounded.SwapHoriz) {
             callbacks.onAltTab()
             onDismiss()
         },
-        PcGridAction(l10n("Overview", "Foco PC"), Icons.Rounded.CenterFocusStrong) {
-            callbacks.onWindowsOverview()
-            onDismiss()
-        },
-        PcGridAction(l10n("Mute PC", "Mudo PC"), Icons.AutoMirrored.Rounded.VolumeOff) {
-            callbacks.onMutePc()
-            onDismiss()
-        },
-        PcGridAction(l10n("Full (F11)", "Tela (F11)"), Icons.Rounded.Fullscreen) {
+        PcGridAction("F11", Icons.Rounded.Fullscreen) {
             callbacks.onToggleWindowFullscreen()
             onDismiss()
         },
-        PcGridAction("ESC", Icons.Rounded.Close) {
-            callbacks.onSendEscape()
+        PcGridAction(l10n("Mute PC", "Silenciar PC"), Icons.AutoMirrored.Rounded.VolumeOff) {
+            callbacks.onMutePc()
             onDismiss()
         },
-        PcGridAction(l10n("Power", "Energia"), Icons.Rounded.PowerSettingsNew) {
-            callbacks.onSuspendDisplay()
+        PcGridAction(
+            l10n("Cast TV", "Cast TV"),
+            if (state.castStatus == CastStreamStatus.RUNNING) {
+                Icons.Rounded.CastConnected
+            } else {
+                Icons.Rounded.Cast
+            },
+            state.castStatus == CastStreamStatus.RUNNING,
+        ) {
+            callbacks.onOpenCastSheet()
             onDismiss()
         },
     )
@@ -635,7 +606,7 @@ internal fun MorePcPopoverMenu(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .nuvioGlass(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(NuvioRadius.xl),
                     variant = GlassVariant.CLEAR,
                     isBackdropLight = isBackdropLight,
                     captureStageBackdrop = false,

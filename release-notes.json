@@ -1,12 +1,12 @@
 {
   "en": [
-    "Liquid Glass v3.2 overhaul: locked radius scale, tabular numerals, translucent CTAs without flat solid fills, 32x32dp 3D theme swatches, and a frosted Light Mode D-Pad.",
-    "New 2-step full-screen Onboarding, 3-layer Settings with collapsed Advanced connection drawer, and universal QR pairing with nuviodesk://pair deep link (LAN_ONLY).",
-    "Redesigned Desktop Companion (Tauri v2) into a clean 2-column layout with live Server/Nuvio Bridge badges, translucent buttons, and a collapsed Advanced drawer, plus Light/Dark system bar contrast fixes."
+    "Screen Share landscape redesigned: removed the floating radial dock so the right scroll strip is 100% unobstructed, introduced a 6-control CLEAR bottom capsule with tabular monitor/quality badge, and compacted the More menu into a 4x2 popover.",
+    "Portrait Screen Share simplified into a clean 16:9 preview card with tabular LIVE badge and 4 direct actions (Fullscreen, Phone Audio, TV Cast, and More for Audio Mixer, Private Listening, Curtain, and PC Power).",
+    "Trackpad upgraded with a Tier Gold bottom quick bar (Keyboard, Audio Out mixer, Win+P display switch, and Windows overview) using Liquid Glass v3.2 translucent states."
   ],
   "pt-BR": [
-    "Evolução Liquid Glass v3.2: escala bloqueada de raios, números tabulares, CTAs translúcidos sem cor chapada, swatches de tema 3D 32x32dp e D-Pad Claro Frosted.",
-    "Novo Onboarding em 2 passos em tela cheia, aba Ajustes em 3 camadas com gaveta Conexão avançada recolhida e pareamento QR universal com deep link nuviodesk://pair (LAN_ONLY).",
-    "Desktop Companion (Tauri v2) redesenhado em 2 colunas com badges ao vivo de Servidor e Ponte Nuvio, botões translúcidos e gaveta Avançado recolhida, além de correção de contraste da barra de status no Modo Claro/Escuro."
+    "Tela em Paisagem redesenhada: dock radial removido para deixar a faixa de rolagem direita 100% livre, nova barra inferior CLEAR de 6 botões com badge tabular de monitor/qualidade e menu Mais compactado em popover 4x2.",
+    "Tela em Retrato simplificada para um card limpo de preview 16:9 com badge AO VIVO tabular e 4 ações diretas (Tela Cheia, Som no Celular, TV Cast e Mais para Mixer de Áudio, Escuta Privada, Cortina e Energia do PC).",
+    "Trackpad evoluído com barra rápida inferior Tier Ouro (Teclado, Saída de Áudio/Mixer, Tela Win+P e Janelas) no padrão translúcido Liquid Glass v3.2."
   ]
 }

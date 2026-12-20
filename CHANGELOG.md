@@ -2,6 +2,19 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [0.18.0] - 2026-12-20
+
+### Changed
+- **Screen Share Landscape Redesign (`ScreenShareScreen.kt`, `ScreenShareToolbar.kt`):**
+  - Removed the legacy floating radial dock (`ScreenShareRadialDock.kt`) and shifted the exit-fullscreen control away from the right edge so the vertical right-edge scroll strip is 100% unobstructed from top to bottom.
+  - Replaced the fullscreen bottom bar with a minimal 6-control `GlassVariant.CLEAR` capsule (`NuvioRadius.xl`, +35% light-backdrop scrim, `>= 48dp` hitboxes) without duplicates: collapse (`▾`), tabular quality/monitor badge (`TabularMeta`), `Touch / Cursor`, `Audio`, `Keyboard`, and `More`.
+  - Compacted the `More` menu into a focused `4x2` `GlassVariant.CLEAR` popover (`Right Click`, `Drag`, `Paste`, `Copy` / `Alt+Tab`, `F11`, `Mute PC`, `Cast TV`).
+- **Clean Portrait Screen Share (`ScreenSharePortrait.kt`):**
+  - Grouped the live `16:9` preview into a single opaque card (`NuvioRadius.lg`) with monitor name, tabular `LIVE` badge, quick `Reconnect` action, and `Fullscreen` / `Landscape` overlay pills, preserving `TvCastActiveBanner` when active.
+  - Replaced the crowded portrait button grid with 4 direct actions (`Fullscreen` with translucent Liquid Glass v3.2 CTA, `Phone Audio`, `TV Cast`, and `More` opening a `GlassVariant.REGULAR` dialog for `Audio Mixer`, `Private Listening`, `Privacy Curtain`, and `PC Power`).
+- **Trackpad Tier Gold Quick Bar (`TrackpadScreen.kt`):**
+  - Positioned `Cursor Speed` above the touch surface and moved the responsive PC quick bar (`>= 48dp`) below the mouse buttons with `Keyboard`, `Audio Out` (direct `AudioMixerSheetDialog`), `Win+P`, and `Windows` (`Win+Tab`) using Liquid Glass v3.2 translucent active states and `NuvioRadius.md`.
+
 ## [0.17.0] - 2026-12-20
 
 ### Added

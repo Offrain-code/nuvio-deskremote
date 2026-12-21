@@ -2,6 +2,11 @@ package com.nuvio.remote.ui.screens
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -821,6 +826,7 @@ private fun TrackpadToolsDrawer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
             .clip(headerShape)
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, headerShape),
@@ -892,8 +898,28 @@ private fun TrackpadToolsDrawer(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = NuvioMotion.morphEnter(reducedMotion),
-            exit = NuvioMotion.morphExit(reducedMotion),
+            enter = if (reducedMotion) {
+                androidx.compose.animation.EnterTransition.None
+            } else {
+                expandVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeIn(
+                    animationSpec = androidx.compose.animation.core.tween(
+                        NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS,
+                    ),
+                )
+            },
+            exit = if (reducedMotion) {
+                androidx.compose.animation.ExitTransition.None
+            } else {
+                shrinkVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeOut(
+                    animationSpec = androidx.compose.animation.core.tween(
+                        NuvioSemanticMotion.PAD_RECEDE_DURATION_MS,
+                    ),
+                )
+            },
         ) {
             Column(
                 modifier = Modifier

@@ -2,6 +2,7 @@ package com.nuvio.remote.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterTransition
@@ -10,11 +11,14 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +63,12 @@ import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.NuvioBridgeStateHolder
 import com.nuvio.remote.connection.NuvioBridgeStatus
 import com.nuvio.remote.connection.NuvioScreenState
+import com.nuvio.remote.connection.NuvioWakeInfo
+import com.nuvio.remote.connection.NuvioWakeOnLan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
@@ -195,6 +206,8 @@ fun RemoteScreen(
     onOpenCinemaMode: () -> Unit = {},
     swipePadMode: Boolean = true,
     onSwipePadModeChange: (Boolean) -> Unit = {},
+    wakeInfo: NuvioWakeInfo? = null,
+    onReconnect: () -> Unit = {},
     onNowPlayingVisibleChange: (Boolean) -> Unit = {},
     lateralPadSharedModifier: Modifier = Modifier,
     lateralBottomRowModifier: Modifier = Modifier,
@@ -263,6 +276,8 @@ fun RemoteScreen(
                 isTunnelActive = isTunnelActive,
                 showMinimize = showNowPlaying,
                 keyboardActive = searchOverlayOpen,
+                wakeInfo = wakeInfo,
+                onReconnect = onReconnect,
                 onMinimize = {
                     if (hapticsEnabled) Haptics.tab(context)
                     minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
@@ -624,27 +639,36 @@ private fun RemoteMinimalTopBar(
     isTunnelActive: Boolean,
     showMinimize: Boolean,
     keyboardActive: Boolean,
+    wakeInfo: NuvioWakeInfo?,
+    onReconnect: () -> Unit,
     onMinimize: () -> Unit,
     onStatusClick: () -> Unit,
     onToggleKeyboard: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
-    val statusText = when (connState) {
-        is ConnState.Connected -> {
+    val scope = rememberCoroutineScope()
+    var waking by remember { mutableStateOf(false) }
+    var wakeSent by remember { mutableStateOf(false) }
+    val isOffline = connState !is ConnState.Connected
+    val statusText = when {
+        wakeSent -> l10n("Wake sent", "WoL enviado")
+        connState is ConnState.Connected -> {
             val net = if (isTunnelActive) "4G/5G" else "Wi-Fi"
             "$activePcName ($net)"
         }
-        is ConnState.Connecting -> l10n("Connecting…", "Conectando…")
-        is ConnState.Failed -> l10n("Disconnected", "Desconectado")
-        is ConnState.Disconnected -> l10n("Offline", "Offline")
+        connState is ConnState.Connecting -> l10n("Connecting…", "Conectando…")
+        else -> l10n("Offline…", "Sem conexão…")
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .padding(horizontal = 14.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 14.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -661,26 +685,83 @@ private fun RemoteMinimalTopBar(
                     onClick = onMinimize,
                 )
             }
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onStatusClick,
-                    )
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            AnimatedVisibility(
+                visible = !showMinimize,
+                enter = if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    expandVertically(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+                },
+                exit = if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    shrinkVertically(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+                },
             ) {
-                StatusLed(connState = connState)
-                NuvioText(
-                    text = statusText,
-                    style = NuvioTypography.KeyLabelPrimary,
-                    color = scheme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    modifier = Modifier
+                        .animateContentSize(
+                            animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+                        )
+                        .defaultMinSize(minHeight = 48.dp)
+                        .nuvioGlass(
+                            shape = CircleShape,
+                            variant = GlassVariant.REGULAR,
+                            accentTint = if (isOffline) scheme.statusWarning else Color.Unspecified,
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onStatusClick,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StatusLed(connState = connState)
+                    NuvioText(
+                        text = statusText,
+                        style = NuvioTypography.KeyLabelCompact,
+                        color = scheme.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
+                        DynamicIslandActionChip(
+                            label = if (waking) "…" else l10n("Wake", "Acordar PC"),
+                            onClick = {
+                                if (waking) return@DynamicIslandActionChip
+                                if (hapticsEnabled) Haptics.action(context)
+                                waking = true
+                                scope.launch {
+                                    val sent = withContext(Dispatchers.IO) { NuvioWakeOnLan.sendWake(wakeInfo) }
+                                    waking = false
+                                    wakeSent = sent
+                                    if (sent) {
+                                        delay(2_500L)
+                                        wakeSent = false
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    if (isOffline) {
+                        DynamicIslandActionChip(
+                            label = l10n("Retry", "Reconectar"),
+                            onClick = {
+                                if (hapticsEnabled) Haptics.action(context)
+                                onReconnect()
+                            },
+                        )
+                    }
+                }
             }
         }
 
@@ -701,6 +782,29 @@ private fun RemoteMinimalTopBar(
                 onClick = onFullscreen,
             )
         }
+    }
+}
+
+@Composable
+private fun DynamicIslandActionChip(label: String, onClick: () -> Unit) {
+    val scheme = LocalNuvioColors.current
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minHeight = 32.dp)
+            .clip(CircleShape)
+            .background(scheme.pillActiveBgTop)
+            .border(1.dp, scheme.pillActiveBorder, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        NuvioText(
+            text = label,
+            style = NuvioTypography.KeyShortcutBadge,
+            color = scheme.pillActiveFg,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

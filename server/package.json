@@ -1,6 +1,6 @@
 {
   "name": "nuvio-deskremote-companion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Nuvio DeskRemote Companion Server (Windows LAN) — HTPC control, PC trackpad and low-latency screen share.",
   "type": "commonjs",

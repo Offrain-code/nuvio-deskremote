@@ -2,6 +2,23 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.2.0] - 2026-12-21
+
+### Added
+- **Liquid Glass Semantic Motion Tokens (`NuvioSemanticMotion.kt`, `NuvioColors.kt`, `SemanticMotionTokensTest.kt`):**
+  - Centralized physical spring and transition tokens: `LiquidSpringDefault` (`dampingRatio = 0.78f`, `stiffness = 360f`), `LiquidSpringElastic` (`dampingRatio = 0.64f`, `stiffness = 260f`), and `SpatialCrossfade` (`220ms`, `8dp` shift, `0.985f` scale), with full `ANIMATOR_DURATION_SCALE` (`reducedMotion`) support and crisp content choreography (`0..30%` exit / `55..100%` enter outside shaders so text and icons are never distorted).
+- **1:1 Hero Transition & Symmetric Swipe Gestures (`RemoteScreen.kt`, `RemoteNavigationPad.kt`, `RemoteNowPlayingPanel.kt`):**
+  - Connected `RemoteMiniPlayerBar` and `RemoteNowPlayingPanel` with `SharedTransitionLayout` + `sharedBounds` (`ResizeMode.RemeasureToBounds`) and shared artwork bounds while the navigation pad recedes cleanly (`scale 0.94f` + fade) behind without merging into the player.
+  - Added symmetric damped vertical drag gestures: swipe up on the Navigation Mini-Player (`36dp` threshold, `-18dp` hyperbolic lift, `48dp` expand arrow hitbox) to enter Now Playing cleanly with zero 1-frame snapback, and damped swipe down on Now Playing (`54dp` threshold, `36dp` travel, `1.00 -> 0.97` scale, haptic feedback) to minimize back to Navigation.
+- **Isolated AGSL `smin` Lateral Pad Split (`LiquidSplitSdf.kt`, `NuvioLiquidShader.kt`, `RouteTransitionKind.kt`, `NuvioRemoteRoot.kt`, `TrackpadScreen.kt`, `LiquidSplitSdfTest.kt`):**
+  - Added an isolated AGSL `RuntimeShader` (`SOURCE_SPLIT_SDF`) with polynomial `smin` (up to `38px` smoothing radius and continuous `sqrt(bell)` alpha envelope for zero edge pop) exclusively for `Remote (Navigation) ↔ Trackpad` on Android 13+, with clean `sharedBounds` fallback on Android 12 or lower, low-RAM devices, and `reducedMotion`.
+  - Kept the bottom action row (`Back / Home ↔ Left / Middle / Right`) animated independently on `LiquidSpringDefault` and removed `NuvioGlassBlendGroup` from `TopBarContextSlot` to prevent unrelated glass melting.
+- **Dynamic Island Status Pill, Organic Drawers & Elastic Dock (`RemoteScreen.kt`, `OfflineConnectionBanner.kt`, `TrackpadScreen.kt`, `SettingsScreen.kt`, `RemoteSearchOverlay.kt`, `LiquidDockLens.kt`):**
+  - Upgraded the Remote top status pill to a Dynamic Island morphing surface (`animateContentSize`, smooth status-label crossfade, inline `Wake` / `Retry` chips with `48dp` hitboxes, collapsing top action icons when offline on `360dp` screens, and no duplicate offline banner on `Remote`).
+  - Refined `TrackpadToolsDrawer` and `SettingsScreen` accordions to single-spring `AnimatedVisibility` expansion with continuous `0° ↔ 180°` rotating chevrons, unified `RemoteVolumeHud` onto `LiquidSpringDefault` + subtle `0.96f` scale, raised `RecentSearchChip` touch targets to `48dp`, and added continuous parallel stretch-and-settle (`stretchAnim`) to `DampedDockDragState` with `reducedMotion` passed through drag updates.
+- **Strict 220ms Spatial Crossfade Route Policy (`RouteTransitionKind.kt`, `RouteTransitionPolicyTest.kt`):**
+  - Enforced clean `220ms` `SpatialCrossfade` across unrelated route switches (`Trackpad ↔ Screen ↔ Settings ↔ Apps`), guaranteeing lateral split only fires on `Remote (Navigation) ↔ Trackpad` with immediate `snapTo` elsewhere.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

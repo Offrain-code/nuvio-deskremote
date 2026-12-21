@@ -1,12 +1,12 @@
 {
   "en": [
-    "Living Media Companion Remote: new 2-state Remote flow (Navigation pad with compact Gestures/Arrows toggle + Living Now Playing with poster Ambient Glow for Movies, Music, and Live TV), flush Keyboard & Voice Search overlay with recent chips, and draggable hardware-volume HUD with Mute.",
-    "Dynamic Trivia & Screen Share polish: Trivia now breaks long facts into rotating windows of up to 3 scannable mini-cards as playback advances; Screen Share opens fullscreen directly in landscape with a Portrait/Landscape toggle; Trackpad drops the redundant SCROLL label.",
-    "Layout & reliability fixes: prevented Sources from auto-opening across tabs or Cinema exit, hid the bottom dock behind player sheets with clean 3-button bar spacing, anchored the Apps mini-player flush above the dock, routed top Remote module chips to Apps sub-tabs, and fixed the Desktop auto-update modal."
+    "Liquid Glass Semantic Motion: new physical spring choreography across the app with 1:1 Mini-Player <-> Now Playing Hero transitions, symmetric swipe-up to open the player from Navigation and damped swipe-down to minimize it, plus clean 220ms spatial crossfades between unrelated tabs.",
+    "Isolated Lateral Split (Remote <-> Trackpad): Android 13+ AGSL liquid bridge exclusively between the Navigation pad and Trackpad + scroll bar (with continuous alpha envelope and clean sharedBounds fallback on Android 12 or lower), keeping text/icons crisp and bottom action rows independent.",
+    "Dynamic Island, Organic Drawers & Elastic Dock: morphing top status pill with inline Wake/Retry controls, single-spring drawers with smoothly rotating chevrons, unified spring Volume HUD, continuous stretch-and-settle dock capsule, and full Reduced Motion support."
   ],
   "pt-BR": [
-    "Novo Remote (Painel de Mídia Vivo): fluxo em 2 estados (Pad de Navegação com botão compacto Gestos/Setas + Now Playing vivo com Ambient Glow para Filmes, Música e Live TV), overlay de Teclado e Voz colado acima do teclado com histórico recente, e HUD de volume físico arrastável com Mudo.",
-    "Curiosidades dinâmicas e Tela/Trackpad: Curiosidades agora exibem até 3 mini-cards escaneáveis por vez que se renovam ao longo do vídeo; Tela Cheia abre direto em paisagem com botão para girar Vertical/Paisagem; Trackpad sem o texto ROLAR.",
-    "Correções de layout e estabilidade: aba Fontes não abre mais sozinha ao trocar de aba ou sair do Modo Cinema, dock oculto sob os sheets do player sem corte nos 3 botões do Android, mini-card de Apps rente ao dock, chips do topo navegando direto para Apps e correção do modal de atualização no Desktop."
+    "Coreografia Semântica Liquid Glass: novas molas físicas em todo o app com transição Hero 1:1 Mini-Player <-> Now Playing, gesto de deslizar para cima no mini-card do modo Navegar para abrir o player (e arraste amortecido para baixo ao minimizar), além de crossfade espacial limpo de 220ms entre abas sem parentesco.",
+    "Split Lateral Isolado (Remote <-> Trackpad): ponte líquida AGSL no Android 13+ exclusiva entre o Pad do Remote e a Área Tátil + barra de scroll (com envelope contínuo e fallback limpo no Android 12 ou inferior), mantendo textos e ícones sempre nítidos e a fileira inferior independente.",
+    "Dynamic Island, Gavetas Orgânicas e Dock Elástico: pílula de status expansível no topo com Acordar PC/Reconectar em linha, gavetas e acordeões de mola única com setas que giram suavemente, HUD de volume unificado, cápsula elástica contínua no dock e suporte completo à redução de movimento."
   ]
 }

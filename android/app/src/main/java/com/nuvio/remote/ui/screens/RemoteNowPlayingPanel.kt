@@ -193,9 +193,7 @@ internal fun RemoteNowPlayingPanel(
                 sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_CONTAINER_KEY),
                 animatedVisibilityScope = animatedVisibilityScope,
                 boundsTransform = playerBoundsTransform,
-                resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(
-                    contentScale = ContentScale.FillWidth,
-                ),
+                resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
             )
             val art = Modifier.sharedBounds(
                 sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_ARTWORK_KEY),

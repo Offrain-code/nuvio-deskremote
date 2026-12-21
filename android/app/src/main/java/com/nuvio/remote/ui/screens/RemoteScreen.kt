@@ -210,6 +210,7 @@ fun RemoteScreen(
     onNowPlayingVisibleChange: (Boolean) -> Unit = {},
     lateralPadSharedModifier: Modifier = Modifier,
     lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -335,6 +336,7 @@ fun RemoteScreen(
                         reducedMotion = reducedMotion,
                         lateralPadSharedModifier = lateralPadSharedModifier,
                         lateralBottomRowModifier = lateralBottomRowModifier,
+                        lateralSplitProgress = lateralSplitProgress,
                         onSelectMode = onSwipePadModeChange,
                         onDismissHint = onDismissPadHint,
                         onMinimize = {
@@ -459,6 +461,7 @@ private fun RemoteBodyContent(
     reducedMotion: Boolean,
     lateralPadSharedModifier: Modifier = Modifier,
     lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 0f,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onMinimize: () -> Unit,
@@ -505,6 +508,7 @@ private fun RemoteBodyContent(
             reducedMotion = reducedMotion,
             lateralPadSharedModifier = lateralPadSharedModifier,
             lateralBottomRowModifier = lateralBottomRowModifier,
+            lateralSplitProgress = lateralSplitProgress,
             onSelectMode = onSelectMode,
             onDismissHint = onDismissHint,
             onNav = onNav,
@@ -530,6 +534,7 @@ private fun RemoteNavigationState(
     reducedMotion: Boolean,
     lateralPadSharedModifier: Modifier = Modifier,
     lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 0f,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onNav: (String) -> Unit,
@@ -571,6 +576,8 @@ private fun RemoteNavigationState(
             modifier = recedeModifier,
         )
 
+        val padContentAlpha = NuvioSemanticMotion.outgoingContentAlpha(lateralSplitProgress, reducedMotion)
+        val padContentScale = NuvioSemanticMotion.outgoingContentScale(lateralSplitProgress, reducedMotion)
         RemoteNavigationPad(
             swipeMode = swipePadMode,
             showGestureHint = showGestureHint,
@@ -579,6 +586,8 @@ private fun RemoteNavigationState(
             onOk = { onNav("ok") },
             onInfo = { onKey("I") },
             onDismissHint = onDismissHint,
+            contentAlpha = padContentAlpha,
+            contentScale = padContentScale,
             modifier = Modifier
                 .weight(1f)
                 .then(lateralPadSharedModifier)
@@ -605,9 +614,7 @@ private fun RemoteNavigationState(
                         sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_CONTAINER_KEY),
                         animatedVisibilityScope = animatedVisibilityScope,
                         boundsTransform = playerBoundsTransform,
-                        resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(
-                            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
-                        ),
+                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                     )
                     val art = Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_ARTWORK_KEY),
@@ -698,22 +705,44 @@ private fun RemoteMinimalTopBar(
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        AnimatedVisibility(
+            visible = showMinimize || connState is ConnState.Connected,
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) +
+                    scaleIn(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        initialScale = 0.92f,
+                    )
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS)) +
+                    scaleOut(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        targetScale = 0.92f,
+                    )
+            },
         ) {
-            TopBarGlassIconButton(
-                icon = Icons.Rounded.Keyboard,
-                description = l10n("Keyboard & voice search", "Teclado e busca por voz"),
-                active = keyboardActive,
-                onClick = onToggleKeyboard,
-            )
-            TopBarGlassIconButton(
-                icon = Icons.Rounded.Fullscreen,
-                description = l10n("Fullscreen", "Tela cheia"),
-                active = false,
-                onClick = onFullscreen,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TopBarGlassIconButton(
+                    icon = Icons.Rounded.Keyboard,
+                    description = l10n("Keyboard & voice search", "Teclado e busca por voz"),
+                    active = keyboardActive,
+                    onClick = onToggleKeyboard,
+                )
+                TopBarGlassIconButton(
+                    icon = Icons.Rounded.Fullscreen,
+                    description = l10n("Fullscreen", "Tela cheia"),
+                    active = false,
+                    onClick = onFullscreen,
+                )
+            }
         }
     }
 }
@@ -808,21 +837,29 @@ private fun DynamicIslandActionChip(label: String, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = 32.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(CircleShape)
-            .background(scheme.pillActiveBgTop)
-            .border(1.dp, scheme.pillActiveBorder, CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
-        NuvioText(
-            text = label,
-            style = NuvioTypography.KeyShortcutBadge,
-            color = scheme.pillActiveFg,
-            maxLines = 1,
-            softWrap = false,
-        )
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 30.dp)
+                .clip(CircleShape)
+                .background(scheme.pillActiveBgTop)
+                .border(1.dp, scheme.pillActiveBorder, CircleShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            NuvioText(
+                text = label,
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.pillActiveFg,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 

@@ -724,11 +724,13 @@ internal fun RemoteMiniPlayerBar(
                 var triggered = false
                 val settleBack = {
                     accumY = 0f
-                    scope.launch {
-                        dragOffsetY.animateTo(
-                            targetValue = 0f,
-                            animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
-                        )
+                    if (!triggered) {
+                        scope.launch {
+                            dragOffsetY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+                            )
+                        }
                     }
                 }
                 detectVerticalDragGestures(
@@ -745,7 +747,6 @@ internal fun RemoteMiniPlayerBar(
                     if (dragAmount < 0f && shouldExpandMiniPlayerOnDrag(accumY, swipeThresholdPx)) {
                         triggered = true
                         if (hapticsEnabled) Haptics.tab(context)
-                        scope.launch { dragOffsetY.snapTo(0f) }
                         onExpand()
                     } else if (!reducedMotion) {
                         val offset = dampedMiniPlayerDragOffsetPx(accumY, maxDragUpPx, reducedMotion = false)

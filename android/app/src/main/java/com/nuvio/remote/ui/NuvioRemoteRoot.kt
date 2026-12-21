@@ -1541,7 +1541,13 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
                                             reducedMotion,
                                         )
                                     } else {
-                                        dragState.updateDrag(change.position.x, change.position.y, dx, slotWidthPx)
+                                        dragState.updateDrag(
+                                            change.position.x,
+                                            change.position.y,
+                                            dx,
+                                            slotWidthPx,
+                                            reducedMotion,
+                                        )
                                     }
                                 } else if (activeDrag) {
                                     activeDrag = false

@@ -7,6 +7,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -441,11 +443,21 @@ private fun syncRemoteSearchInput(
     }
 }
 
-private fun volumeHudEnter(reducedMotion: Boolean): EnterTransition =
-    if (reducedMotion) EnterTransition.None else fadeIn() + slideInVertically { -it / 2 }
+private fun volumeHudEnter(reducedMotion: Boolean): EnterTransition = if (reducedMotion) {
+    EnterTransition.None
+} else {
+    fadeIn(tween(180)) +
+        slideInVertically(NuvioSemanticMotion.liquidSpringDefault(false)) { -it / 2 } +
+        scaleIn(NuvioSemanticMotion.liquidSpringDefault(false), initialScale = 0.96f)
+}
 
-private fun volumeHudExit(reducedMotion: Boolean): ExitTransition =
-    if (reducedMotion) ExitTransition.None else fadeOut() + slideOutVertically { -it / 2 }
+private fun volumeHudExit(reducedMotion: Boolean): ExitTransition = if (reducedMotion) {
+    ExitTransition.None
+} else {
+    fadeOut(tween(160)) +
+        slideOutVertically(NuvioSemanticMotion.liquidSpringDefault(false)) { -it / 2 } +
+        scaleOut(NuvioSemanticMotion.liquidSpringDefault(false), targetScale = 0.96f)
+}
 
 /**
  * Temporary floating Liquid Glass Volume + Mute HUD triggered by physical Android Volume keys

@@ -2,7 +2,6 @@ package com.nuvio.remote.ui.screens
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -822,11 +821,15 @@ private fun TrackpadToolsDrawer(
     val lang = LocalAppLanguage.current
     val headerShape = RoundedCornerShape(18.dp)
     val stateDesc = if (expanded) l10n("Expanded", "Expandido") else l10n("Collapsed", "Recolhido")
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+        label = "trackpadToolsChevronRotation",
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
             .clip(headerShape)
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, headerShape),
@@ -884,14 +887,12 @@ private fun TrackpadToolsDrawer(
                     color = scheme.textMuted,
                 )
                 NuvioIcon(
-                    imageVector = if (expanded) {
-                        Icons.Rounded.KeyboardArrowUp
-                    } else {
-                        Icons.Rounded.KeyboardArrowDown
-                    },
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     tint = scheme.textSecondary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
                 )
             }
         }

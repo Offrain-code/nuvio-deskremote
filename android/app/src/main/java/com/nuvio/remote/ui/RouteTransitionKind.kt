@@ -167,9 +167,9 @@ internal fun buildLateralBottomRowModifier(
     return with(animatedVisibilityScope) {
         Modifier.animateEnterExit(
             enter = fadeIn(tween(180)) +
-                slideInHorizontally(tween(240)) { it / 8 * dir },
+                slideInHorizontally(NuvioSemanticMotion.liquidSpringDefault(false)) { it / 8 * dir },
             exit = fadeOut(tween(120)) +
-                slideOutHorizontally(tween(200)) { -it / 8 * dir },
+                slideOutHorizontally(NuvioSemanticMotion.liquidSpringDefault(false)) { -it / 8 * dir },
         )
     }
 }

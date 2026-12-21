@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /** Peak polynomial `smin` smoothing radius in pixels at `progress == 0.5f`. */
 const val LIQUID_SPLIT_MAX_K_PX = 38f
@@ -23,6 +24,9 @@ fun liquidSplitBell(progress: Float): Float {
     val p = progress.coerceIn(0f, 1f)
     return 4f * p * (1f - p)
 }
+
+/** Continuous alpha envelope (`0..1`) preventing 1-frame pop at bridge entry/exit. */
+fun liquidSplitAlphaEnvelope(progress: Float): Float = sqrt(liquidSplitBell(progress).coerceIn(0f, 1f))
 
 /** Dynamic polynomial `smin` radius `k` in pixels (`0..38px`). */
 fun liquidSplitSmoothRadiusPx(progress: Float, maxK: Float = LIQUID_SPLIT_MAX_K_PX): Float =
@@ -149,19 +153,20 @@ fun LiquidSplitSdfBridge(
             shader.setFloatUniform("uRailRect", geom.railLeft + railHw, hh, railHw, hh)
             shader.setFloatUniform("uCornerRadius", cornerRadiusPx)
             shader.setFloatUniform("uBlendK", geom.bridgeK)
+            val alphaEnvelope = liquidSplitAlphaEnvelope(progress)
             shader.setFloatUniform(
                 "uFillColor",
                 bridgeColor.red,
                 bridgeColor.green,
                 bridgeColor.blue,
-                bridgeColor.alpha,
+                bridgeColor.alpha * alphaEnvelope,
             )
             shader.setFloatUniform(
                 "uBorderColor",
                 borderColor.red,
                 borderColor.green,
                 borderColor.blue,
-                borderColor.alpha,
+                borderColor.alpha * alphaEnvelope,
             )
             drawRect(brush = ShaderBrush(shader))
         }.onFailure {

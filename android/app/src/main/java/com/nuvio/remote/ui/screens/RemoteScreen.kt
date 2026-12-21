@@ -793,14 +793,26 @@ private fun RemoteDynamicIslandStatusPill(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         StatusLed(connState = connState)
-        NuvioText(
-            text = statusText,
-            style = NuvioTypography.KeyLabelCompact,
-            color = scheme.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        AnimatedContent(
+            targetState = statusText,
+            transitionSpec = {
+                if (reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                }
+            },
+            label = "dynamicIslandStatusText",
             modifier = Modifier.weight(1f, fill = false),
-        )
+        ) { animatedStatus ->
+            NuvioText(
+                text = animatedStatus,
+                style = NuvioTypography.KeyLabelCompact,
+                color = scheme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
             DynamicIslandActionChip(
                 label = if (waking) "…" else l10n("Wake", "Acordar PC"),

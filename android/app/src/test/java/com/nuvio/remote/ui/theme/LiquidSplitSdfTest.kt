@@ -15,6 +15,12 @@ class LiquidSplitSdfTest {
         assertEquals(1f, liquidSplitBell(0.5f), 0.0001f)
         assertEquals(0f, liquidSplitBell(1f), 0.0001f)
 
+        assertEquals(0f, liquidSplitAlphaEnvelope(0f), 0.0001f)
+        assertEquals(1f, liquidSplitAlphaEnvelope(0.5f), 0.0001f)
+        assertEquals(0f, liquidSplitAlphaEnvelope(1f), 0.0001f)
+        assertTrue(liquidSplitAlphaEnvelope(0.25f) > liquidSplitBell(0.25f))
+        assertTrue(liquidSplitAlphaEnvelope(0.75f) in 0f..1f)
+
         assertEquals(0f, liquidSplitSmoothRadiusPx(0f), 0.0001f)
         assertEquals(38f, liquidSplitSmoothRadiusPx(0.5f), 0.0001f)
         assertEquals(0f, liquidSplitSmoothRadiusPx(1f), 0.0001f)

@@ -6,7 +6,7 @@ import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,7 +35,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Wifi
@@ -53,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -791,11 +791,15 @@ private fun CollapsibleSettingsSection(
     val scheme = LocalNuvioColors.current
     val reducedMotion = LocalReducedMotion.current
     val shape = RoundedCornerShape(NuvioRadius.lg)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+        label = "settingsSectionChevronRotation",
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
             .clip(shape)
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, shape)
@@ -828,10 +832,12 @@ private fun CollapsibleSettingsSection(
                 )
             }
             NuvioIcon(
-                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                imageVector = Icons.Rounded.ExpandMore,
                 contentDescription = if (expanded) l10n("Collapse", "Recolher") else l10n("Expand", "Expandir"),
                 tint = scheme.textSecondary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
             )
         }
 
@@ -1147,11 +1153,15 @@ private fun AdvancedConnectionDrawer(
     val reducedMotion = LocalReducedMotion.current
     var confirmingUnpair by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(NuvioRadius.lg)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+        label = "advancedConnectionChevronRotation",
+    )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
             .clip(shape)
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, shape)
@@ -1185,10 +1195,12 @@ private fun AdvancedConnectionDrawer(
                 )
             }
             NuvioIcon(
-                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                imageVector = Icons.Rounded.ExpandMore,
                 contentDescription = if (expanded) l10n("Collapse", "Recolher") else l10n("Expand", "Expandir"),
                 tint = scheme.textSecondary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
             )
         }
 

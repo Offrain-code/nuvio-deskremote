@@ -7,7 +7,10 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.ui.unit.Density
 import com.nuvio.remote.ui.screens.MINI_PLAYER_MAX_DRAG_UP_DP
 import com.nuvio.remote.ui.screens.MINI_PLAYER_SWIPE_EXPAND_DP
+import com.nuvio.remote.ui.screens.NOW_PLAYING_MAX_DRAG_DOWN_DP
 import com.nuvio.remote.ui.screens.dampedMiniPlayerDragOffsetPx
+import com.nuvio.remote.ui.screens.dampedNowPlayingDragDownPx
+import com.nuvio.remote.ui.screens.nowPlayingDragDownScale
 import com.nuvio.remote.ui.screens.shouldExpandMiniPlayerOnDrag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,5 +123,24 @@ class SemanticMotionTokensTest {
         assertTrue(farUp < 0f && farUp >= -maxUp)
 
         assertEquals(0f, dampedMiniPlayerDragOffsetPx(-48f, maxUp, reducedMotion = true), 0.0001f)
+    }
+
+    @Test
+    fun nowPlayingDragDownOffsetAndScaleAreSymmetricAndHonorReducedMotion() {
+        assertEquals(36, NOW_PLAYING_MAX_DRAG_DOWN_DP)
+        val maxDown = 72f
+        assertEquals(0f, dampedNowPlayingDragDownPx(0f, maxDown, reducedMotion = false), 0.0001f)
+        assertEquals(0f, dampedNowPlayingDragDownPx(-24f, maxDown, reducedMotion = false), 0.0001f)
+        assertEquals(36f, dampedNowPlayingDragDownPx(72f, maxDown, reducedMotion = false), 0.0001f)
+
+        val farDown = dampedNowPlayingDragDownPx(10_000f, maxDown, reducedMotion = false)
+        assertTrue(farDown > 0f && farDown <= maxDown)
+        assertEquals(0f, dampedNowPlayingDragDownPx(48f, maxDown, reducedMotion = true), 0.0001f)
+
+        assertEquals(1f, nowPlayingDragDownScale(0f, maxDown, reducedMotion = false), 0.0001f)
+        assertEquals(0.985f, nowPlayingDragDownScale(36f, maxDown, reducedMotion = false), 0.0001f)
+        assertEquals(0.97f, nowPlayingDragDownScale(72f, maxDown, reducedMotion = false), 0.0001f)
+        assertEquals(0.97f, nowPlayingDragDownScale(140f, maxDown, reducedMotion = false), 0.0001f)
+        assertEquals(1f, nowPlayingDragDownScale(72f, maxDown, reducedMotion = true), 0.0001f)
     }
 }

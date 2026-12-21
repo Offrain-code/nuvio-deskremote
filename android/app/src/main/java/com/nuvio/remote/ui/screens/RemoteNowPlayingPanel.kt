@@ -7,6 +7,7 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -63,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +75,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -96,17 +99,92 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.nuvioGlassPress
 import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Date
 import java.util.Locale
 
 private const val SWIPE_MINIMIZE_DP = 54
+internal const val NOW_PLAYING_MAX_DRAG_DOWN_DP = 36
 private const val LIVE_BADGE_RED = 0xFFDC2626
+
+internal fun dampedNowPlayingDragDownPx(
+    accumulatedDragY: Float,
+    maxOffsetDownPx: Float,
+    reducedMotion: Boolean,
+): Float {
+    if (reducedMotion || maxOffsetDownPx <= 0f || accumulatedDragY <= 0f) return 0f
+    val damped = maxOffsetDownPx * (accumulatedDragY / (accumulatedDragY + maxOffsetDownPx))
+    return damped.coerceIn(0f, maxOffsetDownPx)
+}
+
+internal fun nowPlayingDragDownScale(offsetPx: Float, maxOffsetDownPx: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion || maxOffsetDownPx <= 0f || offsetPx <= 0f) return 1f
+    val ratio = (offsetPx / maxOffsetDownPx).coerceIn(0f, 1f)
+    return 1f - 0.03f * ratio
+}
+
+@Composable
+private fun Modifier.nowPlayingSwipeDown(
+    swipeThresholdPx: Float,
+    maxDragDownPx: Float,
+    reducedMotion: Boolean,
+    hapticsEnabled: Boolean,
+    onMinimize: () -> Unit,
+): Modifier {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val dragOffsetY = remember { Animatable(0f) }
+    return this
+        .graphicsLayer {
+            val offset = if (reducedMotion) 0f else dragOffsetY.value
+            val scale = nowPlayingDragDownScale(offset, maxDragDownPx, reducedMotion)
+            translationY = offset
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(onMinimize, swipeThresholdPx, maxDragDownPx, reducedMotion, hapticsEnabled) {
+            var accumY = 0f
+            var triggered = false
+            val settleBack = {
+                accumY = 0f
+                if (!triggered) {
+                    scope.launch {
+                        dragOffsetY.animateTo(
+                            targetValue = 0f,
+                            animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+                        )
+                    }
+                }
+            }
+            detectVerticalDragGestures(
+                onDragStart = {
+                    accumY = 0f
+                    triggered = false
+                },
+                onDragEnd = { settleBack() },
+                onDragCancel = { settleBack() },
+            ) { change, dragAmount ->
+                if (triggered) return@detectVerticalDragGestures
+                change.consume()
+                accumY = (accumY + dragAmount).coerceAtLeast(0f)
+                if (dragAmount > 0f && accumY >= swipeThresholdPx) {
+                    triggered = true
+                    if (hapticsEnabled) Haptics.tab(context)
+                    onMinimize()
+                } else if (!reducedMotion) {
+                    val offset = dampedNowPlayingDragDownPx(accumY, maxDragDownPx, reducedMotion = false)
+                    scope.launch { dragOffsetY.snapTo(offset) }
+                }
+            }
+        }
+}
 
 @Composable
 internal fun NowPlayingAmbientGlowBackdrop(posterColor: Color?, modifier: Modifier = Modifier) {
@@ -167,13 +245,16 @@ internal fun RemoteNowPlayingPanel(
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
     val isMusic = nowPlaying?.isMusic == true
     val accentFallback = accentForScreen(NuvioScreenState.PLAYER).primary
     val progressAccent = remember(posterColor, scheme.isDark, accentFallback) {
         clampAmbientProgressColor(posterColor, scheme.isDark, accentFallback)
     }
-    val swipeThresholdPx = with(LocalDensity.current) { SWIPE_MINIMIZE_DP.dp.toPx() }
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { SWIPE_MINIMIZE_DP.dp.toPx() }
+    val maxDragDownPx = with(density) { NOW_PLAYING_MAX_DRAG_DOWN_DP.dp.toPx() }
 
     var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(nowPlaying?.isPlaying, nowPlaying?.receivedAtMs) {
@@ -210,29 +291,13 @@ internal fun RemoteNowPlayingPanel(
         modifier = modifier
             .then(heroContainerMod)
             .fillMaxSize()
-            .pointerInput(onMinimize, swipeThresholdPx) {
-                var accumY = 0f
-                var triggered = false
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        accumY = 0f
-                        triggered = false
-                    },
-                    onDragEnd = { accumY = 0f },
-                    onDragCancel = { accumY = 0f },
-                ) { _, dragAmount ->
-                    if (triggered) return@detectVerticalDragGestures
-                    if (dragAmount > 0f) {
-                        accumY += dragAmount
-                        if (accumY >= swipeThresholdPx) {
-                            triggered = true
-                            onMinimize()
-                        }
-                    } else {
-                        accumY = 0f
-                    }
-                }
-            }
+            .nowPlayingSwipeDown(
+                swipeThresholdPx = swipeThresholdPx,
+                maxDragDownPx = maxDragDownPx,
+                reducedMotion = reducedMotion,
+                hapticsEnabled = hapticsEnabled,
+                onMinimize = onMinimize,
+            )
             .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,

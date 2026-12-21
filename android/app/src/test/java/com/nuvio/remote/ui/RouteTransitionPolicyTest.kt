@@ -47,6 +47,54 @@ class RouteTransitionPolicyTest {
     }
 
     @Test
+    fun shouldAnimateLateralSplitStrictlyMatchesOnlyRemoteNavAndTrackpad() {
+        assertEquals(
+            true,
+            shouldAnimateLateralSplit(
+                from = NuvioRoute.Remote,
+                to = NuvioRoute.Trackpad,
+                remoteInNowPlaying = false,
+            ),
+        )
+        assertEquals(
+            true,
+            shouldAnimateLateralSplit(
+                from = NuvioRoute.Trackpad,
+                to = NuvioRoute.Remote,
+                remoteInNowPlaying = false,
+            ),
+        )
+        assertEquals(
+            false,
+            shouldAnimateLateralSplit(
+                from = NuvioRoute.Remote,
+                to = NuvioRoute.Trackpad,
+                remoteInNowPlaying = true,
+            ),
+        )
+        listOf(NuvioRoute.Screen, NuvioRoute.Settings, NuvioRoute.Apps).forEach { unrelated ->
+            assertEquals(
+                "Expected false for $unrelated -> Trackpad",
+                false,
+                shouldAnimateLateralSplit(
+                    from = unrelated,
+                    to = NuvioRoute.Trackpad,
+                    remoteInNowPlaying = false,
+                ),
+            )
+            assertEquals(
+                "Expected false for Trackpad -> $unrelated",
+                false,
+                shouldAnimateLateralSplit(
+                    from = NuvioRoute.Trackpad,
+                    to = unrelated,
+                    remoteInNowPlaying = false,
+                ),
+            )
+        }
+    }
+
+    @Test
     fun allUnrelatedRoutePairsUseSpatialCrossfade() {
         val routes = listOf(
             NuvioRoute.Remote,

@@ -7,6 +7,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +15,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import com.nuvio.remote.connection.NuvioRoute
@@ -33,6 +39,57 @@ internal fun isLateralSplitEligible(route: NuvioRoute, remoteInNowPlaying: Boole
     !remoteInNowPlaying && (route is NuvioRoute.Remote || route is NuvioRoute.Trackpad)
 
 internal fun lateralSplitTarget(route: NuvioRoute): Float = if (route is NuvioRoute.Trackpad) 1f else 0f
+
+/**
+ * Returns true ONLY when the route change itself is an isolated lateral split
+ * (`Remote(nav) <-> Trackpad`). All unrelated transitions return false.
+ */
+fun shouldAnimateLateralSplit(from: NuvioRoute, to: NuvioRoute, remoteInNowPlaying: Boolean): Boolean =
+    resolveRouteTransitionKind(from, to, remoteInNowPlaying) == RouteTransitionKind.LATERAL_PAD_SPLIT
+
+internal data class LateralSplitState(
+    val transitionKind: RouteTransitionKind,
+    val progress: Float,
+) {
+    fun canSplit(route: NuvioRoute, remoteInNowPlaying: Boolean): Boolean =
+        transitionKind == RouteTransitionKind.LATERAL_PAD_SPLIT &&
+            isLateralSplitEligible(route, remoteInNowPlaying)
+}
+
+/**
+ * Tracks the active `(previousRoute -> currentRoute)` transition kind and animates
+ * `progress` with `LiquidSpringDefault` ONLY on `LATERAL_PAD_SPLIT`.
+ * On any `SPATIAL_CROSSFADE` transition, snaps immediately to avoid SDF bridge flashes.
+ */
+@Composable
+internal fun rememberLateralSplitState(
+    currentRoute: NuvioRoute,
+    remoteInNowPlaying: Boolean,
+    reducedMotion: Boolean,
+): LateralSplitState {
+    var previousRoute by remember { mutableStateOf(currentRoute) }
+    var activeKind by remember { mutableStateOf(RouteTransitionKind.SPATIAL_CROSSFADE) }
+    val anim = remember { Animatable(lateralSplitTarget(currentRoute)) }
+
+    if (previousRoute != currentRoute) {
+        activeKind = resolveRouteTransitionKind(previousRoute, currentRoute, remoteInNowPlaying)
+        previousRoute = currentRoute
+    }
+
+    LaunchedEffect(currentRoute, remoteInNowPlaying, reducedMotion) {
+        val target = lateralSplitTarget(currentRoute)
+        if (activeKind == RouteTransitionKind.LATERAL_PAD_SPLIT) {
+            anim.animateTo(target, NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
+        } else {
+            anim.snapTo(target)
+        }
+    }
+
+    return LateralSplitState(
+        transitionKind = activeKind,
+        progress = anim.value,
+    )
+}
 
 /**
  * Classifies transitions strictly: returns [RouteTransitionKind.LATERAL_PAD_SPLIT] ONLY

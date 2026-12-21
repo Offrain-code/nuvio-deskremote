@@ -17,12 +17,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.EndpointUrlResolver
+import com.nuvio.remote.connection.NuvioBridgeStatus
 import com.nuvio.remote.connection.NuvioConnection
 import com.nuvio.remote.connection.NuvioTab
 import com.nuvio.remote.connection.PrivateListeningState
@@ -41,6 +43,7 @@ import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.i18n.AppLanguage
 import com.nuvio.remote.ui.i18n.AppLocaleState
 import com.nuvio.remote.ui.i18n.resolveAppLanguage
+import com.nuvio.remote.ui.screens.RemoteVolumeHudEvent
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.WINDOW_BG_DARK
 import com.nuvio.remote.ui.theme.WINDOW_BG_LIGHT
@@ -72,6 +75,8 @@ class MainActivity : ComponentActivity() {
     private val activeTabFlow = MutableStateFlow(NuvioTab.REMOTE)
     private val shortcutTabFlow = MutableStateFlow<NuvioTab?>(null)
     private val deepLinkPairFlow = MutableStateFlow<QrPairPayload?>(null)
+    private val remoteVolumeHudFlow = MutableStateFlow<RemoteVolumeHudEvent?>(null)
+    private var lastNonZeroNuvioVolume = 50
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -106,15 +111,13 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(tab) { activeTabFlow.value = tab }
             LaunchedEffect(Unit) {
                 shortcutTabFlow.collect { req ->
-                    req?.let {
-                        tab = it
+                    if (req != null) {
+                        tab = req
                         shortcutTabFlow.value = null
                     }
                 }
             }
-            LaunchedEffect(Unit) {
-                deepLinkPairFlow.collect { payload -> payload?.let { pendingDeepLinkPair = it } }
-            }
+            LaunchedEffect(Unit) { deepLinkPairFlow.collect { it?.let { p -> pendingDeepLinkPair = p } } }
             var hapticsEnabled by remember { mutableStateOf(appPrefs.hapticsEnabled) }
             var appLanguage by remember { mutableStateOf(AppLanguage.fromWire(appPrefs.appLanguage)) }
             val resolvedLanguage = resolveAppLanguage(appLanguage)
@@ -133,6 +136,8 @@ class MainActivity : ComponentActivity() {
                     applyDiscoveredService(found)
                 }
             }
+
+            val remoteVolumeHudEvent by remoteVolumeHudFlow.collectAsState()
 
             NuvioRemoteRoot(
                 conn = conn,
@@ -158,15 +163,18 @@ class MainActivity : ComponentActivity() {
                     appPrefs.screenProfile = it.wire
                 },
                 discovered = discovered,
-                onRefreshDiscovery = {
-                    refreshDiscovery { found -> discovered = found }
-                },
+                onRefreshDiscovery = { refreshDiscovery { discovered = it } },
                 onConnect = ::connectToTarget,
                 pendingDeepLinkPair = pendingDeepLinkPair,
                 onConsumeDeepLinkPair = {
                     pendingDeepLinkPair = null
                     deepLinkPairFlow.value = null
                 },
+                remoteVolumeHudEvent = remoteVolumeHudEvent,
+                onSetRemoteVolume = { pct ->
+                    applyRemoteVolumePercent(conn, remoteVolumeHudFlow, pct) { lastNonZeroNuvioVolume = it }
+                },
+                onToggleRemoteMute = ::toggleRemoteMute,
             )
         }
     }
@@ -325,17 +333,80 @@ class MainActivity : ComponentActivity() {
             when (keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
                     if (appPrefs.hapticsEnabled) Haptics.volume(this)
-                    conn.sendKey("VolumeUp")
+                    if (activeTab == NuvioTab.REMOTE) {
+                        adjustRemoteVolume(delta = 5)
+                    } else {
+                        conn.sendKey("VolumeUp")
+                    }
                     return true
                 }
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
                     if (appPrefs.hapticsEnabled) Haptics.volume(this)
-                    conn.sendKey("VolumeDown")
+                    if (activeTab == NuvioTab.REMOTE) {
+                        adjustRemoteVolume(delta = -5)
+                    } else {
+                        conn.sendKey("VolumeDown")
+                    }
                     return true
                 }
             }
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    private fun adjustRemoteVolume(delta: Int) {
+        val bridgeConnected = conn.bridge.status.value == NuvioBridgeStatus.CONNECTED
+        val np = conn.bridge.nowPlaying.value
+        val curVol = np?.volume
+        if (bridgeConnected && curVol != null) {
+            val next = (curVol + delta).coerceIn(0, np.volumeMax)
+            if (next > 0) lastNonZeroNuvioVolume = next
+            conn.bridge.setVolume(next)
+            remoteVolumeHudFlow.value = RemoteVolumeHudEvent(
+                volume = next,
+                volumeMax = np.volumeMax,
+                muted = next == 0,
+                bridgeBacked = true,
+            )
+        } else {
+            conn.sendKey(if (delta >= 0) "VolumeUp" else "VolumeDown")
+            remoteVolumeHudFlow.value = RemoteVolumeHudEvent(
+                volume = null,
+                volumeMax = 100,
+                muted = false,
+                bridgeBacked = false,
+            )
+        }
+    }
+
+    private fun toggleRemoteMute() {
+        val bridgeConnected = conn.bridge.status.value == NuvioBridgeStatus.CONNECTED
+        val np = conn.bridge.nowPlaying.value
+        val curVol = np?.volume
+        if (bridgeConnected && curVol != null) {
+            val next = if (curVol > 0) {
+                lastNonZeroNuvioVolume = curVol
+                0
+            } else {
+                lastNonZeroNuvioVolume.coerceIn(5, np.volumeMax)
+            }
+            conn.bridge.setVolume(next)
+            remoteVolumeHudFlow.value = RemoteVolumeHudEvent(
+                volume = next,
+                volumeMax = np.volumeMax,
+                muted = next == 0,
+                bridgeBacked = true,
+            )
+        } else {
+            conn.sendKey("VolumeMute")
+            val prevMuted = remoteVolumeHudFlow.value?.muted ?: false
+            remoteVolumeHudFlow.value = RemoteVolumeHudEvent(
+                volume = null,
+                volumeMax = 100,
+                muted = !prevMuted,
+                bridgeBacked = false,
+            )
+        }
     }
 
     override fun onStart() {
@@ -481,5 +552,35 @@ class MainActivity : ComponentActivity() {
                 discovered.serverId.isNotBlank() &&
                 discovered.serverId == expectedServerId
         }
+    }
+}
+
+private fun applyRemoteVolumePercent(
+    conn: NuvioConnection,
+    hudFlow: MutableStateFlow<RemoteVolumeHudEvent?>,
+    percent: Int,
+    onNonZero: (Int) -> Unit,
+) {
+    val clampedPct = percent.coerceIn(0, 100)
+    val bridgeConnected = conn.bridge.status.value == NuvioBridgeStatus.CONNECTED
+    val np = conn.bridge.nowPlaying.value
+    if (bridgeConnected && np != null) {
+        val target = ((clampedPct * np.volumeMax) / 100).coerceIn(0, np.volumeMax)
+        if (target > 0) onNonZero(target)
+        conn.bridge.setVolume(target)
+        hudFlow.value = RemoteVolumeHudEvent(
+            volume = target,
+            volumeMax = np.volumeMax,
+            muted = target == 0,
+            bridgeBacked = true,
+        )
+    } else {
+        conn.bridge.setVolume(clampedPct)
+        hudFlow.value = RemoteVolumeHudEvent(
+            volume = clampedPct,
+            volumeMax = 100,
+            muted = clampedPct == 0,
+            bridgeBacked = false,
+        )
     }
 }

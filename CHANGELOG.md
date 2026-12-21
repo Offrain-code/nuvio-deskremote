@@ -2,6 +2,30 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **Living Media Companion `Remote` Redesign (`RemoteScreen.kt`, `RemoteNavigationPad.kt`, `RemoteNowPlayingPanel.kt`, `RemoteLivingPanelState.kt`, `RemoteLivingPanelStateTest.kt`):**
+  - Replaced the legacy multi-rocker cockpit with a 2-state flow (**Navigation** and **Now Playing**) plus a **Keyboard & Voice Search** overlay, built on Liquid Glass v3.2.
+  - **State 1 — Navigation:** Minimal top bar (`PC status` + `Keyboard` + unified `Fullscreen`), horizontal 8-module Nuvio HTPC chip strip (`Library`, `YouTube`, `Live TV`, `Search`, `Discover`, `Music`, `Games`, `Calendar`) with a `24dp` right-edge fade and direct navigation to matching `Apps` sub-tabs, expansive central Liquid Glass pad with a compact single-button `Gestures ↔ Arrows` toggle (`36dp` visual / `48dp` hitbox, touch-and-hold directional repeat, elevated `OK` center, long-press `Info (I)`), balanced `Back` / `Home` pills, and 1-line contextual Mini-Player / Live TV channel bar (`CH − | Guide | CH +`).
+  - **State 2 — Living Now Playing:** Auto-opens on new playback and minimizes cleanly via `⌄` or swipe-down without re-opening for the same title; dynamic poster-sampled **Ambient Glow** with light-theme upper-third opacity cap and WCAG `>= 4.5:1` progress luminance clamping; tailored layouts for **Movies & Series** (`2:3` tappable poster, `1x • Timer`, clean `Replay10 / Play-Pause / Forward10`, `Cinema` / `Skip intro` / `Next ep.`, borderless `Subtitles / Audio / Sources / Trivia`), **Music** (`1:1` cover, `Previous / Play-Pause / Next`, `Lyrics / Like / Cinema`, `Shuffle / Repeat / Radio / Queue`), and **Live TV** (`LIVE` badge, `CH − / Play-Pause / CH +`, `Guide`).
+  - **Keyboard & Voice Overlay (`RemoteSearchOverlay.kt`, `AppPrefs.kt`, `AndroidManifest.xml`):** Anchored flush above the Android keyboard via `adjustResize` + `WindowInsets.ime.union(WindowInsets.navigationBars)` over a `36%` scrim (hiding the bottom dock while open), with persisted recent search chips, quick clear, microphone voice button, and submit control.
+  - **Hardware Volume & Draggable Floating HUD (`MainActivity.kt`, `NuvioRemoteRoot.kt`, `RemoteSearchOverlay.kt`):** Physical `Vol+`/`Vol-` buttons on the `Remote` tab route directly to `bridge.setVolume(...)` (falling back to Windows only when disconnected) and surface a `2.2s` Liquid Glass HUD with a touch/draggable `0–100%` slider and `48×48dp` `Mute` button.
+- **Dynamic Watch-Along Trivia Mini-Cards (`PlayerTriviaSheet.kt`):**
+  - Splits long Wikipedia trivia paragraphs by sentence into scannable mini-cards and displays a rotating window of at most `3` active cards at a time that refreshes as playback progresses, with dedicated `Spoiler-free` and `PT-BR`/`EN` badge row placement.
+- **Screen Share Landscape Fullscreen & Orientation Toggle (`ScreenShareScreen.kt`, `ScreenShareToolbar.kt`, `ScreenSharePortrait.kt`):**
+  - Opens fullscreen Screen Share directly in landscape (`SCREEN_ORIENTATION_SENSOR_LANDSCAPE`) with a dedicated **Portrait ↔ Landscape** rotation toggle beside `Exit`, restores orientation on exit, and removes the false highlighted active look from the portrait `Fullscreen` button at rest.
+
+### Changed
+- **Trackpad Scroll Strip (`TrackpadScreen.kt`):** Removed the redundant `SCROLL` / `ROLAR` text label from the right-edge scroll bar, keeping subtle directional chevrons.
+
+### Fixed
+- **Sheet & Overlay Inset Hygiene (`RemoteScreen.kt`, `PlayerSheets.kt`, `QrScannerDialog.kt`, `AppsScreen.kt`, `NuvioRemoteRoot.kt`):**
+  - Hid the bottom navigation dock whenever player sheets (`Audio`, `Subtitles`, `Sources`, `Trivia`, `Timer`, `Queue`, `Lyrics`) are open and added `navigationBarsPadding()` so sheets and `QrScannerDialog` never clip behind Android's 3-button bar.
+  - Anchored the `Apps` persistent mini-player directly above the bottom dock (`+6dp`) by removing duplicated navigation-bar inset height.
+  - Stopped `Sources` from auto-opening on recomposition, tab switches, or exiting Cinema Mode; prevented `NAV_REFUSED` when opening the keyboard inside the Player; positioned error banners below the `Remote` top bar; and clipped module chip press feedback to its pill shape.
+- **Desktop Companion Auto-Update Modal (`desktop/ui/app.js`):** Removed stale `updateModalKicker` reference that broke opening the auto-update modal.
+
 ## [1.0.2] - 2026-12-20
 
 ### Added

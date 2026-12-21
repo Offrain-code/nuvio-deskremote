@@ -651,11 +651,6 @@ private fun TrackpadScrollRail(onScroll: (Int) -> Unit, modifier: Modifier = Mod
                 tint = scheme.textMuted,
                 modifier = Modifier.size(18.dp),
             )
-            NuvioText(
-                text = l10n("SCROLL", "ROLAR"),
-                style = NuvioTypography.SectionMicroTitle,
-                color = scheme.textSecondary,
-            )
             NuvioIcon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = l10n("Scroll down", "Rolar para baixo"),

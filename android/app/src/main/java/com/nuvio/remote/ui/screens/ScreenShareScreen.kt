@@ -21,6 +21,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -259,6 +260,14 @@ fun ScreenShareScreen(
                 controller.detachRenderer(surf)
             },
             onExitFullscreen = { uiState.exitFullscreen(activity) { manualFullscreen = false } },
+            onToggleOrientation = {
+                manualFullscreen = true
+                activity?.requestedOrientation = if (isLandscape) {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
+            },
             onWakeBar = { uiState.isBarAwake = true },
             onHideBar = uiState::hideBar,
             onRestoreBar = uiState::restoreBar,
@@ -297,9 +306,13 @@ fun ScreenShareScreen(
                 controller.detachRenderer(surf)
             },
             hideFallbackFrame = hideFallbackFrame,
-            onEnterFullscreen = { manualFullscreen = true },
+            onEnterFullscreen = {
+                manualFullscreen = true
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            },
             onRotateLandscape = {
-                uiState.toggleOrientation(activity, isLandscape) { manualFullscreen = false }
+                manualFullscreen = true
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             },
             onReconnect = { uiState.reconnectTick++ },
             privateListeningActive = privateListeningActive,
@@ -392,6 +405,7 @@ private fun FullscreenScreenShareContent(
     onSurfaceReady: (SurfaceViewRenderer) -> Unit,
     onSurfaceRelease: (SurfaceViewRenderer) -> Unit,
     onExitFullscreen: () -> Unit,
+    onToggleOrientation: () -> Unit,
     onWakeBar: () -> Unit,
     onHideBar: () -> Unit,
     onRestoreBar: () -> Unit,
@@ -430,15 +444,25 @@ private fun FullscreenScreenShareContent(
             onInteraction = onWakeBar,
         )
 
-        DiscreetExitFullscreenButton(
-            isBackdropLight = isBackdropLight,
-            onExitFullscreen = onExitFullscreen,
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .displayCutoutPadding()
                 .padding(top = 12.dp, end = if (isLandscape) 40.dp else 12.dp),
-        )
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DiscreetRotateOrientationButton(
+                isLandscape = isLandscape,
+                isBackdropLight = isBackdropLight,
+                onToggleOrientation = onToggleOrientation,
+            )
+            DiscreetExitFullscreenButton(
+                isBackdropLight = isBackdropLight,
+                onExitFullscreen = onExitFullscreen,
+            )
+        }
 
         AnimatedVisibility(
             visible = feedbackMessage == null &&
@@ -1293,13 +1317,13 @@ private class ScreenShareUiState(initialDirectTouch: Boolean) {
         dismissPopovers()
         keyboardVisible = false
         clearManualFullscreen()
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     }
 
     fun toggleOrientation(activity: Activity?, isLandscape: Boolean, clearManualFullscreen: () -> Unit) {
         if (isLandscape) {
             clearManualFullscreen()
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
@@ -1408,7 +1432,7 @@ private fun ScreenShareLifecycleEffects(
             controller.stop()
             conn.screenStop()
             onImmersiveChange(false)
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             activity?.window?.let {
                 WindowInsetsControllerCompat(it, view).show(WindowInsetsCompat.Type.systemBars())
             }

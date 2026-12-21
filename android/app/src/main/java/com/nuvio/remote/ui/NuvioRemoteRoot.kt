@@ -115,11 +115,15 @@ import com.nuvio.remote.ui.screens.DeepLinkPairEffect
 import com.nuvio.remote.ui.screens.GuidedOnboardingScreen
 import com.nuvio.remote.ui.screens.LiveTvOverlaySheet
 import com.nuvio.remote.ui.screens.RemoteScreen
+import com.nuvio.remote.ui.screens.RemoteVolumeHudEvent
 import com.nuvio.remote.ui.screens.ScreenShareScreen
 import com.nuvio.remote.ui.screens.SettingsScreen
 import com.nuvio.remote.ui.screens.TonightOverlaySheet
 import com.nuvio.remote.ui.screens.TrackpadScreen
+import com.nuvio.remote.ui.screens.appendRecentSearch
+import com.nuvio.remote.ui.screens.handleRemoteStatusTap
 import com.nuvio.remote.ui.screens.needsInitialOnboarding
+import com.nuvio.remote.ui.screens.shouldShowBottomDock
 import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
@@ -172,6 +176,9 @@ fun NuvioRemoteRoot(
     onConnect: (host: String, port: Int) -> Unit,
     pendingDeepLinkPair: QrPairPayload? = null,
     onConsumeDeepLinkPair: () -> Unit = {},
+    remoteVolumeHudEvent: RemoteVolumeHudEvent? = null,
+    onSetRemoteVolume: (Int) -> Unit = {},
+    onToggleRemoteMute: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val appPrefs = remember(context) { AppPrefs(context) }
@@ -216,6 +223,9 @@ fun NuvioRemoteRoot(
     var appColorTheme by remember { mutableStateOf(AppColorTheme.fromWire(appPrefs.appColorTheme)) }
     var trackpadLeftHanded by remember { mutableStateOf(appPrefs.trackpadLeftHanded) }
     var remoteSwipeMode by remember { mutableStateOf(appPrefs.remoteSwipeMode) }
+    var remotePadHintDismissed by remember { mutableStateOf(appPrefs.remotePadHintDismissed) }
+    var recentRemoteSearches by remember { mutableStateOf(appPrefs.recentRemoteSearches) }
+    var isRemoteSearchOverlayOpen by remember { mutableStateOf(false) }
     var showMultiPcSheet by remember { mutableStateOf(false) }
     var showPrivateListeningSheet by remember { mutableStateOf(false) }
     var profilesRevision by remember { mutableIntStateOf(0) }
@@ -430,6 +440,10 @@ fun NuvioRemoteRoot(
                                             activeAppsSubTab = AppsSubTab.YOUTUBE
                                             navigateToTab(NuvioTab.APPS)
                                         },
+                                        onOpenAppsSubTab = { targetSubTab ->
+                                            activeAppsSubTab = targetSubTab
+                                            navigateToTab(NuvioTab.APPS)
+                                        },
                                         hiddenAppsSubTabs = hiddenAppsSubTabs,
                                         onToggleAppsSubTab = { prefKey, visible ->
                                             val next = if (visible) {
@@ -445,6 +459,32 @@ fun NuvioRemoteRoot(
                                         onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
                                         onOpenMultiPc = { showMultiPcSheet = true },
                                         onProfilesChanged = { profilesRevision += 1 },
+                                        activePcName = activePcName,
+                                        isTunnelActive = isTunnelActive,
+                                        remoteVolumeHudEvent = remoteVolumeHudEvent,
+                                        recentRemoteSearches = recentRemoteSearches,
+                                        remotePadHintDismissed = remotePadHintDismissed,
+                                        onDismissRemotePadHint = {
+                                            remotePadHintDismissed = true
+                                            appPrefs.remotePadHintDismissed = true
+                                        },
+                                        onSaveRecentRemoteSearch = { q ->
+                                            val updated = appendRecentSearch(recentRemoteSearches, q)
+                                            recentRemoteSearches = updated
+                                            appPrefs.recentRemoteSearches = updated
+                                        },
+                                        onSetRemoteVolume = onSetRemoteVolume,
+                                        onToggleRemoteMute = onToggleRemoteMute,
+                                        onRemoteStatusClick = {
+                                            handleRemoteStatusTap(
+                                                lastError = lastError,
+                                                hasProfiles = savedProfiles.isNotEmpty(),
+                                                onClearError = { conn.clearError() },
+                                                onOpenMultiPc = { showMultiPcSheet = true },
+                                                onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
+                                            )
+                                        },
+                                        onRemoteSearchOverlayVisibleChange = { isRemoteSearchOverlayOpen = it },
                                     )
                                 }
                             }
@@ -513,7 +553,11 @@ fun NuvioRemoteRoot(
 
                         // Floating bottom glass dock with LiquidDockLens
                         NuvioFloatingBottomDock(
-                            visible = !isScreenImmersive,
+                            visible = shouldShowBottomDock(
+                                isScreenImmersive = isScreenImmersive,
+                                currentRoute = currentRoute,
+                                isRemoteSearchOverlayOpen = isRemoteSearchOverlayOpen,
+                            ),
                             onHeightChange = { bottomDockHeightPx = it },
                         ) {
                             NuvioGlassDock(
@@ -585,29 +629,34 @@ private fun NuvioTopChromeSection(
     onStopPrivateListening: () -> Unit,
 ) {
     val context = LocalContext.current
-    NuvioGlassTopBar(
-        currentRoute = currentRoute,
-        connState = connState,
-        serverState = serverState,
-        appsSubTab = appsSubTab,
-        visibleAppsSubTabs = visibleAppsSubTabs,
-        pingMs = pingMs,
-        isTunnelActive = isTunnelActive,
-        curtainActive = curtainActive,
-        activeMonitor = activeMonitor,
-        onStatusClick = {
-            when {
-                !lastError.isNullOrBlank() -> onClearError()
-                hasSavedProfiles -> onOpenMultiPc()
-                else -> onOpenSettings()
-            }
-        },
-        onSelectNuvioState = onSelectNuvioState,
-        onSelectAppsSubTab = onSelectAppsSubTab,
-        onAltTab = onAltTab,
-        onToggleCurtain = onToggleCurtain,
-        onSelectMonitor = onSelectMonitor,
-    )
+    if (currentRoute !is NuvioRoute.Remote) {
+        NuvioGlassTopBar(
+            currentRoute = currentRoute,
+            connState = connState,
+            serverState = serverState,
+            appsSubTab = appsSubTab,
+            visibleAppsSubTabs = visibleAppsSubTabs,
+            pingMs = pingMs,
+            isTunnelActive = isTunnelActive,
+            curtainActive = curtainActive,
+            activeMonitor = activeMonitor,
+            onStatusClick = {
+                when {
+                    !lastError.isNullOrBlank() -> onClearError()
+                    hasSavedProfiles -> onOpenMultiPc()
+                    else -> onOpenSettings()
+                }
+            },
+            onSelectNuvioState = onSelectNuvioState,
+            onSelectAppsSubTab = onSelectAppsSubTab,
+            onAltTab = onAltTab,
+            onToggleCurtain = onToggleCurtain,
+            onSelectMonitor = onSelectMonitor,
+        )
+    }
+    if (currentRoute is NuvioRoute.Remote && !lastError.isNullOrBlank()) {
+        Spacer(Modifier.height(54.dp))
+    }
     ConnectionErrorBanner(
         error = lastError,
         onDismiss = {
@@ -845,6 +894,7 @@ private fun NuvioRouteHost(
     onOpenCinemaMode: () -> Unit,
     onNavigateTab: (NuvioTab) -> Unit,
     onOpenYouTubeTab: () -> Unit,
+    onOpenAppsSubTab: (AppsSubTab) -> Unit,
     hiddenAppsSubTabs: Set<String>,
     onToggleAppsSubTab: (String, Boolean) -> Unit,
     installedVersion: String,
@@ -852,13 +902,23 @@ private fun NuvioRouteHost(
     onCheckForUpdates: () -> Unit,
     onOpenMultiPc: () -> Unit,
     onProfilesChanged: () -> Unit,
+    activePcName: String,
+    isTunnelActive: Boolean,
+    remoteVolumeHudEvent: RemoteVolumeHudEvent?,
+    recentRemoteSearches: List<String>,
+    remotePadHintDismissed: Boolean,
+    onDismissRemotePadHint: () -> Unit,
+    onSaveRecentRemoteSearch: (String) -> Unit,
+    onSetRemoteVolume: (Int) -> Unit,
+    onToggleRemoteMute: () -> Unit,
+    onRemoteStatusClick: () -> Unit,
+    onRemoteSearchOverlayVisibleChange: (Boolean) -> Unit,
 ) {
     val chromeInsets = LocalNuvioChromeInsets.current
-    val isCockpitRoute = route is NuvioRoute.Remote ||
-        route is NuvioRoute.Trackpad ||
+    val isCockpitRoute = route is NuvioRoute.Trackpad ||
         (route is NuvioRoute.Screen && !isScreenImmersive)
     val routeModifier = when {
-        isScreenImmersive -> Modifier.fillMaxSize()
+        isScreenImmersive || route is NuvioRoute.Remote -> Modifier.fillMaxSize()
         isCockpitRoute ->
             Modifier
                 .fillMaxSize()
@@ -874,9 +934,21 @@ private fun NuvioRouteHost(
     Box(modifier = routeModifier) {
         when (route) {
             NuvioRoute.Remote -> RemoteScreen(
+                connState = connState,
+                activePcName = activePcName,
+                isTunnelActive = isTunnelActive,
                 serverState = serverState,
                 bridge = conn.bridge,
                 textInputFocusTick = textInputFocusTick,
+                volumeHudEvent = remoteVolumeHudEvent,
+                recentSearches = recentRemoteSearches,
+                padHintDismissed = remotePadHintDismissed,
+                onDismissPadHint = onDismissRemotePadHint,
+                onSaveRecentSearch = onSaveRecentRemoteSearch,
+                onSetRemoteVolume = onSetRemoteVolume,
+                onToggleRemoteMute = onToggleRemoteMute,
+                onStatusClick = onRemoteStatusClick,
+                onSearchOverlayVisibleChange = onRemoteSearchOverlayVisibleChange,
                 onNav = { conn.sendNav(it) },
                 onKey = { key ->
                     conn.sendKey(key)
@@ -885,6 +957,7 @@ private fun NuvioRouteHost(
                 onType = { conn.sendType(it) },
                 onSelectState = { conn.sendSetState(it) },
                 onOpenAppsTab = { onNavigateTab(NuvioTab.APPS) },
+                onOpenAppsSubTab = onOpenAppsSubTab,
                 onOpenCinemaMode = onOpenCinemaMode,
                 swipePadMode = remoteSwipeMode,
                 onSwipePadModeChange = onRemoteSwipeModeChange,

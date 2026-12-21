@@ -130,10 +130,10 @@ fun AppsScreen(
     var selectedFilter by rememberSaveable { mutableStateOf("all") }
     var selectedSeries by remember { mutableStateOf<NuvioVideoTitle?>(null) }
     var selectedAlbum by remember { mutableStateOf<NuvioMusicAlbum?>(null) }
-    var sourcesDismissed by remember { mutableStateOf(false) }
+    var awaitingSourcesFromApps by remember { mutableStateOf(false) }
 
     LaunchedEffect(liveSources == null) {
-        if (liveSources == null) sourcesDismissed = false
+        if (liveSources == null) awaitingSourcesFromApps = false
     }
 
     val hasOverlay = listOf(selectedSeries, selectedAlbum, menuSheet, playlistsSheet, recapSheet).any { it != null }
@@ -170,12 +170,16 @@ fun AppsScreen(
                     catalog.requestContinue()
                     catalog.requestLibrary("video")
                 },
-                onResume = { item -> catalog.resume(item.parentId, item.videoId) },
+                onResume = { item ->
+                    awaitingSourcesFromApps = true
+                    catalog.resume(item.parentId, item.videoId)
+                },
                 onOpenTitle = { title ->
                     if (title.contentType.equals("series", ignoreCase = true)) {
                         selectedSeries = title
                         catalog.requestEpisodes(title.contentType, title.id)
                     } else {
+                        awaitingSourcesFromApps = true
                         catalog.openTitle(title.contentType, title.id)
                     }
                 },
@@ -237,6 +241,7 @@ fun AppsScreen(
             onDismissAll = ::dismissOverlays,
             onPlayEpisode = { ep ->
                 selectedSeries?.let { series ->
+                    awaitingSourcesFromApps = true
                     catalog.playEpisode(series.contentType, series.id, ep.videoId)
                 }
                 dismissOverlays()
@@ -272,7 +277,7 @@ fun AppsScreen(
             },
         )
 
-        if (liveSources != null && !sourcesDismissed) {
+        if (liveSources != null && awaitingSourcesFromApps) {
             PlayerOverlaySheetHost(
                 sheet = PlayerSheetType.SOURCES,
                 nowPlaying = null,
@@ -280,13 +285,13 @@ fun AppsScreen(
                 audioTracks = com.nuvio.remote.connection.NuvioTrackList(),
                 sources = liveSources,
                 musicQueue = com.nuvio.remote.connection.NuvioQueueSnapshot(),
-                onDismiss = { sourcesDismissed = true },
+                onDismiss = { awaitingSourcesFromApps = false },
                 onPickSubtitle = {},
                 onPickAudio = {},
                 onRequestSources = { bridge.requestSources(force = true) },
                 onPickSource = { n ->
                     bridge.pickSource(n)
-                    sourcesDismissed = true
+                    awaitingSourcesFromApps = false
                 },
                 onQueueAction = { _, _ -> },
                 onControl = { _, _ -> },
@@ -366,6 +371,7 @@ private fun AppsMiniPlayerDockSlot(
     if (nowPlaying == null) return
     val chrome = LocalNuvioChromeInsets.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val dockAboveNav = (chrome.bottomDockHeight - navBottom).coerceAtLeast(68.dp)
     AppsPersistentMiniPlayer(
         nowPlaying = nowPlaying,
         onPlayPause = onPlayPause,
@@ -374,7 +380,7 @@ private fun AppsMiniPlayerDockSlot(
             start = 16.dp,
             end = 16.dp,
             top = 6.dp,
-            bottom = navBottom + chrome.bottomDockHeight + 6.dp,
+            bottom = dockAboveNav + 6.dp,
         ),
     )
 }

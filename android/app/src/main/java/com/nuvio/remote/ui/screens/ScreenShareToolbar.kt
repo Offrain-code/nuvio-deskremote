@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.runtime.Composable
@@ -103,6 +104,60 @@ private data class PcGridAction(
     val highlighted: Boolean = false,
     val onClick: () -> Unit,
 )
+
+@Composable
+internal fun DiscreetRotateOrientationButton(
+    isLandscape: Boolean,
+    isBackdropLight: Boolean,
+    onToggleOrientation: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val scheme = LocalNuvioColors.current
+    val rotateLabel = if (isLandscape) {
+        l10n("Switch to portrait", "Mudar para vertical")
+    } else {
+        l10n("Switch to landscape", "Mudar para paisagem")
+    }
+
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = rotateLabel
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                if (hapticsEnabled) Haptics.toggle(context)
+                onToggleOrientation()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .nuvioGlass(
+                    shape = CircleShape,
+                    variant = GlassVariant.CLEAR,
+                    isBackdropLight = isBackdropLight,
+                    captureStageBackdrop = false,
+                    resting = true,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            NuvioIcon(
+                imageVector = Icons.Rounded.ScreenRotation,
+                contentDescription = rotateLabel,
+                tint = scheme.clearOverlayText,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
 
 @Composable
 internal fun DiscreetExitFullscreenButton(

@@ -40,12 +40,7 @@ fun polynomialSmin(a: Float, b: Float, k: Float): Float {
  * Strictly isolated to Android 13+ (API 33+) with animations enabled, healthy GPU,
  * and non-low-RAM hardware.
  */
-fun canUseLiquidSplitShader(
-    sdkInt: Int,
-    reducedMotion: Boolean,
-    shaderDisarmed: Boolean,
-    isLowRam: Boolean,
-): Boolean {
+fun canUseLiquidSplitShader(sdkInt: Int, reducedMotion: Boolean, shaderDisarmed: Boolean, isLowRam: Boolean): Boolean {
     if (sdkInt < Build.VERSION_CODES.TIRAMISU) return false
     if (reducedMotion || shaderDisarmed || isLowRam) return false
     return true

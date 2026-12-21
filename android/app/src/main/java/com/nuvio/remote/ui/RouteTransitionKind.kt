@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
@@ -117,9 +119,13 @@ internal fun AnimatedContentTransitionScope<NuvioRoute>.buildRouteContentTransfo
         remoteInNowPlaying = remoteInNowPlaying,
     )
     val pair = if (kind == RouteTransitionKind.LATERAL_PAD_SPLIT) {
-        val enterFade = fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
-        val exitFade = fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
-        enterFade togetherWith exitFade
+        if (reducedMotion) {
+            EnterTransition.None togetherWith ExitTransition.None
+        } else {
+            val enterFade = fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+            val exitFade = fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+            enterFade togetherWith exitFade
+        }
     } else {
         NuvioSemanticMotion.spatialCrossfadeEnter(
             reducedMotion = reducedMotion,

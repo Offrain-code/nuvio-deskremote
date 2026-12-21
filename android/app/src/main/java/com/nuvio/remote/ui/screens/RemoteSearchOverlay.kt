@@ -441,6 +441,12 @@ private fun syncRemoteSearchInput(
     }
 }
 
+private fun volumeHudEnter(reducedMotion: Boolean): EnterTransition =
+    if (reducedMotion) EnterTransition.None else fadeIn() + slideInVertically { -it / 2 }
+
+private fun volumeHudExit(reducedMotion: Boolean): ExitTransition =
+    if (reducedMotion) ExitTransition.None else fadeOut() + slideOutVertically { -it / 2 }
+
 /**
  * Temporary floating Liquid Glass Volume + Mute HUD triggered by physical Android Volume keys
  * on the Remote tab (auto-hides after 2.2s, DESIGN-SPEC §5.22).
@@ -471,8 +477,8 @@ internal fun RemoteVolumeHud(
 
     AnimatedVisibility(
         visible = visible && event != null,
-        enter = fadeIn() + slideInVertically { -it / 2 },
-        exit = fadeOut() + slideOutVertically { -it / 2 },
+        enter = volumeHudEnter(reducedMotion),
+        exit = volumeHudExit(reducedMotion),
         modifier = modifier,
     ) {
         val current = event ?: return@AnimatedVisibility

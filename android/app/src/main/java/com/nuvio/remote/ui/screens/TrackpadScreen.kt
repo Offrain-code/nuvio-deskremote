@@ -3,6 +3,10 @@ package com.nuvio.remote.ui.screens
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,11 +85,13 @@ import com.nuvio.remote.ui.components.RemoteTextInputBar
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
+import com.nuvio.remote.ui.theme.LiquidSplitSdfBridge
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -108,6 +114,9 @@ fun TrackpadScreen(
     onSensitivityChange: (Float) -> Unit = {},
     leftHanded: Boolean = false,
     onLeftHandedChange: (Boolean) -> Unit = {},
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 1f,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -169,6 +178,8 @@ fun TrackpadScreen(
                 sensitivity = sensitivity,
                 dragLocked = gestureDragActive,
                 leftHanded = leftHanded,
+                splitProgress = lateralSplitProgress,
+                padSharedModifier = lateralPadSharedModifier,
                 callbacks = gestureCallbacks,
                 onScroll = { delta ->
                     if (conn.sendMouseScroll(delta) && hapticsEnabled) Haptics.scroll(context)
@@ -183,6 +194,7 @@ fun TrackpadScreen(
                 onClickButton = { btn ->
                     if (conn.sendMouseClick(btn) && hapticsEnabled) Haptics.action(context)
                 },
+                modifier = lateralBottomRowModifier,
             )
         }
 
@@ -255,37 +267,70 @@ private fun TrackpadSurfaceRow(
     sensitivity: Float,
     dragLocked: Boolean,
     leftHanded: Boolean,
+    splitProgress: Float,
+    padSharedModifier: Modifier,
     callbacks: TrackpadGestureCallbacks,
     onScroll: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (leftHanded) {
-            TrackpadScrollRail(
-                onScroll = onScroll,
-                modifier = Modifier
-                    .width(48.dp)
-                    .fillMaxHeight(),
-            )
-        }
-        TrackpadTouchSurface(
-            sensitivity = sensitivity,
-            dragLocked = dragLocked,
-            callbacks = callbacks,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
+    val density = LocalDensity.current
+    val reducedMotion = LocalReducedMotion.current
+    val railWidthPx = with(density) { 48.dp.toPx() }
+    val gapPx = with(density) { 8.dp.toPx() }
+    val cornerPx = with(density) { 22.dp.toPx() }
+    val contentAlpha = NuvioSemanticMotion.incomingContentAlpha(splitProgress, reducedMotion)
+    val contentScale = NuvioSemanticMotion.incomingContentScale(splitProgress, reducedMotion)
+
+    Box(modifier = modifier) {
+        LiquidSplitSdfBridge(
+            progress = splitProgress,
+            railWidthPx = railWidthPx,
+            gapPx = gapPx,
+            leftHanded = leftHanded,
+            cornerRadiusPx = cornerPx,
+            modifier = Modifier.fillMaxSize(),
         )
-        if (!leftHanded) {
-            TrackpadScrollRail(
-                onScroll = onScroll,
-                modifier = Modifier
-                    .width(48.dp)
+
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (leftHanded) {
+                TrackpadScrollRail(
+                    onScroll = onScroll,
+                    modifier = Modifier
+                        .width(48.dp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            alpha = contentAlpha
+                            scaleX = contentScale
+                            scaleY = contentScale
+                        },
+                )
+            }
+            TrackpadTouchSurface(
+                sensitivity = sensitivity,
+                dragLocked = dragLocked,
+                callbacks = callbacks,
+                contentAlpha = contentAlpha,
+                contentScale = contentScale,
+                modifier = padSharedModifier
+                    .weight(1f)
                     .fillMaxHeight(),
             )
+            if (!leftHanded) {
+                TrackpadScrollRail(
+                    onScroll = onScroll,
+                    modifier = Modifier
+                        .width(48.dp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            alpha = contentAlpha
+                            scaleX = contentScale
+                            scaleY = contentScale
+                        },
+                )
+            }
         }
     }
 }
@@ -505,6 +550,8 @@ private fun TrackpadTouchSurface(
     dragLocked: Boolean,
     callbacks: TrackpadGestureCallbacks,
     modifier: Modifier = Modifier,
+    contentAlpha: Float = 1f,
+    contentScale: Float = 1f,
 ) {
     val scheme = LocalNuvioColors.current
     val density = LocalDensity.current
@@ -560,6 +607,11 @@ private fun TrackpadTouchSurface(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .graphicsLayer {
+                    alpha = contentAlpha
+                    scaleX = contentScale
+                    scaleY = contentScale
+                }
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -662,9 +714,13 @@ private fun TrackpadScrollRail(onScroll: (Int) -> Unit, modifier: Modifier = Mod
 }
 
 @Composable
-private fun MouseButtonsRow(dragLocked: Boolean, onClickButton: (MouseButtons) -> Unit) {
+private fun MouseButtonsRow(
+    dragLocked: Boolean,
+    onClickButton: (MouseButtons) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         MouseButtonTile(
@@ -765,6 +821,11 @@ private fun TrackpadToolsDrawer(
     val lang = LocalAppLanguage.current
     val headerShape = RoundedCornerShape(18.dp)
     val stateDesc = if (expanded) l10n("Expanded", "Expandido") else l10n("Collapsed", "Recolhido")
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+        label = "trackpadToolsChevronRotation",
+    )
 
     Column(
         modifier = Modifier
@@ -826,22 +887,40 @@ private fun TrackpadToolsDrawer(
                     color = scheme.textMuted,
                 )
                 NuvioIcon(
-                    imageVector = if (expanded) {
-                        Icons.Rounded.KeyboardArrowUp
-                    } else {
-                        Icons.Rounded.KeyboardArrowDown
-                    },
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
                     tint = scheme.textSecondary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
                 )
             }
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = NuvioMotion.morphEnter(reducedMotion),
-            exit = NuvioMotion.morphExit(reducedMotion),
+            enter = if (reducedMotion) {
+                androidx.compose.animation.EnterTransition.None
+            } else {
+                expandVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeIn(
+                    animationSpec = androidx.compose.animation.core.tween(
+                        NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS,
+                    ),
+                )
+            },
+            exit = if (reducedMotion) {
+                androidx.compose.animation.ExitTransition.None
+            } else {
+                shrinkVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeOut(
+                    animationSpec = androidx.compose.animation.core.tween(
+                        NuvioSemanticMotion.PAD_RECEDE_DURATION_MS,
+                    ),
+                )
+            },
         ) {
             Column(
                 modifier = Modifier

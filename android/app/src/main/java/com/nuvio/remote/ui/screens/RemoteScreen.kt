@@ -2,6 +2,23 @@ package com.nuvio.remote.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,7 +31,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +62,8 @@ import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.NuvioBridgeStateHolder
 import com.nuvio.remote.connection.NuvioBridgeStatus
 import com.nuvio.remote.connection.NuvioScreenState
+import com.nuvio.remote.connection.NuvioWakeInfo
+import com.nuvio.remote.connection.NuvioWakeOnLan
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
@@ -56,9 +75,13 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioChromeInsets
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
-import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val HERO_POSTER_MAX_PX = 640
 private const val ACTIVE_KEYBOARD_CYAN = 0xFF38BDF8
@@ -155,6 +178,7 @@ private fun requestSheetData(bridge: NuvioBridgeStateHolder, target: PlayerSheet
  * Overlay (Keyboard + Voice Search anchored via imePadding()),
  * and floating 2.2s Volume + Mute HUD driven by hardware volume keys.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun RemoteScreen(
     connState: ConnState,
@@ -181,6 +205,12 @@ fun RemoteScreen(
     onOpenCinemaMode: () -> Unit = {},
     swipePadMode: Boolean = true,
     onSwipePadModeChange: (Boolean) -> Unit = {},
+    wakeInfo: NuvioWakeInfo? = null,
+    onReconnect: () -> Unit = {},
+    onNowPlayingVisibleChange: (Boolean) -> Unit = {},
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -203,6 +233,10 @@ fun RemoteScreen(
     val activeMediaKey = nowPlayingMediaKey(nowPlaying)
     val isLiveTv = isLiveTvSession(nowPlaying, liveTvScreen != null)
     val showNowPlaying = shouldAutoShowNowPlaying(nowPlaying, serverState, minimizedMediaKey)
+
+    LaunchedEffect(showNowPlaying) {
+        onNowPlayingVisibleChange(showNowPlaying)
+    }
 
     RemoteScreenEffects(
         activeMediaKey = activeMediaKey,
@@ -242,6 +276,8 @@ fun RemoteScreen(
                 isTunnelActive = isTunnelActive,
                 showMinimize = showNowPlaying,
                 keyboardActive = searchOverlayOpen,
+                wakeInfo = wakeInfo,
+                onReconnect = onReconnect,
                 onMinimize = {
                     if (hapticsEnabled) Haptics.tab(context)
                     minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
@@ -262,48 +298,70 @@ fun RemoteScreen(
                 },
             )
 
-            AnimatedContent(
-                targetState = showNowPlaying,
-                transitionSpec = {
-                    NuvioMotion.morphEnter(reducedMotion) togetherWith NuvioMotion.morphExit(reducedMotion)
-                },
-                label = "remoteLivingState",
+            SharedTransitionLayout(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) { isNowPlayingState ->
-                RemoteBodyContent(
-                    showNowPlaying = isNowPlayingState,
-                    nowPlaying = nowPlaying,
-                    posterBitmap = posterBitmap,
-                    posterColor = posterColor,
-                    bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
-                    isLiveTv = isLiveTv,
-                    activeSheet = activeSheet,
-                    swipePadMode = swipePadMode,
-                    showGestureHint = !padHintDismissed,
-                    onSelectMode = onSwipePadModeChange,
-                    onDismissHint = onDismissPadHint,
-                    onMinimize = {
-                        if (hapticsEnabled) Haptics.tab(context)
-                        minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
-                    },
-                    onExpandPlayer = { minimizedMediaKey = null },
-                    onNav = onNav,
-                    onKey = onKey,
-                    onOpenSearch = { searchOverlayOpen = true },
-                    onOpenAppsTab = onOpenAppsTab,
-                    onOpenAppsSubTab = onOpenAppsSubTab,
-                    onSeekTo = { bridge.seekTo(it) },
-                    onControl = { action, value -> bridge.sendControl(action, value) },
-                    onOpenSheet = { target ->
-                        if (target == PlayerSheetType.SOURCES) {
-                            bridge.requestSources(force = true)
+            ) {
+                val playerBoundsTransform = remember(reducedMotion) {
+                    BoundsTransform { _, _ -> NuvioSemanticMotion.liquidSpringDefault(reducedMotion) }
+                }
+                AnimatedContent(
+                    targetState = showNowPlaying,
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            (EnterTransition.None togetherWith ExitTransition.None)
+                                .using(SizeTransform(clip = false))
                         } else {
-                            requestSheetData(bridge, target)
+                            (
+                                fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) togetherWith
+                                    fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+                                ).using(SizeTransform(clip = false))
                         }
-                        activeSheet = target
                     },
-                    onOpenCinemaMode = onOpenCinemaMode,
-                )
+                    label = "remoteLivingState",
+                    modifier = Modifier.fillMaxSize(),
+                ) { isNowPlayingState ->
+                    RemoteBodyContent(
+                        showNowPlaying = isNowPlayingState,
+                        nowPlaying = nowPlaying,
+                        posterBitmap = posterBitmap,
+                        posterColor = posterColor,
+                        bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
+                        isLiveTv = isLiveTv,
+                        activeSheet = activeSheet,
+                        swipePadMode = swipePadMode,
+                        showGestureHint = !padHintDismissed,
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = this@AnimatedContent,
+                        playerBoundsTransform = playerBoundsTransform,
+                        reducedMotion = reducedMotion,
+                        lateralPadSharedModifier = lateralPadSharedModifier,
+                        lateralBottomRowModifier = lateralBottomRowModifier,
+                        lateralSplitProgress = lateralSplitProgress,
+                        onSelectMode = onSwipePadModeChange,
+                        onDismissHint = onDismissPadHint,
+                        onMinimize = {
+                            if (hapticsEnabled) Haptics.tab(context)
+                            minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
+                        },
+                        onExpandPlayer = { minimizedMediaKey = null },
+                        onNav = onNav,
+                        onKey = onKey,
+                        onOpenSearch = { searchOverlayOpen = true },
+                        onOpenAppsTab = onOpenAppsTab,
+                        onOpenAppsSubTab = onOpenAppsSubTab,
+                        onSeekTo = { bridge.seekTo(it) },
+                        onControl = { action, value -> bridge.sendControl(action, value) },
+                        onOpenSheet = { target ->
+                            if (target == PlayerSheetType.SOURCES) {
+                                bridge.requestSources(force = true)
+                            } else {
+                                requestSheetData(bridge, target)
+                            }
+                            activeSheet = target
+                        },
+                        onOpenCinemaMode = onOpenCinemaMode,
+                    )
+                }
             }
         }
 
@@ -385,6 +443,7 @@ private fun RemoteScreenEffects(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RemoteBodyContent(
     showNowPlaying: Boolean,
@@ -396,6 +455,13 @@ private fun RemoteBodyContent(
     activeSheet: PlayerSheetType,
     swipePadMode: Boolean,
     showGestureHint: Boolean,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    playerBoundsTransform: BoundsTransform,
+    reducedMotion: Boolean,
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 0f,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onMinimize: () -> Unit,
@@ -426,6 +492,9 @@ private fun RemoteBodyContent(
             onControl = onControl,
             onOpenSheet = onOpenSheet,
             onOpenCinemaMode = onOpenCinemaMode,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            playerBoundsTransform = playerBoundsTransform,
         )
     } else {
         RemoteNavigationState(
@@ -433,6 +502,13 @@ private fun RemoteBodyContent(
             showGestureHint = showGestureHint,
             nowPlaying = nowPlaying,
             isLiveTv = isLiveTv,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            playerBoundsTransform = playerBoundsTransform,
+            reducedMotion = reducedMotion,
+            lateralPadSharedModifier = lateralPadSharedModifier,
+            lateralBottomRowModifier = lateralBottomRowModifier,
+            lateralSplitProgress = lateralSplitProgress,
             onSelectMode = onSelectMode,
             onDismissHint = onDismissHint,
             onNav = onNav,
@@ -445,12 +521,20 @@ private fun RemoteBodyContent(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RemoteNavigationState(
     swipePadMode: Boolean,
     showGestureHint: Boolean,
     nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
     isLiveTv: Boolean,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    playerBoundsTransform: BoundsTransform,
+    reducedMotion: Boolean,
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 0f,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onNav: (String) -> Unit,
@@ -460,6 +544,25 @@ private fun RemoteNavigationState(
     onOpenAppsSubTab: (com.nuvio.remote.connection.AppsSubTab) -> Unit,
     onExpandPlayer: () -> Unit,
 ) {
+    val recedeModifier = if (reducedMotion) {
+        Modifier
+    } else {
+        with(animatedVisibilityScope) {
+            Modifier.animateEnterExit(
+                enter = fadeIn(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS)) +
+                    scaleIn(
+                        animationSpec = tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS),
+                        initialScale = NuvioSemanticMotion.PAD_RECEDE_SCALE,
+                    ),
+                exit = fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS)) +
+                    scaleOut(
+                        animationSpec = tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS),
+                        targetScale = NuvioSemanticMotion.PAD_RECEDE_SCALE,
+                    ),
+            )
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -470,8 +573,11 @@ private fun RemoteNavigationState(
             onNav = onNav,
             onOpenSearch = onOpenSearch,
             onOpenAppsSubTab = onOpenAppsSubTab,
+            modifier = recedeModifier,
         )
 
+        val padContentAlpha = NuvioSemanticMotion.outgoingContentAlpha(lateralSplitProgress, reducedMotion)
+        val padContentScale = NuvioSemanticMotion.outgoingContentScale(lateralSplitProgress, reducedMotion)
         RemoteNavigationPad(
             swipeMode = swipePadMode,
             showGestureHint = showGestureHint,
@@ -480,13 +586,19 @@ private fun RemoteNavigationState(
             onOk = { onNav("ok") },
             onInfo = { onKey("I") },
             onDismissHint = onDismissHint,
-            modifier = Modifier.weight(1f),
+            contentAlpha = padContentAlpha,
+            contentScale = padContentScale,
+            modifier = Modifier
+                .weight(1f)
+                .then(lateralPadSharedModifier)
+                .then(recedeModifier),
         )
 
         RemoteBackHomeRow(
             onBack = { onNav("back") },
             onHome = { onKey("H") },
             onLongPressHome = onOpenAppsTab,
+            modifier = lateralBottomRowModifier.then(recedeModifier),
         )
 
         when {
@@ -494,15 +606,37 @@ private fun RemoteNavigationState(
                 onChannelDown = { onKey("PageDown") },
                 onOpenGuide = { onNav("live") },
                 onChannelUp = { onKey("PageUp") },
+                modifier = recedeModifier,
             )
-            nowPlaying != null -> RemoteMiniPlayerBar(
-                nowPlaying = nowPlaying,
-                onPlayPause = { onKey("Space") },
-                onExpand = onExpandPlayer,
-            )
+            nowPlaying != null -> {
+                val (containerHeroMod, artHeroMod) = with(sharedTransitionScope) {
+                    val container = Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_CONTAINER_KEY),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = playerBoundsTransform,
+                        resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
+                    )
+                    val art = Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_ARTWORK_KEY),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = playerBoundsTransform,
+                    )
+                    container to art
+                }
+                RemoteMiniPlayerBar(
+                    nowPlaying = nowPlaying,
+                    onPlayPause = { onKey("Space") },
+                    onExpand = onExpandPlayer,
+                    artModifier = artHeroMod,
+                    modifier = containerHeroMod,
+                )
+            }
         }
     }
 }
+
+internal const val REMOTE_PLAYER_CONTAINER_KEY = "remote_player_container"
+internal const val REMOTE_PLAYER_ARTWORK_KEY = "remote_player_artwork"
 
 @Composable
 private fun RemoteMinimalTopBar(
@@ -511,27 +645,20 @@ private fun RemoteMinimalTopBar(
     isTunnelActive: Boolean,
     showMinimize: Boolean,
     keyboardActive: Boolean,
+    wakeInfo: NuvioWakeInfo?,
+    onReconnect: () -> Unit,
     onMinimize: () -> Unit,
     onStatusClick: () -> Unit,
     onToggleKeyboard: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
-    val scheme = LocalNuvioColors.current
-    val statusText = when (connState) {
-        is ConnState.Connected -> {
-            val net = if (isTunnelActive) "4G/5G" else "Wi-Fi"
-            "$activePcName ($net)"
-        }
-        is ConnState.Connecting -> l10n("Connecting…", "Conectando…")
-        is ConnState.Failed -> l10n("Disconnected", "Desconectado")
-        is ConnState.Disconnected -> l10n("Offline", "Offline")
-    }
+    val reducedMotion = LocalReducedMotion.current
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .padding(horizontal = 14.dp),
+            .defaultMinSize(minHeight = 54.dp)
+            .padding(horizontal = 14.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -548,44 +675,201 @@ private fun RemoteMinimalTopBar(
                     onClick = onMinimize,
                 )
             }
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onStatusClick,
-                    )
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            AnimatedVisibility(
+                visible = !showMinimize,
+                enter = if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    expandVertically(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+                },
+                exit = if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    shrinkVertically(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+                },
             ) {
-                StatusLed(connState = connState)
-                NuvioText(
-                    text = statusText,
-                    style = NuvioTypography.KeyLabelPrimary,
-                    color = scheme.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                RemoteDynamicIslandStatusPill(
+                    connState = connState,
+                    activePcName = activePcName,
+                    isTunnelActive = isTunnelActive,
+                    wakeInfo = wakeInfo,
+                    onStatusClick = onStatusClick,
+                    onReconnect = onReconnect,
                 )
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        AnimatedVisibility(
+            visible = showMinimize || connState is ConnState.Connected,
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) +
+                    scaleIn(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        initialScale = 0.92f,
+                    )
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS)) +
+                    scaleOut(
+                        animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                        targetScale = 0.92f,
+                    )
+            },
         ) {
-            TopBarGlassIconButton(
-                icon = Icons.Rounded.Keyboard,
-                description = l10n("Keyboard & voice search", "Teclado e busca por voz"),
-                active = keyboardActive,
-                onClick = onToggleKeyboard,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TopBarGlassIconButton(
+                    icon = Icons.Rounded.Keyboard,
+                    description = l10n("Keyboard & voice search", "Teclado e busca por voz"),
+                    active = keyboardActive,
+                    onClick = onToggleKeyboard,
+                )
+                TopBarGlassIconButton(
+                    icon = Icons.Rounded.Fullscreen,
+                    description = l10n("Fullscreen", "Tela cheia"),
+                    active = false,
+                    onClick = onFullscreen,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteDynamicIslandStatusPill(
+    connState: ConnState,
+    activePcName: String,
+    isTunnelActive: Boolean,
+    wakeInfo: NuvioWakeInfo?,
+    onStatusClick: () -> Unit,
+    onReconnect: () -> Unit,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
+    val scheme = LocalNuvioColors.current
+    val scope = rememberCoroutineScope()
+    var waking by remember { mutableStateOf(false) }
+    var wakeSent by remember { mutableStateOf(false) }
+    val isOffline = connState !is ConnState.Connected
+    val statusText = when {
+        wakeSent -> l10n("Wake sent", "WoL enviado")
+        connState is ConnState.Connected -> {
+            val net = if (isTunnelActive) "4G/5G" else "Wi-Fi"
+            "$activePcName ($net)"
+        }
+        connState is ConnState.Connecting -> l10n("Connecting…", "Conectando…")
+        else -> l10n("Offline…", "Sem conexão…")
+    }
+
+    Row(
+        modifier = Modifier
+            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
+            .defaultMinSize(minHeight = 48.dp)
+            .nuvioGlass(
+                shape = CircleShape,
+                variant = GlassVariant.REGULAR,
+                accentTint = if (isOffline) scheme.statusWarning else Color.Unspecified,
             )
-            TopBarGlassIconButton(
-                icon = Icons.Rounded.Fullscreen,
-                description = l10n("Fullscreen", "Tela cheia"),
-                active = false,
-                onClick = onFullscreen,
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onStatusClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        StatusLed(connState = connState)
+        AnimatedContent(
+            targetState = statusText,
+            transitionSpec = {
+                if (reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(tween(160)) togetherWith fadeOut(tween(120))
+                }
+            },
+            label = "dynamicIslandStatusText",
+            modifier = Modifier.weight(1f, fill = false),
+        ) { animatedStatus ->
+            NuvioText(
+                text = animatedStatus,
+                style = NuvioTypography.KeyLabelCompact,
+                color = scheme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
+            DynamicIslandActionChip(
+                label = if (waking) "…" else l10n("Wake", "Acordar PC"),
+                onClick = {
+                    if (waking) return@DynamicIslandActionChip
+                    if (hapticsEnabled) Haptics.action(context)
+                    waking = true
+                    scope.launch {
+                        val sent = withContext(Dispatchers.IO) { NuvioWakeOnLan.sendWake(wakeInfo) }
+                        waking = false
+                        wakeSent = sent
+                        if (sent) {
+                            delay(2_500L)
+                            wakeSent = false
+                        }
+                    }
+                },
+            )
+        }
+        if (isOffline) {
+            DynamicIslandActionChip(
+                label = l10n("Retry", "Reconectar"),
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onReconnect()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DynamicIslandActionChip(label: String, onClick: () -> Unit) {
+    val scheme = LocalNuvioColors.current
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 30.dp)
+                .clip(CircleShape)
+                .background(scheme.pillActiveBgTop)
+                .border(1.dp, scheme.pillActiveBorder, CircleShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            NuvioText(
+                text = label,
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.pillActiveFg,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }

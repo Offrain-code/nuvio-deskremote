@@ -4,6 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +35,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Wifi
@@ -45,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,8 +89,8 @@ import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
-import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
@@ -783,6 +791,11 @@ private fun CollapsibleSettingsSection(
     val scheme = LocalNuvioColors.current
     val reducedMotion = LocalReducedMotion.current
     val shape = RoundedCornerShape(NuvioRadius.lg)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+        label = "settingsSectionChevronRotation",
+    )
 
     Column(
         modifier = Modifier
@@ -819,17 +832,31 @@ private fun CollapsibleSettingsSection(
                 )
             }
             NuvioIcon(
-                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                imageVector = Icons.Rounded.ExpandMore,
                 contentDescription = if (expanded) l10n("Collapse", "Recolher") else l10n("Expand", "Expandir"),
                 tint = scheme.textSecondary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
             )
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = NuvioMotion.morphEnter(reducedMotion),
-            exit = NuvioMotion.morphExit(reducedMotion),
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                expandVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                shrinkVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+            },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 content()
@@ -1126,6 +1153,11 @@ private fun AdvancedConnectionDrawer(
     val reducedMotion = LocalReducedMotion.current
     var confirmingUnpair by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(NuvioRadius.lg)
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+        label = "advancedConnectionChevronRotation",
+    )
 
     Column(
         modifier = Modifier
@@ -1163,17 +1195,31 @@ private fun AdvancedConnectionDrawer(
                 )
             }
             NuvioIcon(
-                imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                imageVector = Icons.Rounded.ExpandMore,
                 contentDescription = if (expanded) l10n("Collapse", "Recolher") else l10n("Expand", "Expandir"),
                 tint = scheme.textSecondary,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
             )
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = NuvioMotion.morphEnter(reducedMotion),
-            exit = NuvioMotion.morphExit(reducedMotion),
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                expandVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                shrinkVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+            },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Block 1: Local Wi-Fi address

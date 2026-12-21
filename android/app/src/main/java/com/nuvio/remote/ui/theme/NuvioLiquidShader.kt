@@ -237,14 +237,64 @@ half4 main(float2 fragCoord) {
 }
 """
 
+    /**
+     * Isolated lateral split SDF shader (v1.2.0): polynomial smooth-union (`smin`)
+     * used exclusively for the background container bridge during Remote Pad <-> Trackpad split.
+     */
+    const val SOURCE_SPLIT_SDF: String = """
+uniform float2 iResolution;
+uniform float4 uMainRect;
+uniform float4 uRailRect;
+uniform float uCornerRadius;
+uniform float uBlendK;
+uniform float4 uFillColor;
+uniform float4 uBorderColor;
+
+float sdfBox(float2 p, float4 rect, float r) {
+    float2 halfSize = max(rect.zw, float2(1.0));
+    float cr = clamp(r, 1.0, min(halfSize.x, halfSize.y));
+    float2 q = abs(p - rect.xy) - halfSize + cr;
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - cr;
+}
+
+float smin(float a, float b, float k) {
+    if (k <= 0.001) return min(a, b);
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+half4 main(float2 fragCoord) {
+    float dMain = sdfBox(fragCoord, uMainRect, uCornerRadius);
+    float dRail = sdfBox(fragCoord, uRailRect, min(uCornerRadius, uRailRect.z));
+    float d = smin(dMain, dRail, uBlendK);
+    float aa = 1.0 - smoothstep(-0.75, 0.75, d);
+    if (aa <= 0.001) {
+        return half4(0.0);
+    }
+    float borderMask = smoothstep(-2.0, -0.5, d) * (1.0 - smoothstep(-0.2, 0.8, d));
+    half3 col = mix(half3(uFillColor.rgb), half3(uBorderColor.rgb), half(borderMask * uBorderColor.a));
+    half alpha = half(max(uFillColor.a, borderMask * uBorderColor.a) * aa);
+    return half4(col * alpha, alpha);
+}
+"""
+
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun warmUp() {
         runCatching {
             RuntimeShader(SOURCE_SINGLE_ONE)
             RuntimeShader(SOURCE_BLEND_GROUP)
+            RuntimeShader(SOURCE_SPLIT_SDF)
         }.onFailure {
             GlassPerformanceGuard.disarmShaders()
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun createSplitSdfShader(): RuntimeShader? {
+        if (GlassPerformanceGuard.shaderDisarmedForSession) return null
+        return runCatching { RuntimeShader(SOURCE_SPLIT_SDF) }
+            .onFailure { GlassPerformanceGuard.disarmShaders() }
+            .getOrNull()
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)

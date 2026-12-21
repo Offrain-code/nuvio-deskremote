@@ -284,6 +284,7 @@ fun accentForScreen(state: NuvioScreenState): StateAccent {
 object NuvioMotion {
     const val ENTER_DURATION_MS = 300
     const val EXIT_DURATION_MS = 260
+    const val SPATIAL_CROSSFADE_DURATION_MS = NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS
     const val SILK_DRIFT_CYCLE_MS = 18_000
 
     /** Interruptible spatial spring for sheets, tabs, and sharedBounds morphing. */

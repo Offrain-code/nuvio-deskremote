@@ -2,8 +2,13 @@ package com.nuvio.remote.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -72,7 +77,9 @@ import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import kotlinx.coroutines.delay
@@ -97,6 +104,7 @@ internal fun RemoteSearchOverlay(
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -147,8 +155,16 @@ internal fun RemoteSearchOverlay(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = if (reducedMotion) {
+            EnterTransition.None
+        } else {
+            fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+        },
+        exit = if (reducedMotion) {
+            ExitTransition.None
+        } else {
+            fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+        },
         modifier = modifier.fillMaxSize(),
     ) {
         Box(
@@ -167,6 +183,24 @@ internal fun RemoteSearchOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .animateEnterExit(
+                        enter = if (reducedMotion) {
+                            EnterTransition.None
+                        } else {
+                            slideInVertically(
+                                animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                                initialOffsetY = { it / 2 },
+                            )
+                        },
+                        exit = if (reducedMotion) {
+                            ExitTransition.None
+                        } else {
+                            slideOutVertically(
+                                animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                                targetOffsetY = { it / 2 },
+                            )
+                        },
+                    )
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .nuvioGlass(
@@ -257,7 +291,7 @@ private fun RecentSearchChip(label: String, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = 40.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -409,6 +443,22 @@ private fun syncRemoteSearchInput(
     }
 }
 
+private fun volumeHudEnter(reducedMotion: Boolean): EnterTransition = if (reducedMotion) {
+    EnterTransition.None
+} else {
+    fadeIn(tween(180)) +
+        slideInVertically(NuvioSemanticMotion.liquidSpringDefault(false)) { -it / 2 } +
+        scaleIn(NuvioSemanticMotion.liquidSpringDefault(false), initialScale = 0.96f)
+}
+
+private fun volumeHudExit(reducedMotion: Boolean): ExitTransition = if (reducedMotion) {
+    ExitTransition.None
+} else {
+    fadeOut(tween(160)) +
+        slideOutVertically(NuvioSemanticMotion.liquidSpringDefault(false)) { -it / 2 } +
+        scaleOut(NuvioSemanticMotion.liquidSpringDefault(false), targetScale = 0.96f)
+}
+
 /**
  * Temporary floating Liquid Glass Volume + Mute HUD triggered by physical Android Volume keys
  * on the Remote tab (auto-hides after 2.2s, DESIGN-SPEC §5.22).
@@ -422,6 +472,7 @@ internal fun RemoteVolumeHud(
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
     var visible by remember { mutableStateOf(false) }
     var interactionTick by remember { mutableLongStateOf(0L) }
@@ -438,8 +489,8 @@ internal fun RemoteVolumeHud(
 
     AnimatedVisibility(
         visible = visible && event != null,
-        enter = fadeIn() + slideInVertically { -it / 2 },
-        exit = fadeOut() + slideOutVertically { -it / 2 },
+        enter = volumeHudEnter(reducedMotion),
+        exit = volumeHudExit(reducedMotion),
         modifier = modifier,
     ) {
         val current = event ?: return@AnimatedVisibility

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -65,12 +66,14 @@ class DampedDockDragState(
 ) {
     private val indexAnim = Animatable(initialIndex.toFloat())
     private val pressAnim = Animatable(0f)
+    private val stretchAnim = Animatable(0f)
     private var lastDragFraction: Float = initialIndex.toFloat()
+    private var dragStretch by mutableFloatStateOf(0f)
 
     var isDragging by mutableStateOf(false)
         private set
-    var velocityStretch by mutableFloatStateOf(0f)
-        private set
+    val velocityStretch: Float
+        get() = if (isDragging) dragStretch else stretchAnim.value
     var touchLocal by mutableStateOf(Offset(-1000f, -1000f))
         private set
 
@@ -84,10 +87,28 @@ class DampedDockDragState(
     fun syncSelectedIndex(index: Int, reducedMotion: Boolean) {
         if (isDragging) return
         val target = index.coerceIn(0, tabCount - 1).toFloat()
+        val distance = abs(target - indexAnim.value)
         lastDragFraction = target
         if (abs(indexAnim.targetValue - target) < 0.001f) return
+        val impulse = if (!reducedMotion && distance > 0.05f) {
+            (distance * 0.09f).coerceIn(0f, MAX_VELOCITY_STRETCH)
+        } else {
+            0f
+        }
         scope.launch {
-            indexAnim.animateTo(target, NuvioMotion.liquidSlideBounceSpring(reducedMotion))
+            coroutineScope {
+                launch {
+                    indexAnim.animateTo(target, NuvioSemanticMotion.liquidSpringElastic(reducedMotion))
+                }
+                launch {
+                    if (impulse > 0f) {
+                        stretchAnim.snapTo(impulse)
+                        stretchAnim.animateTo(0f, NuvioSemanticMotion.liquidSpringDefault(false))
+                    } else {
+                        stretchAnim.snapTo(0f)
+                    }
+                }
+            }
         }
     }
 
@@ -119,7 +140,7 @@ class DampedDockDragState(
             scope.launch {
                 indexAnim.animateTo(frac, NuvioMotion.liquidDragFollowSpring(reducedMotion))
             }
-            velocityStretch = if (reducedMotion) {
+            dragStretch = if (reducedMotion) {
                 0f
             } else {
                 (abs(deltaX) / (slotWidthPx * 0.65f)).coerceIn(0f, MAX_VELOCITY_STRETCH)
@@ -128,12 +149,25 @@ class DampedDockDragState(
     }
 
     fun endDrag(reducedMotion: Boolean): Int {
+        val releaseStretch = if (reducedMotion) 0f else dragStretch
         isDragging = false
-        velocityStretch = 0f
+        dragStretch = 0f
         val targetIdx = lastDragFraction.roundToInt().coerceIn(0, tabCount - 1)
         lastDragFraction = targetIdx.toFloat()
         scope.launch {
-            indexAnim.animateTo(targetIdx.toFloat(), NuvioMotion.liquidSlideBounceSpring(reducedMotion))
+            coroutineScope {
+                launch {
+                    indexAnim.animateTo(targetIdx.toFloat(), NuvioSemanticMotion.liquidSpringElastic(reducedMotion))
+                }
+                launch {
+                    if (releaseStretch > 0f) {
+                        stretchAnim.snapTo(releaseStretch)
+                        stretchAnim.animateTo(0f, NuvioSemanticMotion.liquidSpringDefault(false))
+                    } else {
+                        stretchAnim.snapTo(0f)
+                    }
+                }
+            }
         }
         scope.launch {
             pressAnim.animateTo(

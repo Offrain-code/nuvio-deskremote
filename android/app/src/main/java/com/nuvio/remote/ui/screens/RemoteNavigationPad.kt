@@ -1,6 +1,7 @@
 package com.nuvio.remote.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -12,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -90,6 +92,7 @@ import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.nuvioGlassPress
@@ -100,6 +103,22 @@ import kotlinx.coroutines.launch
 private const val QUADRANT_REPEAT_INITIAL_MS = 320L
 private const val QUADRANT_REPEAT_INTERVAL_MS = 110L
 private const val MINI_POSTER_MAX_PX = 128
+internal const val MINI_PLAYER_SWIPE_EXPAND_DP = 36
+internal const val MINI_PLAYER_MAX_DRAG_UP_DP = 18
+
+internal fun shouldExpandMiniPlayerOnDrag(accumulatedDragY: Float, thresholdPx: Float): Boolean =
+    thresholdPx > 0f && -accumulatedDragY >= thresholdPx
+
+internal fun dampedMiniPlayerDragOffsetPx(
+    accumulatedDragY: Float,
+    maxOffsetUpPx: Float,
+    reducedMotion: Boolean,
+): Float {
+    if (reducedMotion || maxOffsetUpPx <= 0f || accumulatedDragY >= 0f) return 0f
+    val distance = -accumulatedDragY
+    val damped = maxOffsetUpPx * (distance / (distance + maxOffsetUpPx))
+    return -damped.coerceIn(0f, maxOffsetUpPx)
+}
 
 private data class RemoteModuleShortcut(
     val label: String,
@@ -239,9 +258,19 @@ internal fun RemoteNavigationPad(
     onInfo: () -> Unit,
     onDismissHint: () -> Unit,
     modifier: Modifier = Modifier,
+    contentAlpha: Float = 1f,
+    contentScale: Float = 1f,
 ) {
     val reducedMotion = LocalReducedMotion.current
     val padShape = RoundedCornerShape(NuvioRadius.xl)
+    val safeContentScale = if (reducedMotion) {
+        1f
+    } else {
+        contentScale.coerceIn(
+            NuvioSemanticMotion.CONTENT_MIN_SCALE,
+            1f,
+        )
+    }
 
     Box(
         modifier = modifier
@@ -249,46 +278,56 @@ internal fun RemoteNavigationPad(
             .nuvioGlass(shape = padShape, variant = GlassVariant.REGULAR, elevated = true)
             .clip(padShape),
     ) {
-        AnimatedContent(
-            targetState = swipeMode,
-            transitionSpec = {
-                NuvioMotion.morphEnter(reducedMotion) togetherWith NuvioMotion.morphExit(reducedMotion)
-            },
-            label = "remotePadMode",
-            modifier = Modifier.fillMaxSize(),
-        ) { isGestures ->
-            if (isGestures) {
-                GesturePadSurface(
-                    showHint = showGestureHint,
-                    onDirection = {
-                        onDismissHint()
-                        onDirection(it)
-                    },
-                    onOk = {
-                        onDismissHint()
-                        onOk()
-                    },
-                    onInfo = {
-                        onDismissHint()
-                        onInfo()
-                    },
-                )
-            } else {
-                ArrowsQuadrantPadSurface(
-                    onDirection = onDirection,
-                    onOk = onOk,
-                    onInfo = onInfo,
-                )
-            }
-        }
-
-        PadModeToggleButton(
-            swipeMode = swipeMode,
-            onToggle = { onSelectMode(!swipeMode) },
+        Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 6.dp, end = 6.dp),
-        )
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = contentAlpha.coerceIn(0f, 1f)
+                    scaleX = safeContentScale
+                    scaleY = safeContentScale
+                },
+        ) {
+            AnimatedContent(
+                targetState = swipeMode,
+                transitionSpec = {
+                    NuvioMotion.morphEnter(reducedMotion) togetherWith NuvioMotion.morphExit(reducedMotion)
+                },
+                label = "remotePadMode",
+                modifier = Modifier.fillMaxSize(),
+            ) { isGestures ->
+                if (isGestures) {
+                    GesturePadSurface(
+                        showHint = showGestureHint,
+                        onDirection = {
+                            onDismissHint()
+                            onDirection(it)
+                        },
+                        onOk = {
+                            onDismissHint()
+                            onOk()
+                        },
+                        onInfo = {
+                            onDismissHint()
+                            onInfo()
+                        },
+                    )
+                } else {
+                    ArrowsQuadrantPadSurface(
+                        onDirection = onDirection,
+                        onOk = onOk,
+                        onInfo = onInfo,
+                    )
+                }
+            }
+
+            PadModeToggleButton(
+                swipeMode = swipeMode,
+                onToggle = { onSelectMode(!swipeMode) },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 6.dp),
+            )
+        }
     }
 }
 
@@ -653,10 +692,17 @@ internal fun RemoteMiniPlayerBar(
     onPlayPause: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    artModifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
+    val scope = rememberCoroutineScope()
+    val dragOffsetY = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { MINI_PLAYER_SWIPE_EXPAND_DP.dp.toPx() }
+    val maxDragUpPx = with(density) { MINI_PLAYER_MAX_DRAG_UP_DP.dp.toPx() }
     val art = rememberRemoteBitmap(nowPlaying.imageUrl, maxDimensionPx = MINI_POSTER_MAX_PX)
     val label = listOfNotNull(
         nowPlaying.title.takeIf { it.isNotBlank() },
@@ -667,9 +713,47 @@ internal fun RemoteMiniPlayerBar(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
+            .graphicsLayer {
+                translationY = if (reducedMotion) 0f else dragOffsetY.value
+            }
             .clip(RoundedCornerShape(NuvioRadius.lg))
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
+            .pointerInput(onExpand, swipeThresholdPx, maxDragUpPx, reducedMotion, hapticsEnabled) {
+                var accumY = 0f
+                var triggered = false
+                val settleBack = {
+                    accumY = 0f
+                    if (!triggered) {
+                        scope.launch {
+                            dragOffsetY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+                            )
+                        }
+                    }
+                }
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        accumY = 0f
+                        triggered = false
+                    },
+                    onDragEnd = { settleBack() },
+                    onDragCancel = { settleBack() },
+                ) { change, dragAmount ->
+                    if (triggered) return@detectVerticalDragGestures
+                    change.consume()
+                    accumY = (accumY + dragAmount).coerceAtMost(0f)
+                    if (dragAmount < 0f && shouldExpandMiniPlayerOnDrag(accumY, swipeThresholdPx)) {
+                        triggered = true
+                        if (hapticsEnabled) Haptics.tab(context)
+                        onExpand()
+                    } else if (!reducedMotion) {
+                        val offset = dampedMiniPlayerDragOffsetPx(accumY, maxDragUpPx, reducedMotion = false)
+                        scope.launch { dragOffsetY.snapTo(offset) }
+                    }
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -677,12 +761,12 @@ internal fun RemoteMiniPlayerBar(
                 if (hapticsEnabled) Haptics.tab(context)
                 onExpand()
             }
-            .padding(start = 8.dp, end = 6.dp),
+            .padding(start = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            modifier = Modifier
+            modifier = artModifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(NuvioRadius.xs))
                 .background(scheme.contentCellSurface),
@@ -736,7 +820,7 @@ internal fun RemoteMiniPlayerBar(
 
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

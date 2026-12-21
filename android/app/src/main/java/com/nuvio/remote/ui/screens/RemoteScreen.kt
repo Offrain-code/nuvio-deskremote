@@ -2,6 +2,19 @@ package com.nuvio.remote.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,7 +69,7 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioChromeInsets
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
-import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 
@@ -155,6 +168,7 @@ private fun requestSheetData(bridge: NuvioBridgeStateHolder, target: PlayerSheet
  * Overlay (Keyboard + Voice Search anchored via imePadding()),
  * and floating 2.2s Volume + Mute HUD driven by hardware volume keys.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun RemoteScreen(
     connState: ConnState,
@@ -262,48 +276,67 @@ fun RemoteScreen(
                 },
             )
 
-            AnimatedContent(
-                targetState = showNowPlaying,
-                transitionSpec = {
-                    NuvioMotion.morphEnter(reducedMotion) togetherWith NuvioMotion.morphExit(reducedMotion)
-                },
-                label = "remoteLivingState",
+            SharedTransitionLayout(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) { isNowPlayingState ->
-                RemoteBodyContent(
-                    showNowPlaying = isNowPlayingState,
-                    nowPlaying = nowPlaying,
-                    posterBitmap = posterBitmap,
-                    posterColor = posterColor,
-                    bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
-                    isLiveTv = isLiveTv,
-                    activeSheet = activeSheet,
-                    swipePadMode = swipePadMode,
-                    showGestureHint = !padHintDismissed,
-                    onSelectMode = onSwipePadModeChange,
-                    onDismissHint = onDismissPadHint,
-                    onMinimize = {
-                        if (hapticsEnabled) Haptics.tab(context)
-                        minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
-                    },
-                    onExpandPlayer = { minimizedMediaKey = null },
-                    onNav = onNav,
-                    onKey = onKey,
-                    onOpenSearch = { searchOverlayOpen = true },
-                    onOpenAppsTab = onOpenAppsTab,
-                    onOpenAppsSubTab = onOpenAppsSubTab,
-                    onSeekTo = { bridge.seekTo(it) },
-                    onControl = { action, value -> bridge.sendControl(action, value) },
-                    onOpenSheet = { target ->
-                        if (target == PlayerSheetType.SOURCES) {
-                            bridge.requestSources(force = true)
+            ) {
+                val playerBoundsTransform = remember(reducedMotion) {
+                    BoundsTransform { _, _ -> NuvioSemanticMotion.liquidSpringDefault(reducedMotion) }
+                }
+                AnimatedContent(
+                    targetState = showNowPlaying,
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            (EnterTransition.None togetherWith ExitTransition.None)
+                                .using(SizeTransform(clip = false))
                         } else {
-                            requestSheetData(bridge, target)
+                            (
+                                fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) togetherWith
+                                    fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+                                ).using(SizeTransform(clip = false))
                         }
-                        activeSheet = target
                     },
-                    onOpenCinemaMode = onOpenCinemaMode,
-                )
+                    label = "remoteLivingState",
+                    modifier = Modifier.fillMaxSize(),
+                ) { isNowPlayingState ->
+                    RemoteBodyContent(
+                        showNowPlaying = isNowPlayingState,
+                        nowPlaying = nowPlaying,
+                        posterBitmap = posterBitmap,
+                        posterColor = posterColor,
+                        bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
+                        isLiveTv = isLiveTv,
+                        activeSheet = activeSheet,
+                        swipePadMode = swipePadMode,
+                        showGestureHint = !padHintDismissed,
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = this@AnimatedContent,
+                        playerBoundsTransform = playerBoundsTransform,
+                        reducedMotion = reducedMotion,
+                        onSelectMode = onSwipePadModeChange,
+                        onDismissHint = onDismissPadHint,
+                        onMinimize = {
+                            if (hapticsEnabled) Haptics.tab(context)
+                            minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
+                        },
+                        onExpandPlayer = { minimizedMediaKey = null },
+                        onNav = onNav,
+                        onKey = onKey,
+                        onOpenSearch = { searchOverlayOpen = true },
+                        onOpenAppsTab = onOpenAppsTab,
+                        onOpenAppsSubTab = onOpenAppsSubTab,
+                        onSeekTo = { bridge.seekTo(it) },
+                        onControl = { action, value -> bridge.sendControl(action, value) },
+                        onOpenSheet = { target ->
+                            if (target == PlayerSheetType.SOURCES) {
+                                bridge.requestSources(force = true)
+                            } else {
+                                requestSheetData(bridge, target)
+                            }
+                            activeSheet = target
+                        },
+                        onOpenCinemaMode = onOpenCinemaMode,
+                    )
+                }
             }
         }
 
@@ -385,6 +418,7 @@ private fun RemoteScreenEffects(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RemoteBodyContent(
     showNowPlaying: Boolean,
@@ -396,6 +430,10 @@ private fun RemoteBodyContent(
     activeSheet: PlayerSheetType,
     swipePadMode: Boolean,
     showGestureHint: Boolean,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    playerBoundsTransform: BoundsTransform,
+    reducedMotion: Boolean,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onMinimize: () -> Unit,
@@ -426,6 +464,9 @@ private fun RemoteBodyContent(
             onControl = onControl,
             onOpenSheet = onOpenSheet,
             onOpenCinemaMode = onOpenCinemaMode,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            playerBoundsTransform = playerBoundsTransform,
         )
     } else {
         RemoteNavigationState(
@@ -433,6 +474,10 @@ private fun RemoteBodyContent(
             showGestureHint = showGestureHint,
             nowPlaying = nowPlaying,
             isLiveTv = isLiveTv,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            playerBoundsTransform = playerBoundsTransform,
+            reducedMotion = reducedMotion,
             onSelectMode = onSelectMode,
             onDismissHint = onDismissHint,
             onNav = onNav,
@@ -445,12 +490,17 @@ private fun RemoteBodyContent(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun RemoteNavigationState(
     swipePadMode: Boolean,
     showGestureHint: Boolean,
     nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
     isLiveTv: Boolean,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    playerBoundsTransform: BoundsTransform,
+    reducedMotion: Boolean,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onNav: (String) -> Unit,
@@ -460,6 +510,25 @@ private fun RemoteNavigationState(
     onOpenAppsSubTab: (com.nuvio.remote.connection.AppsSubTab) -> Unit,
     onExpandPlayer: () -> Unit,
 ) {
+    val recedeModifier = if (reducedMotion) {
+        Modifier
+    } else {
+        with(animatedVisibilityScope) {
+            Modifier.animateEnterExit(
+                enter = fadeIn(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS)) +
+                    scaleIn(
+                        animationSpec = tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS),
+                        initialScale = NuvioSemanticMotion.PAD_RECEDE_SCALE,
+                    ),
+                exit = fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS)) +
+                    scaleOut(
+                        animationSpec = tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS),
+                        targetScale = NuvioSemanticMotion.PAD_RECEDE_SCALE,
+                    ),
+            )
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -470,6 +539,7 @@ private fun RemoteNavigationState(
             onNav = onNav,
             onOpenSearch = onOpenSearch,
             onOpenAppsSubTab = onOpenAppsSubTab,
+            modifier = recedeModifier,
         )
 
         RemoteNavigationPad(
@@ -480,13 +550,14 @@ private fun RemoteNavigationState(
             onOk = { onNav("ok") },
             onInfo = { onKey("I") },
             onDismissHint = onDismissHint,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(recedeModifier),
         )
 
         RemoteBackHomeRow(
             onBack = { onNav("back") },
             onHome = { onKey("H") },
             onLongPressHome = onOpenAppsTab,
+            modifier = recedeModifier,
         )
 
         when {
@@ -494,15 +565,39 @@ private fun RemoteNavigationState(
                 onChannelDown = { onKey("PageDown") },
                 onOpenGuide = { onNav("live") },
                 onChannelUp = { onKey("PageUp") },
+                modifier = recedeModifier,
             )
-            nowPlaying != null -> RemoteMiniPlayerBar(
-                nowPlaying = nowPlaying,
-                onPlayPause = { onKey("Space") },
-                onExpand = onExpandPlayer,
-            )
+            nowPlaying != null -> {
+                val (containerHeroMod, artHeroMod) = with(sharedTransitionScope) {
+                    val container = Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_CONTAINER_KEY),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = playerBoundsTransform,
+                        resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(
+                            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                        ),
+                    )
+                    val art = Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_ARTWORK_KEY),
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        boundsTransform = playerBoundsTransform,
+                    )
+                    container to art
+                }
+                RemoteMiniPlayerBar(
+                    nowPlaying = nowPlaying,
+                    onPlayPause = { onKey("Space") },
+                    onExpand = onExpandPlayer,
+                    artModifier = artHeroMod,
+                    modifier = containerHeroMod,
+                )
+            }
         }
     }
 }
+
+internal const val REMOTE_PLAYER_CONTAINER_KEY = "remote_player_container"
+internal const val REMOTE_PLAYER_ARTWORK_KEY = "remote_player_artwork"
 
 @Composable
 private fun RemoteMinimalTopBar(

@@ -653,6 +653,7 @@ internal fun RemoteMiniPlayerBar(
     onPlayPause: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    artModifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -682,7 +683,7 @@ internal fun RemoteMiniPlayerBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            modifier = Modifier
+            modifier = artModifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(NuvioRadius.xs))
                 .background(scheme.contentCellSurface),

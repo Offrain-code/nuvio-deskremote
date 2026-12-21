@@ -2,6 +2,10 @@ package com.nuvio.remote.ui.screens
 
 import android.graphics.Bitmap
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -139,6 +143,7 @@ internal fun NowPlayingAmbientGlowBackdrop(posterColor: Color?, modifier: Modifi
  * State 2 — Living Now Playing panel (DESIGN-SPEC §5.22).
  * Adapts automatically for Movies/Shows, Music (`isMusic`), Live TV, and disconnected bridge fallback.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun RemoteNowPlayingPanel(
     nowPlaying: NuvioNowPlaying?,
@@ -156,6 +161,9 @@ internal fun RemoteNowPlayingPanel(
     onOpenSheet: (PlayerSheetType) -> Unit,
     onOpenCinemaMode: () -> Unit,
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    playerBoundsTransform: BoundsTransform? = null,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -175,8 +183,34 @@ internal fun RemoteNowPlayingPanel(
         }
     }
 
+    val (heroContainerMod, heroArtMod) = if (
+        sharedTransitionScope != null &&
+        animatedVisibilityScope != null &&
+        playerBoundsTransform != null
+    ) {
+        with(sharedTransitionScope) {
+            val container = Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_CONTAINER_KEY),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = playerBoundsTransform,
+                resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(
+                    contentScale = ContentScale.FillWidth,
+                ),
+            )
+            val art = Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = REMOTE_PLAYER_ARTWORK_KEY),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = playerBoundsTransform,
+            )
+            container to art
+        }
+    } else {
+        Modifier to Modifier
+    }
+
     Column(
         modifier = modifier
+            .then(heroContainerMod)
             .fillMaxSize()
             .pointerInput(onMinimize, swipeThresholdPx) {
                 var accumY = 0f
@@ -216,6 +250,7 @@ internal fun RemoteNowPlayingPanel(
                 bitmap = posterBitmap,
                 isMusic = isMusic,
                 isLiveTv = isLiveTv,
+                modifier = heroArtMod,
                 onClick = {
                     if (hapticsEnabled) Haptics.action(context)
                     onInfo()
@@ -288,14 +323,20 @@ internal fun RemoteNowPlayingPanel(
 }
 
 @Composable
-private fun NowPlayingHeroArt(bitmap: Bitmap?, isMusic: Boolean, isLiveTv: Boolean, onClick: () -> Unit) {
+private fun NowPlayingHeroArt(
+    bitmap: Bitmap?,
+    isMusic: Boolean,
+    isLiveTv: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = LocalNuvioColors.current
     val shape = RoundedCornerShape(NuvioRadius.lg)
     val aspect = if (isMusic) 1f else 2f / 3f
     val maxH = if (isMusic) 250.dp else 290.dp
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(max = maxH)
             .aspectRatio(aspect, matchHeightConstraintsFirst = true)
             .clip(shape)

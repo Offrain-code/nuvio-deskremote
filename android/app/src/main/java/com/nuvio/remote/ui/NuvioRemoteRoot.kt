@@ -5,15 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -136,7 +128,6 @@ import com.nuvio.remote.ui.screens.shouldShowBottomDock
 import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
-import com.nuvio.remote.ui.theme.LATERAL_PAD_SHARED_KEY
 import com.nuvio.remote.ui.theme.LiquidDockLensOverlay
 import com.nuvio.remote.ui.theme.LocalBackdropFreeze
 import com.nuvio.remote.ui.theme.LocalGlassBackdrop
@@ -384,66 +375,41 @@ fun NuvioRemoteRoot(
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             val lateralSplitProgress by animateFloatAsState(
-                                targetValue = if (currentRoute is NuvioRoute.Trackpad) 1f else 0f,
-                                animationSpec = if (reducedMotion) {
-                                    snap()
-                                } else {
-                                    NuvioSemanticMotion.liquidSpringDefault(reducedMotion = false)
-                                },
+                                targetValue = lateralSplitTarget(currentRoute),
+                                animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
                                 label = "lateral_split_progress",
                             )
                             val padBoundsTransform = remember(reducedMotion) {
                                 BoundsTransform { _, _ -> NuvioSemanticMotion.liquidSpringDefault(reducedMotion) }
                             }
+                            val routeDensity = LocalDensity.current
                             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                                 AnimatedContent(
                                     targetState = currentRoute,
                                     transitionSpec = {
-                                        val isLateralSplit = !isRemoteInNowPlaying && (
-                                            (initialState is NuvioRoute.Remote && targetState is NuvioRoute.Trackpad) ||
-                                                (initialState is NuvioRoute.Trackpad && targetState is NuvioRoute.Remote)
-                                            )
-                                        val pair = if (isLateralSplit) {
-                                            fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) togetherWith
-                                                fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
-                                        } else {
-                                            NuvioMotion.morphEnter(reducedMotion) togetherWith
-                                                NuvioMotion.morphExit(reducedMotion)
-                                        }
-                                        pair.using(SizeTransform(clip = false))
+                                        buildRouteContentTransform(
+                                            remoteInNowPlaying = isRemoteInNowPlaying,
+                                            reducedMotion = reducedMotion,
+                                            density = routeDensity,
+                                        )
                                     },
                                     label = "nuvio_route_transition",
                                     modifier = Modifier.fillMaxSize(),
                                 ) { route ->
                                     val routeHapticsEnabled = shouldEnableRouteHaptics(hapticsEnabled, route, connState)
-                                    val canSplitPad = !isRemoteInNowPlaying &&
-                                        (route is NuvioRoute.Remote || route is NuvioRoute.Trackpad)
-                                    val padSharedModifier = if (canSplitPad) {
-                                        with(this@SharedTransitionLayout) {
-                                            Modifier.sharedBounds(
-                                                sharedContentState = rememberSharedContentState(
-                                                    key = LATERAL_PAD_SHARED_KEY,
-                                                ),
-                                                animatedVisibilityScope = this@AnimatedContent,
-                                                boundsTransform = padBoundsTransform,
-                                            )
-                                        }
-                                    } else {
-                                        Modifier
-                                    }
-                                    val bottomRowModifier = if (canSplitPad && !reducedMotion) {
-                                        val dir = if (route is NuvioRoute.Trackpad) 1 else -1
-                                        with(this@AnimatedContent) {
-                                            Modifier.animateEnterExit(
-                                                enter = fadeIn(tween(180)) +
-                                                    slideInHorizontally(tween(240)) { it / 8 * dir },
-                                                exit = fadeOut(tween(120)) +
-                                                    slideOutHorizontally(tween(200)) { -it / 8 * dir },
-                                            )
-                                        }
-                                    } else {
-                                        Modifier
-                                    }
+                                    val canSplitPad = isLateralSplitEligible(route, isRemoteInNowPlaying)
+                                    val padSharedModifier = rememberLateralPadModifier(
+                                        enabled = canSplitPad,
+                                        sharedTransitionScope = this@SharedTransitionLayout,
+                                        animatedVisibilityScope = this@AnimatedContent,
+                                        boundsTransform = padBoundsTransform,
+                                    )
+                                    val bottomRowModifier = buildLateralBottomRowModifier(
+                                        enabled = canSplitPad,
+                                        reducedMotion = reducedMotion,
+                                        route = route,
+                                        animatedVisibilityScope = this@AnimatedContent,
+                                    )
                                     CompositionLocalProvider(LocalHapticsEnabled provides routeHapticsEnabled) {
                                         NuvioRouteHost(
                                             route = route,
@@ -1392,12 +1358,7 @@ private fun AppsSubTabSegmentedControl(
 }
 
 @Composable
-private fun TopActionPill(
-    label: String,
-    icon: ImageVector?,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
+private fun TopActionPill(label: String, icon: ImageVector?, active: Boolean, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
     val fgColor = if (active) scheme.pillActiveFg else scheme.textPrimary
     val pressState = rememberNuvioGlassPressState(growthDp = 14.dp)

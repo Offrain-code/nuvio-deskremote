@@ -44,58 +44,54 @@ object NuvioSemanticMotion {
     const val PAD_RECEDE_SCALE = 0.94f
 
     /** Primary semantic spring for Hero 1:1, Dynamic Island, drawers, and accordions. */
-    fun <T> liquidSpringDefault(reducedMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reducedMotion) {
-            snap()
-        } else {
-            spring(
-                dampingRatio = LIQUID_SPRING_DEFAULT_DAMPING,
-                stiffness = LIQUID_SPRING_DEFAULT_STIFFNESS,
-            )
-        }
+    fun <T> liquidSpringDefault(reducedMotion: Boolean): FiniteAnimationSpec<T> = if (reducedMotion) {
+        snap()
+    } else {
+        spring(
+            dampingRatio = LIQUID_SPRING_DEFAULT_DAMPING,
+            stiffness = LIQUID_SPRING_DEFAULT_STIFFNESS,
+        )
+    }
 
     /** Elastic semantic spring for the active dock capsule slide & settle. */
-    fun <T> liquidSpringElastic(reducedMotion: Boolean): FiniteAnimationSpec<T> =
-        if (reducedMotion) {
-            snap()
-        } else {
-            spring(
-                dampingRatio = LIQUID_SPRING_ELASTIC_DAMPING,
-                stiffness = LIQUID_SPRING_ELASTIC_STIFFNESS,
-            )
-        }
+    fun <T> liquidSpringElastic(reducedMotion: Boolean): FiniteAnimationSpec<T> = if (reducedMotion) {
+        snap()
+    } else {
+        spring(
+            dampingRatio = LIQUID_SPRING_ELASTIC_DAMPING,
+            stiffness = LIQUID_SPRING_ELASTIC_STIFFNESS,
+        )
+    }
 
     /** Clean spatial crossfade enter transition for unrelated route switches. */
-    fun spatialCrossfadeEnter(reducedMotion: Boolean, density: Density): EnterTransition =
-        if (reducedMotion) {
-            EnterTransition.None
-        } else {
-            val offsetPx = with(density) { SPATIAL_CROSSFADE_TRANSLATE_DP.dp.roundToPx() }
-            val spec = tween<Float>(SPATIAL_CROSSFADE_DURATION_MS, easing = FastOutSlowInEasing)
-            val intSpec = tween<androidx.compose.ui.unit.IntOffset>(
-                SPATIAL_CROSSFADE_DURATION_MS,
-                easing = FastOutSlowInEasing,
-            )
-            fadeIn(spec) +
-                slideInVertically(animationSpec = intSpec, initialOffsetY = { offsetPx }) +
-                scaleIn(animationSpec = spec, initialScale = SPATIAL_CROSSFADE_SCALE)
-        }
+    fun spatialCrossfadeEnter(reducedMotion: Boolean, density: Density): EnterTransition = if (reducedMotion) {
+        EnterTransition.None
+    } else {
+        val offsetPx = with(density) { SPATIAL_CROSSFADE_TRANSLATE_DP.dp.roundToPx() }
+        val spec = tween<Float>(SPATIAL_CROSSFADE_DURATION_MS, easing = FastOutSlowInEasing)
+        val intSpec = tween<androidx.compose.ui.unit.IntOffset>(
+            SPATIAL_CROSSFADE_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        )
+        fadeIn(spec) +
+            slideInVertically(animationSpec = intSpec, initialOffsetY = { offsetPx }) +
+            scaleIn(animationSpec = spec, initialScale = SPATIAL_CROSSFADE_SCALE)
+    }
 
     /** Clean spatial crossfade exit transition for unrelated route switches. */
-    fun spatialCrossfadeExit(reducedMotion: Boolean, density: Density): ExitTransition =
-        if (reducedMotion) {
-            ExitTransition.None
-        } else {
-            val offsetPx = with(density) { SPATIAL_CROSSFADE_TRANSLATE_DP.dp.roundToPx() }
-            val spec = tween<Float>(SPATIAL_CROSSFADE_DURATION_MS, easing = FastOutSlowInEasing)
-            val intSpec = tween<androidx.compose.ui.unit.IntOffset>(
-                SPATIAL_CROSSFADE_DURATION_MS,
-                easing = FastOutSlowInEasing,
-            )
-            fadeOut(spec) +
-                slideOutVertically(animationSpec = intSpec, targetOffsetY = { -offsetPx }) +
-                scaleOut(animationSpec = spec, targetScale = SPATIAL_CROSSFADE_SCALE)
-        }
+    fun spatialCrossfadeExit(reducedMotion: Boolean, density: Density): ExitTransition = if (reducedMotion) {
+        ExitTransition.None
+    } else {
+        val offsetPx = with(density) { SPATIAL_CROSSFADE_TRANSLATE_DP.dp.roundToPx() }
+        val spec = tween<Float>(SPATIAL_CROSSFADE_DURATION_MS, easing = FastOutSlowInEasing)
+        val intSpec = tween<androidx.compose.ui.unit.IntOffset>(
+            SPATIAL_CROSSFADE_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        )
+        fadeOut(spec) +
+            slideOutVertically(animationSpec = intSpec, targetOffsetY = { -offsetPx }) +
+            scaleOut(animationSpec = spec, targetScale = SPATIAL_CROSSFADE_SCALE)
+    }
 
     /**
      * Outgoing content alpha choreography: exits cleanly across `0f..0.30f` (`1f -> 0f`).

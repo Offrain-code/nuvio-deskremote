@@ -245,10 +245,14 @@ internal fun RemoteNavigationPad(
 ) {
     val reducedMotion = LocalReducedMotion.current
     val padShape = RoundedCornerShape(NuvioRadius.xl)
-    val safeContentScale = if (reducedMotion) 1f else contentScale.coerceIn(
-        NuvioSemanticMotion.CONTENT_MIN_SCALE,
-        1f,
-    )
+    val safeContentScale = if (reducedMotion) {
+        1f
+    } else {
+        contentScale.coerceIn(
+            NuvioSemanticMotion.CONTENT_MIN_SCALE,
+            1f,
+        )
+    }
 
     Box(
         modifier = modifier

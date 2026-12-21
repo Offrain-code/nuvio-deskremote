@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,10 +64,6 @@ import com.nuvio.remote.connection.NuvioBridgeStatus
 import com.nuvio.remote.connection.NuvioScreenState
 import com.nuvio.remote.connection.NuvioWakeInfo
 import com.nuvio.remote.connection.NuvioWakeOnLan
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.nuvio.remote.ui.components.Haptics
 import com.nuvio.remote.ui.components.NuvioIcon
 import com.nuvio.remote.ui.components.NuvioText
@@ -83,6 +78,10 @@ import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val HERO_POSTER_MAX_PX = 640
 private const val ACTIVE_KEYBOARD_CYAN = 0xFF38BDF8
@@ -646,23 +645,7 @@ private fun RemoteMinimalTopBar(
     onToggleKeyboard: () -> Unit,
     onFullscreen: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val hapticsEnabled = LocalHapticsEnabled.current
     val reducedMotion = LocalReducedMotion.current
-    val scheme = LocalNuvioColors.current
-    val scope = rememberCoroutineScope()
-    var waking by remember { mutableStateOf(false) }
-    var wakeSent by remember { mutableStateOf(false) }
-    val isOffline = connState !is ConnState.Connected
-    val statusText = when {
-        wakeSent -> l10n("Wake sent", "WoL enviado")
-        connState is ConnState.Connected -> {
-            val net = if (isTunnelActive) "4G/5G" else "Wi-Fi"
-            "$activePcName ($net)"
-        }
-        connState is ConnState.Connecting -> l10n("Connecting…", "Conectando…")
-        else -> l10n("Offline…", "Sem conexão…")
-    }
 
     Row(
         modifier = Modifier
@@ -704,64 +687,14 @@ private fun RemoteMinimalTopBar(
                     ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
                 },
             ) {
-                Row(
-                    modifier = Modifier
-                        .animateContentSize(
-                            animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
-                        )
-                        .defaultMinSize(minHeight = 48.dp)
-                        .nuvioGlass(
-                            shape = CircleShape,
-                            variant = GlassVariant.REGULAR,
-                            accentTint = if (isOffline) scheme.statusWarning else Color.Unspecified,
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onStatusClick,
-                        )
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    StatusLed(connState = connState)
-                    NuvioText(
-                        text = statusText,
-                        style = NuvioTypography.KeyLabelCompact,
-                        color = scheme.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
-                        DynamicIslandActionChip(
-                            label = if (waking) "…" else l10n("Wake", "Acordar PC"),
-                            onClick = {
-                                if (waking) return@DynamicIslandActionChip
-                                if (hapticsEnabled) Haptics.action(context)
-                                waking = true
-                                scope.launch {
-                                    val sent = withContext(Dispatchers.IO) { NuvioWakeOnLan.sendWake(wakeInfo) }
-                                    waking = false
-                                    wakeSent = sent
-                                    if (sent) {
-                                        delay(2_500L)
-                                        wakeSent = false
-                                    }
-                                }
-                            },
-                        )
-                    }
-                    if (isOffline) {
-                        DynamicIslandActionChip(
-                            label = l10n("Retry", "Reconectar"),
-                            onClick = {
-                                if (hapticsEnabled) Haptics.action(context)
-                                onReconnect()
-                            },
-                        )
-                    }
-                }
+                RemoteDynamicIslandStatusPill(
+                    connState = connState,
+                    activePcName = activePcName,
+                    isTunnelActive = isTunnelActive,
+                    wakeInfo = wakeInfo,
+                    onStatusClick = onStatusClick,
+                    onReconnect = onReconnect,
+                )
             }
         }
 
@@ -780,6 +713,91 @@ private fun RemoteMinimalTopBar(
                 description = l10n("Fullscreen", "Tela cheia"),
                 active = false,
                 onClick = onFullscreen,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RemoteDynamicIslandStatusPill(
+    connState: ConnState,
+    activePcName: String,
+    isTunnelActive: Boolean,
+    wakeInfo: NuvioWakeInfo?,
+    onStatusClick: () -> Unit,
+    onReconnect: () -> Unit,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
+    val scheme = LocalNuvioColors.current
+    val scope = rememberCoroutineScope()
+    var waking by remember { mutableStateOf(false) }
+    var wakeSent by remember { mutableStateOf(false) }
+    val isOffline = connState !is ConnState.Connected
+    val statusText = when {
+        wakeSent -> l10n("Wake sent", "WoL enviado")
+        connState is ConnState.Connected -> {
+            val net = if (isTunnelActive) "4G/5G" else "Wi-Fi"
+            "$activePcName ($net)"
+        }
+        connState is ConnState.Connecting -> l10n("Connecting…", "Conectando…")
+        else -> l10n("Offline…", "Sem conexão…")
+    }
+
+    Row(
+        modifier = Modifier
+            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
+            .defaultMinSize(minHeight = 48.dp)
+            .nuvioGlass(
+                shape = CircleShape,
+                variant = GlassVariant.REGULAR,
+                accentTint = if (isOffline) scheme.statusWarning else Color.Unspecified,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onStatusClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        StatusLed(connState = connState)
+        NuvioText(
+            text = statusText,
+            style = NuvioTypography.KeyLabelCompact,
+            color = scheme.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
+            DynamicIslandActionChip(
+                label = if (waking) "…" else l10n("Wake", "Acordar PC"),
+                onClick = {
+                    if (waking) return@DynamicIslandActionChip
+                    if (hapticsEnabled) Haptics.action(context)
+                    waking = true
+                    scope.launch {
+                        val sent = withContext(Dispatchers.IO) { NuvioWakeOnLan.sendWake(wakeInfo) }
+                        waking = false
+                        wakeSent = sent
+                        if (sent) {
+                            delay(2_500L)
+                            wakeSent = false
+                        }
+                    }
+                },
+            )
+        }
+        if (isOffline) {
+            DynamicIslandActionChip(
+                label = l10n("Retry", "Reconectar"),
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onReconnect()
+                },
             )
         }
     }

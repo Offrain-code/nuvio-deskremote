@@ -4,6 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,6 +91,7 @@ import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
@@ -787,6 +796,7 @@ private fun CollapsibleSettingsSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
             .clip(shape)
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, shape)
@@ -828,8 +838,20 @@ private fun CollapsibleSettingsSection(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = NuvioMotion.morphEnter(reducedMotion),
-            exit = NuvioMotion.morphExit(reducedMotion),
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                expandVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                shrinkVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+            },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 content()
@@ -1130,6 +1152,7 @@ private fun AdvancedConnectionDrawer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
             .clip(shape)
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, shape)
@@ -1172,8 +1195,20 @@ private fun AdvancedConnectionDrawer(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = NuvioMotion.morphEnter(reducedMotion),
-            exit = NuvioMotion.morphExit(reducedMotion),
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                expandVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS))
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                shrinkVertically(
+                    animationSpec = NuvioSemanticMotion.liquidSpringDefault(false),
+                ) + fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+            },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Block 1: Local Wi-Fi address

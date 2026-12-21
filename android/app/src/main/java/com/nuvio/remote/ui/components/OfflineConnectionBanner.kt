@@ -47,7 +47,7 @@ internal fun shouldEnableRouteHaptics(hapticsEnabled: Boolean, route: NuvioRoute
     hapticsEnabled && (route is NuvioRoute.Settings || connState is ConnState.Connected)
 
 internal fun shouldShowOfflineBanner(route: NuvioRoute, connState: ConnState): Boolean =
-    route !is NuvioRoute.Settings && connState !is ConnState.Connected
+    route !is NuvioRoute.Settings && route !is NuvioRoute.Remote && connState !is ConnState.Connected
 
 internal fun reconnectOrOpenSettings(
     conn: NuvioConnection,

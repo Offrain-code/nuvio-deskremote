@@ -84,10 +84,15 @@ class DampedDockDragState(
     fun syncSelectedIndex(index: Int, reducedMotion: Boolean) {
         if (isDragging) return
         val target = index.coerceIn(0, tabCount - 1).toFloat()
+        val distance = abs(target - indexAnim.value)
         lastDragFraction = target
         if (abs(indexAnim.targetValue - target) < 0.001f) return
+        if (!reducedMotion && distance > 0.05f) {
+            velocityStretch = (distance * 0.09f).coerceIn(0f, MAX_VELOCITY_STRETCH)
+        }
         scope.launch {
-            indexAnim.animateTo(target, NuvioMotion.liquidSlideBounceSpring(reducedMotion))
+            indexAnim.animateTo(target, NuvioSemanticMotion.liquidSpringElastic(reducedMotion))
+            velocityStretch = 0f
         }
     }
 
@@ -133,7 +138,7 @@ class DampedDockDragState(
         val targetIdx = lastDragFraction.roundToInt().coerceIn(0, tabCount - 1)
         lastDragFraction = targetIdx.toFloat()
         scope.launch {
-            indexAnim.animateTo(targetIdx.toFloat(), NuvioMotion.liquidSlideBounceSpring(reducedMotion))
+            indexAnim.animateTo(targetIdx.toFloat(), NuvioSemanticMotion.liquidSpringElastic(reducedMotion))
         }
         scope.launch {
             pressAnim.animateTo(

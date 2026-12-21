@@ -1031,6 +1031,12 @@ private fun NuvioRouteHost(
                 onOpenCinemaMode = onOpenCinemaMode,
                 swipePadMode = remoteSwipeMode,
                 onSwipePadModeChange = onRemoteSwipeModeChange,
+                wakeInfo = wakeInfo,
+                onReconnect = {
+                    reconnectOrOpenSettings(conn, pairing, appPrefs) {
+                        onNavigateTab(NuvioTab.SETTINGS)
+                    }
+                },
                 onNowPlayingVisibleChange = onRemoteNowPlayingVisibleChange,
                 lateralPadSharedModifier = lateralPadSharedModifier,
                 lateralBottomRowModifier = lateralBottomRowModifier,
@@ -1525,11 +1531,15 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
             val dockHeightPx = with(density) { 56.dp.toPx() }
 
             // Resting high-contrast pill (fades out cleanly during first 15% of pressProgress)
+            val pillStretchX = if (reducedMotion) 1f else 1f + dragState.velocityStretch
+            val pillStretchY = if (reducedMotion) 1f else 1f - dragState.velocityStretch * 0.4f
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .graphicsLayer {
                         translationX = dragState.currentPosition * slotWidthPx
+                        scaleX = pillStretchX
+                        scaleY = pillStretchY
                         alpha = if (reducedMotion) 1f else dragState.restingPillAlpha
                     }
                     .width(slotWidth)

@@ -303,7 +303,6 @@ const els = {
   updateDot: document.getElementById('updateDot'),
   headerVersionLabel: document.getElementById('headerVersionLabel'),
   updateModalBackdrop: document.getElementById('updateModalBackdrop'),
-  updateModalKicker: document.getElementById('updateModalKicker'),
   updateModalTitle: document.getElementById('updateModalTitle'),
   updateVersionBadge: document.getElementById('updateVersionBadge'),
   updateViewAvailable: document.getElementById('updateViewAvailable'),
@@ -740,9 +739,7 @@ function renderUpdateModal() {
   );
   els.updateViewError.classList.toggle('hidden', updateState !== 'error');
 
-  els.updateModalKicker.classList.toggle('is-error', updateState === 'error');
   if (updateState === 'available') {
-    els.updateModalKicker.textContent = dict.updateKickerAvailable;
     els.updateModalTitle.textContent = dict.updateTitleAvailable;
     els.updateVersionBadge.textContent = `v${updateInfo.current_version} → v${updateInfo.latest_version}`;
     els.updateAvailableSubtitle.textContent = dict.updateSubtitleAvailable;
@@ -765,8 +762,6 @@ function renderUpdateModal() {
   } else if (updateState === 'downloading' || updateState === 'ready') {
     const isReady = updateState === 'ready';
     const pkgLabel = formatUpdatePackageBadge(updateInfo.asset_name);
-    const extKicker = formatUpdateExtKicker(updateInfo.asset_name);
-    els.updateModalKicker.textContent = dict.updateKickerProgress(extKicker);
     els.updateModalTitle.textContent = isReady ? dict.updateTitleReady : dict.updateTitleDownloading;
     els.updateVersionBadge.textContent = `v${updateInfo.latest_version}`;
     els.updateAssetFileLabel.textContent = updateInfo.asset_name || 'Nuvio-DeskRemote-Companion';
@@ -782,7 +777,6 @@ function renderUpdateModal() {
     els.btnUpdateInstall.textContent = dict.updateInstallBtn;
     els.btnUpdateInstall.classList.toggle('hidden', !isReady);
   } else if (updateState === 'error') {
-    els.updateModalKicker.textContent = dict.updateKickerError;
     els.updateModalTitle.textContent = dict.updateTitleError;
     els.updateVersionBadge.textContent = 'GitHub API';
     els.updateErrorText.textContent =

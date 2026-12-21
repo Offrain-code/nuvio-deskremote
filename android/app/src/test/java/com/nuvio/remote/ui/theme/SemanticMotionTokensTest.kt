@@ -5,7 +5,12 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.ui.unit.Density
+import com.nuvio.remote.ui.screens.MINI_PLAYER_MAX_DRAG_UP_DP
+import com.nuvio.remote.ui.screens.MINI_PLAYER_SWIPE_EXPAND_DP
+import com.nuvio.remote.ui.screens.dampedMiniPlayerDragOffsetPx
+import com.nuvio.remote.ui.screens.shouldExpandMiniPlayerOnDrag
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,5 +94,31 @@ class SemanticMotionTokensTest {
         val mid = 0.42f
         assertEquals(0f, NuvioSemanticMotion.outgoingContentAlpha(mid), 0.0001f)
         assertEquals(0f, NuvioSemanticMotion.incomingContentAlpha(mid), 0.0001f)
+    }
+
+    @Test
+    fun miniPlayerSwipeThresholdMatchesSpecAndIgnoresDownwardDrag() {
+        assertEquals(36, MINI_PLAYER_SWIPE_EXPAND_DP)
+        assertEquals(18, MINI_PLAYER_MAX_DRAG_UP_DP)
+
+        assertFalse(shouldExpandMiniPlayerOnDrag(0f, 72f))
+        assertFalse(shouldExpandMiniPlayerOnDrag(40f, 72f))
+        assertFalse(shouldExpandMiniPlayerOnDrag(-71.5f, 72f))
+        assertTrue(shouldExpandMiniPlayerOnDrag(-72f, 72f))
+        assertTrue(shouldExpandMiniPlayerOnDrag(-120f, 72f))
+        assertFalse(shouldExpandMiniPlayerOnDrag(-100f, 0f))
+    }
+
+    @Test
+    fun miniPlayerDampedOffsetClampsUpwardAndHonorsReducedMotion() {
+        val maxUp = 36f
+        assertEquals(0f, dampedMiniPlayerDragOffsetPx(0f, maxUp, reducedMotion = false), 0.0001f)
+        assertEquals(0f, dampedMiniPlayerDragOffsetPx(24f, maxUp, reducedMotion = false), 0.0001f)
+        assertEquals(-18f, dampedMiniPlayerDragOffsetPx(-36f, maxUp, reducedMotion = false), 0.0001f)
+
+        val farUp = dampedMiniPlayerDragOffsetPx(-10_000f, maxUp, reducedMotion = false)
+        assertTrue(farUp < 0f && farUp >= -maxUp)
+
+        assertEquals(0f, dampedMiniPlayerDragOffsetPx(-48f, maxUp, reducedMotion = true), 0.0001f)
     }
 }

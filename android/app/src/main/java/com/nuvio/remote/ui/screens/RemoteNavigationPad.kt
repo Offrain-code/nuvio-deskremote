@@ -1,6 +1,7 @@
 package com.nuvio.remote.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -12,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -101,6 +103,22 @@ import kotlinx.coroutines.launch
 private const val QUADRANT_REPEAT_INITIAL_MS = 320L
 private const val QUADRANT_REPEAT_INTERVAL_MS = 110L
 private const val MINI_POSTER_MAX_PX = 128
+internal const val MINI_PLAYER_SWIPE_EXPAND_DP = 36
+internal const val MINI_PLAYER_MAX_DRAG_UP_DP = 18
+
+internal fun shouldExpandMiniPlayerOnDrag(accumulatedDragY: Float, thresholdPx: Float): Boolean =
+    thresholdPx > 0f && -accumulatedDragY >= thresholdPx
+
+internal fun dampedMiniPlayerDragOffsetPx(
+    accumulatedDragY: Float,
+    maxOffsetUpPx: Float,
+    reducedMotion: Boolean,
+): Float {
+    if (reducedMotion || maxOffsetUpPx <= 0f || accumulatedDragY >= 0f) return 0f
+    val distance = -accumulatedDragY
+    val damped = maxOffsetUpPx * (distance / (distance + maxOffsetUpPx))
+    return -damped.coerceIn(0f, maxOffsetUpPx)
+}
 
 private data class RemoteModuleShortcut(
     val label: String,
@@ -678,7 +696,13 @@ internal fun RemoteMiniPlayerBar(
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
+    val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
+    val scope = rememberCoroutineScope()
+    val dragOffsetY = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { MINI_PLAYER_SWIPE_EXPAND_DP.dp.toPx() }
+    val maxDragUpPx = with(density) { MINI_PLAYER_MAX_DRAG_UP_DP.dp.toPx() }
     val art = rememberRemoteBitmap(nowPlaying.imageUrl, maxDimensionPx = MINI_POSTER_MAX_PX)
     val label = listOfNotNull(
         nowPlaying.title.takeIf { it.isNotBlank() },
@@ -689,9 +713,46 @@ internal fun RemoteMiniPlayerBar(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
+            .graphicsLayer {
+                translationY = if (reducedMotion) 0f else dragOffsetY.value
+            }
             .clip(RoundedCornerShape(NuvioRadius.lg))
             .background(scheme.contentCardSurface)
             .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.lg))
+            .pointerInput(onExpand, swipeThresholdPx, maxDragUpPx, reducedMotion, hapticsEnabled) {
+                var accumY = 0f
+                var triggered = false
+                val settleBack = {
+                    accumY = 0f
+                    scope.launch {
+                        dragOffsetY.animateTo(
+                            targetValue = 0f,
+                            animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion),
+                        )
+                    }
+                }
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        accumY = 0f
+                        triggered = false
+                    },
+                    onDragEnd = { settleBack() },
+                    onDragCancel = { settleBack() },
+                ) { change, dragAmount ->
+                    if (triggered) return@detectVerticalDragGestures
+                    change.consume()
+                    accumY = (accumY + dragAmount).coerceAtMost(0f)
+                    if (dragAmount < 0f && shouldExpandMiniPlayerOnDrag(accumY, swipeThresholdPx)) {
+                        triggered = true
+                        if (hapticsEnabled) Haptics.tab(context)
+                        scope.launch { dragOffsetY.snapTo(0f) }
+                        onExpand()
+                    } else if (!reducedMotion) {
+                        val offset = dampedMiniPlayerDragOffsetPx(accumY, maxDragUpPx, reducedMotion = false)
+                        scope.launch { dragOffsetY.snapTo(offset) }
+                    }
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -699,7 +760,7 @@ internal fun RemoteMiniPlayerBar(
                 if (hapticsEnabled) Haptics.tab(context)
                 onExpand()
             }
-            .padding(start = 8.dp, end = 6.dp),
+            .padding(start = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -758,7 +819,7 @@ internal fun RemoteMiniPlayerBar(
 
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

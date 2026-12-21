@@ -106,7 +106,7 @@ fun QrScannerDialog(onScanned: (QrPairPayload) -> Unit, onManualFallback: () -> 
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true),
     ) {
         Box(
             modifier = Modifier

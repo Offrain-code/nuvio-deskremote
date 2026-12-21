@@ -369,7 +369,7 @@ private fun PortraitPrimaryActionsCard(
             PortraitActionTile(
                 label = l10n("Fullscreen", "Tela Cheia"),
                 icon = Icons.Rounded.Fullscreen,
-                highlighted = true,
+                highlighted = false,
                 onClick = {
                     if (hapticsEnabled) Haptics.action(context)
                     onEnterFullscreen()

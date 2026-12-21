@@ -266,6 +266,34 @@ As especificações completas por aba, superfície e fase evolutiva estão organ
    - **Fase 2 (`Tela` & `Trackpad`):** barra paisagem fixa `CLEAR` de 6 itens (`▾`, `1080p • Monitor real`, `[Toque|Cursor]`, `Áudio`, `Teclado`, `Mais`) + Popover `4×2` (`Clique Dir.`, `Arrastar`, `Colar`, `Copiar` / `Alt+Tab`, `F11`, `Silenciar PC`, `Cast TV`) + faixa de scroll direita 100% livre; retrato limpo com 4 ações; `Trackpad` mantendo `Teclado` rápido + slots **Tier Ouro** (`Saída de Áudio`, `Win+P`, `Janelas`).
    - **Fase 3 (`Remote`, `Apps` & `Curiosidades`):** `Remote` mantendo satélites `Voltar`/`Início`/`Cinema`; `Cinema OLED` (`#000000`) sem dock inferior e com apenas 1 barra de progresso; `Apps > Biblioteca` em 3 colunas (`<= 390.dp`) / 4 colunas (`>= 420.dp`); **`Curiosidades` (Watch-along PT-BR)** na base do Player ativo (`1x • Timer` no header do card, zero `TopAppBar ←` ou `Cast`), abrindo `PlayerTriviaSheet` (`● Sem spoilers`, `PT-BR`, `Elenco em cena` e `Até agora` cronológico).
 
+### 5.22 Aba `Remote` v1.1.0 — Painel de Mídia Vivo (Living Media Companion) & Polimento Geral
+
+Substitui o cockpit antigo de controle remoto (D-pad circular, rocker vertical de volume, rocker fixo de canais `CH`, `TvColorBar` e `Escape`) por um fluxo de **2 estados principais + 1 overlay**, preservando 100% Liquid Glass v3.2 (zero Material 3) e separação estrita Modo Nuvio vs. Modo PC:
+
+1. **Estado 1 — Navegação (Abertura Padrão):**
+   - **Barra superior minimalista:** status de conexão (`● Casa (Wi-Fi)`) à esquerda; botões circulares `Teclado` e `Tela Cheia` (`Icons.Rounded.Fullscreen`, hitbox `48×48dp`) à direita.
+   - **Faixa horizontal de módulos Nuvio HTPC:** 8 pílulas (`Biblioteca`, `YouTube`, `Live TV`, `Buscar`, `Descobrir`, `Música`, `Jogos`, `Agenda`) com fade alfa de `24dp` na borda direita sinalizando rolagem horizontal; chips com aba correspondente no app (`Biblioteca`, `YouTube`, `Live TV`, `Música`) navegam direto para a respectiva sub-aba em `Apps`.
+   - **Pad amplo Liquid Glass (`NuvioRadius.xl`):** ocupa o espaço central com **botão circular compacto único de troca (`Gestos ↔ Setas`, `36dp` visual / `48dp` hitbox)** no canto superior direito interno, mantendo a seta superior `^` centralizada sem colisão. Em `Gestos`: chevrons sutis nas bordas, deslize = setas, toque = `OK`, toque longo no centro = `Detalhes (I)` e legenda-dica ocultada após o primeiro gesto. Em `Setas`: morphing interno para cruz tátil minimalista (4 quadrantes direcionais com repetição ao segurar + botão circular `OK` `64–72dp` elevado no centro).
+   - **Retorno 50/50:** pílulas `← Voltar` e `⌂ Início` (`Home` em EN; toque longo abre aba `Apps`).
+   - **Rodapé contextual de 1 linha:** exibe Mini-Player (`capa + Título + ⏸ + ⌃`) quando há mídia minimizada, ou faixa **`CH − | Guia | CH +`** (`48dp`) quando em Live TV; oculto quando não há mídia ativa.
+2. **Estado 2 — Now Playing Vivo (Reprodução Ativa):**
+   - Sobe automaticamente ao iniciar nova reprodução; botão circular `⌄` no topo esquerdo ou gesto de deslizar para baixo minimiza para o Estado 1 (sem reabrir sozinho enquanto o mesmo título continuar tocando).
+   - **Ambient Glow:** gradiente radial suave extraído da capa do pôster; no Tema Claro, restrito ao terço superior atrás da capa (`12–16%` de opacidade) com luminância da barra de progresso clampada (`L <= 0.42` no Claro, `L >= 0.58` no Escuro) garantindo contraste `>= 4.5:1`.
+   - **Filmes e Séries:** pôster `2:3` (toque envia `I` / Detalhes), título + pílula `1x • Timer`, subtítulo + término estimado, scrubber sem caixa, transporte aberto (`Replay10` / `Play-Pause` circular elevado / `Forward10`, sem textos duplicados `-10s`/`+10s`), pílulas contextuais (`Cinema`, `Pular intro`, `Próx. ep.`) e barra inferior sem bordas (`Legendas`, `Áudio`, `Fontes`, `Curiosidades`). Sheets do player ocultam temporariamente o dock inferior e respeitam `navigationBarsPadding()`; `Fontes` abre apenas sob ação explícita do usuário.
+   - **Curiosidades dinâmicas em mini-cards (`PlayerTriviaSheet.kt`):** textos longos são segmentados por frase em mini-cards escaneáveis, exibindo uma janela dinâmica de **no máximo 3 mini-cards ativos por vez** que se atualiza conforme o progresso da reprodução avança (badges `● Sem spoilers` e `PT-BR`/`EN` em linha dedicada abaixo do título).
+   - **Modo Música (`isMusic == true`):** capa quadrada `1:1`, chip `Timer`, transporte `Anterior / Play-Pause / Próxima`, pílulas `Letra · Curtir · Cinema` e barra inferior de 4 ações (`Aleatório · Repetir · Rádio · Fila`).
+   - **Modo Live TV:** substitui scrubber por badge `AO VIVO`, transporte por `CH − / Play-Pause / CH +` e pílula contextual por `Guia`.
+3. **Overlay — Teclado e Busca por Voz:**
+   - Sobe automaticamente em `SEARCH` ou por 1 toque no ícone de `Teclado` / chip `Buscar` (sem disparar `nav=search` ao abrir no Player).
+   - Ancorado rente ao teclado via `android:windowSoftInputMode="adjustResize"` + `WindowInsets.ime.union(WindowInsets.navigationBars)` sobre scrim leve (`rgba(0,0,0,0.36)`), ocultando temporariamente o dock inferior (toque fora fecha o overlay).
+   - Chips de buscas recentes + campo pill (`🔍 texto + ×`) + botão circular destacado de Microfone (Voz) + botão circular `→` de envio.
+4. **Volume pelos botões físicos + HUD temporário arrastável com Mudo:**
+   - Na aba `Remote`, os botões físicos `Vol+`/`Vol-` do Android acionam `bridge.setVolume(...)` (fallback para Windows somente se a ponte estiver desconectada) e exibem um **HUD flutuante Liquid Glass (`2,2s`)** abaixo da top bar com trilha horizontal tocável/arrastável (`0–100%`, `TabularMeta`) e botão `Mudo` (`48×48dp`).
+5. **Polimento transversal (`Apps`, `Tela` e `Trackpad`):**
+   - `Apps`: mini-card de reprodução ancorado logo acima do dock de abas (`+6dp`, sem padding duplicado de `navigationBars`).
+   - `Tela`: botão `Tela Cheia` em estilo neutro em repouso (sem falso estado ativo), abrindo Tela Cheia direto em paisagem (`SENSOR_LANDSCAPE`) com botão dedicado de alternância **Vertical ↔ Paisagem** ao lado do botão `Sair` (restaurando a orientação ao sair).
+   - `Trackpad`: barra lateral de rolagem sem o rótulo textual `ROLAR`/`SCROLL`.
+
 ---
 
 ## 6. Matriz de Verificação Rápida para Implementação

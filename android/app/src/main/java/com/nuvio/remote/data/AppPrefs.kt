@@ -31,10 +31,31 @@ class AppPrefs(context: Context) {
         get() = sp.getBoolean(K_TRACKPAD_LEFT_HANDED, false)
         set(v) = sp.edit().putBoolean(K_TRACKPAD_LEFT_HANDED, v).apply()
 
-    /** true = show Swipe Pad gesture surface instead of classic D-Pad ring on the Remote tab. */
+    /** true = show Swipe Pad gesture surface instead of arrow quadrants on the Remote tab. */
     var remoteSwipeMode: Boolean
-        get() = sp.getBoolean(K_REMOTE_SWIPE_MODE, false)
+        get() = sp.getBoolean(K_REMOTE_SWIPE_MODE, true)
         set(v) = sp.edit().putBoolean(K_REMOTE_SWIPE_MODE, v).apply()
+
+    /** true = user already interacted with the Remote navigation pad; hide onboarding hint text. */
+    var remotePadHintDismissed: Boolean
+        get() = sp.getBoolean(K_REMOTE_PAD_HINT_DISMISSED, false)
+        set(v) = sp.edit().putBoolean(K_REMOTE_PAD_HINT_DISMISSED, v).apply()
+
+    /** Up to 6 recent Remote search queries shown as quick chips in the Search + Voice overlay. */
+    var recentRemoteSearches: List<String>
+        get() = sp.getString(K_RECENT_REMOTE_SEARCHES, "")
+            .orEmpty()
+            .split("\u001F")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .take(MAX_RECENT_SEARCHES)
+        set(v) {
+            val cleaned = v.map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(MAX_RECENT_SEARCHES)
+            sp.edit().putString(K_RECENT_REMOTE_SEARCHES, cleaned.joinToString("\u001F")).apply()
+        }
 
     /** true = automatically pause Nuvio playback when an incoming/active phone call occurs (opt-in). */
     var pauseOnCall: Boolean
@@ -149,6 +170,9 @@ class AppPrefs(context: Context) {
         const val K_COLOR_THEME = "app_color_theme"
         const val K_TRACKPAD_LEFT_HANDED = "trackpad_left_handed"
         const val K_REMOTE_SWIPE_MODE = "remote_swipe_mode"
+        const val K_REMOTE_PAD_HINT_DISMISSED = "remote_pad_hint_dismissed"
+        const val K_RECENT_REMOTE_SEARCHES = "recent_remote_searches"
+        private const val MAX_RECENT_SEARCHES = 6
         const val K_PAUSE_ON_CALL = "pause_on_call"
         const val K_RESUME_AFTER_CALL = "resume_after_call"
         const val K_SLEEP_FADE_OUT = "sleep_fade_out_enabled"

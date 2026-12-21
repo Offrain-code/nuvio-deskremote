@@ -98,15 +98,19 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
     val duration = nowPlaying?.durationMs ?: 0L
     val currentFrac = if (duration > 0L) (livePos.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 1f
 
-    val visibleFacts = remember(bundle, currentFrac) {
-        bundle?.facts?.filter { it.unlockProgressFrac <= currentFrac }.orEmpty()
+    val allMiniCards = remember(bundle, currentFrac) {
+        val raw = bundle?.facts?.filter { it.unlockProgressFrac <= currentFrac }.orEmpty()
+        splitTriviaIntoMiniCards(raw)
     }
     val visibleCast = remember(bundle, currentFrac) {
         bundle?.cast?.filter { it.unlockProgressFrac <= currentFrac }.orEmpty()
     }
-    val categories = remember(visibleFacts) { visibleFacts.map { it.tag }.distinct() }
-    val filteredFacts = remember(visibleFacts, selectedCategory) {
-        if (selectedCategory == null) visibleFacts else visibleFacts.filter { it.tag == selectedCategory }
+    val categories = remember(allMiniCards) { allMiniCards.map { it.tag }.distinct() }
+    val filteredFacts = remember(allMiniCards, selectedCategory) {
+        if (selectedCategory == null) allMiniCards else allMiniCards.filter { it.tag == selectedCategory }
+    }
+    val dynamicFacts = remember(filteredFacts, currentFrac) {
+        selectDynamicTriviaWindow(filteredFacts, currentFrac)
     }
 
     val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * SHEET_MAX_HEIGHT_FRACTION).dp
@@ -130,7 +134,8 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
         TriviaSheetHeader(
             title = bundle?.title ?: rawTitle.ifBlank { l10n("Nuvio Player", "Player Nuvio") },
             episodeSubtitle = rawSubtitle,
-            factCount = visibleFacts.size,
+            factCount = dynamicFacts.size,
+            totalFactCount = filteredFacts.size,
             sourceLabel = bundle?.sourceLabel ?: "Wikipedia / Wikidata",
             langBadge = if (lang == ResolvedLanguage.PT_BR) "PT-BR" else "EN",
             onDismiss = onDismiss,
@@ -146,7 +151,7 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
                     "Sem curiosidades disponíveis para este título.",
                 ),
             )
-            visibleFacts.isEmpty() && visibleCast.isEmpty() -> TriviaStateCard(
+            dynamicFacts.isEmpty() && visibleCast.isEmpty() -> TriviaStateCard(
                 text = l10n(
                     "No spoiler-free trivia found for this title.",
                     "Nenhuma curiosidade sem spoilers encontrada para este título.",
@@ -157,7 +162,7 @@ fun PlayerTriviaSheetBody(nowPlaying: NuvioNowPlaying?, onDismiss: () -> Unit) {
                 categories = categories,
                 selectedCategory = selectedCategory,
                 onSelectCategory = { selectedCategory = it },
-                facts = filteredFacts,
+                facts = dynamicFacts,
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
@@ -169,6 +174,7 @@ private fun TriviaSheetHeader(
     title: String,
     episodeSubtitle: String?,
     factCount: Int,
+    totalFactCount: Int,
     sourceLabel: String,
     langBadge: String,
     onDismiss: () -> Unit,
@@ -186,7 +192,6 @@ private fun TriviaSheetHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -203,6 +208,12 @@ private fun TriviaSheetHeader(
                     maxLines = 1,
                     softWrap = false,
                 )
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 TriviaBadgePill(
                     text = l10n("● Spoiler-free", "● Sem spoilers"),
                     textColor = scheme.statusOnlineOnCell,
@@ -229,11 +240,19 @@ private fun TriviaSheetHeader(
                 )
             }
             if (factCount > 0) {
-                NuvioText(
-                    text = l10n(
+                val countLabel = if (totalFactCount > factCount) {
+                    l10n(
+                        "$factCount of $totalFactCount live facts • $sourceLabel",
+                        "$factCount de $totalFactCount curiosidades agora • $sourceLabel",
+                    )
+                } else {
+                    l10n(
                         "$factCount spoiler-free facts • $sourceLabel",
                         "$factCount curiosidades sem spoilers • $sourceLabel",
-                    ),
+                    )
+                }
+                NuvioText(
+                    text = countLabel,
                     style = NuvioTypography.TabularMeta,
                     color = scheme.textMuted,
                     maxLines = 1,
@@ -474,8 +493,8 @@ private fun TriviaFactCard(fact: WatchAlongTriviaFact) {
             .clip(RoundedCornerShape(NuvioRadius.md))
             .background(scheme.contentCellSurface)
             .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 13.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         NuvioText(
             text = fact.tag,
@@ -490,4 +509,63 @@ private fun TriviaFactCard(fact: WatchAlongTriviaFact) {
             color = scheme.textPrimary,
         )
     }
+}
+
+private const val MINI_CARD_MAX_CHARS = 220
+private const val DYNAMIC_TRIVIA_WINDOW_SIZE = 3
+private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?])\\s+")
+
+internal fun selectDynamicTriviaWindow(
+    facts: List<WatchAlongTriviaFact>,
+    progressFrac: Float,
+    windowSize: Int = DYNAMIC_TRIVIA_WINDOW_SIZE,
+): List<WatchAlongTriviaFact> {
+    if (facts.size <= windowSize || windowSize <= 0) return facts
+    val totalBatches = (facts.size + windowSize - 1) / windowSize
+    val clamped = progressFrac.coerceIn(0f, 0.999f)
+    val batchIdx = (clamped * totalBatches).toInt().coerceIn(0, totalBatches - 1)
+    val start = batchIdx * windowSize
+    val end = (start + windowSize).coerceAtMost(facts.size)
+    return facts.subList(start, end)
+}
+
+internal fun splitTriviaIntoMiniCards(facts: List<WatchAlongTriviaFact>): List<WatchAlongTriviaFact> {
+    val result = mutableListOf<WatchAlongTriviaFact>()
+    for (fact in facts) {
+        val clean = fact.text.trim()
+        if (clean.length <= MINI_CARD_MAX_CHARS) {
+            result += fact
+            continue
+        }
+        val chunks = chunkTriviaSentences(clean)
+        if (chunks.size <= 1) {
+            result += fact
+        } else {
+            chunks.forEachIndexed { idx, chunk ->
+                result += fact.copy(
+                    id = "${fact.id}#${idx + 1}",
+                    text = chunk,
+                )
+            }
+        }
+    }
+    return result
+}
+
+private fun chunkTriviaSentences(text: String): List<String> {
+    val sentences = text.split(SENTENCE_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
+    if (sentences.size <= 1) return listOf(text)
+    val chunks = mutableListOf<String>()
+    val current = StringBuilder()
+    for (sentence in sentences) {
+        val projected = if (current.isEmpty()) sentence.length else current.length + 1 + sentence.length
+        if (current.isNotEmpty() && projected > MINI_CARD_MAX_CHARS) {
+            chunks += current.toString()
+            current.clear()
+        }
+        if (current.isNotEmpty()) current.append(' ')
+        current.append(sentence)
+    }
+    if (current.isNotEmpty()) chunks += current.toString()
+    return chunks
 }

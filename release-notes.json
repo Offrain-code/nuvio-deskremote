@@ -1,12 +1,12 @@
 {
   "en": [
-    "Trackpad, Watch & Settings polish: collapsible top Tools drawer with larger touchpad and bottom mouse buttons, 2-column cinematic Watch posters on phones, collapsible Settings sections, and non-truncated theme names.",
-    "Watch-Along Trivia overhaul: accurate movie/series matching (no disambiguation pages), spoiler-free multi-section facts, cast & character portraits, 88% height sheet, and fixed Trivia dock button.",
-    "Screen Share fluency: relative cursor drag without 40Hz stutter, zero-stall WebRTC rendering (removed glReadPixels), natural orientation restore, zoomed two-finger scroll, smoothed follow-zoom, ABR hysteresis, and GPU H.264 auto-detection (NVENC/AMF/QSV/libx264)."
+    "Living Media Companion Remote: new 2-state Remote flow (Navigation pad with compact Gestures/Arrows toggle + Living Now Playing with poster Ambient Glow for Movies, Music, and Live TV), flush Keyboard & Voice Search overlay with recent chips, and draggable hardware-volume HUD with Mute.",
+    "Dynamic Trivia & Screen Share polish: Trivia now breaks long facts into rotating windows of up to 3 scannable mini-cards as playback advances; Screen Share opens fullscreen directly in landscape with a Portrait/Landscape toggle; Trackpad drops the redundant SCROLL label.",
+    "Layout & reliability fixes: prevented Sources from auto-opening across tabs or Cinema exit, hid the bottom dock behind player sheets with clean 3-button bar spacing, anchored the Apps mini-player flush above the dock, routed top Remote module chips to Apps sub-tabs, and fixed the Desktop auto-update modal."
   ],
   "pt-BR": [
-    "Trackpad, Assistir e Ajustes: gaveta Ferramentas recolhível no topo com área de toque maior e botões do mouse na base, pôsteres maiores em 2 colunas no celular, seções recolhíveis nos Ajustes e nomes de tema sem corte.",
-    "Curiosidades (Watch-along) reconstruído: detecção exata de filmes/séries sem desambiguação, seções reais sem spoilers, carrossel de elenco e personagens, sheet de 88% de altura e botão Curiosidades corrigido.",
-    "Fluidez na Tela do PC: arrasto relativo sem travar em 40Hz, vídeo sem engasgos de glReadPixels, rotação natural ao sair da tela cheia, rolagem com 2 dedos com zoom, follow-zoom suave, histerese no ABR e detecção automática de GPU H.264 (NVENC/AMF/QSV/libx264)."
+    "Novo Remote (Painel de Mídia Vivo): fluxo em 2 estados (Pad de Navegação com botão compacto Gestos/Setas + Now Playing vivo com Ambient Glow para Filmes, Música e Live TV), overlay de Teclado e Voz colado acima do teclado com histórico recente, e HUD de volume físico arrastável com Mudo.",
+    "Curiosidades dinâmicas e Tela/Trackpad: Curiosidades agora exibem até 3 mini-cards escaneáveis por vez que se renovam ao longo do vídeo; Tela Cheia abre direto em paisagem com botão para girar Vertical/Paisagem; Trackpad sem o texto ROLAR.",
+    "Correções de layout e estabilidade: aba Fontes não abre mais sozinha ao trocar de aba ou sair do Modo Cinema, dock oculto sob os sheets do player sem corte nos 3 botões do Android, mini-card de Apps rente ao dock, chips do topo navegando direto para Apps e correção do modal de atualização no Desktop."
   ]
 }

@@ -195,6 +195,9 @@ fun RemoteScreen(
     onOpenCinemaMode: () -> Unit = {},
     swipePadMode: Boolean = true,
     onSwipePadModeChange: (Boolean) -> Unit = {},
+    onNowPlayingVisibleChange: (Boolean) -> Unit = {},
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -217,6 +220,10 @@ fun RemoteScreen(
     val activeMediaKey = nowPlayingMediaKey(nowPlaying)
     val isLiveTv = isLiveTvSession(nowPlaying, liveTvScreen != null)
     val showNowPlaying = shouldAutoShowNowPlaying(nowPlaying, serverState, minimizedMediaKey)
+
+    LaunchedEffect(showNowPlaying) {
+        onNowPlayingVisibleChange(showNowPlaying)
+    }
 
     RemoteScreenEffects(
         activeMediaKey = activeMediaKey,
@@ -312,6 +319,8 @@ fun RemoteScreen(
                         animatedVisibilityScope = this@AnimatedContent,
                         playerBoundsTransform = playerBoundsTransform,
                         reducedMotion = reducedMotion,
+                        lateralPadSharedModifier = lateralPadSharedModifier,
+                        lateralBottomRowModifier = lateralBottomRowModifier,
                         onSelectMode = onSwipePadModeChange,
                         onDismissHint = onDismissPadHint,
                         onMinimize = {
@@ -434,6 +443,8 @@ private fun RemoteBodyContent(
     animatedVisibilityScope: AnimatedVisibilityScope,
     playerBoundsTransform: BoundsTransform,
     reducedMotion: Boolean,
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onMinimize: () -> Unit,
@@ -478,6 +489,8 @@ private fun RemoteBodyContent(
             animatedVisibilityScope = animatedVisibilityScope,
             playerBoundsTransform = playerBoundsTransform,
             reducedMotion = reducedMotion,
+            lateralPadSharedModifier = lateralPadSharedModifier,
+            lateralBottomRowModifier = lateralBottomRowModifier,
             onSelectMode = onSelectMode,
             onDismissHint = onDismissHint,
             onNav = onNav,
@@ -501,6 +514,8 @@ private fun RemoteNavigationState(
     animatedVisibilityScope: AnimatedVisibilityScope,
     playerBoundsTransform: BoundsTransform,
     reducedMotion: Boolean,
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
     onSelectMode: (Boolean) -> Unit,
     onDismissHint: () -> Unit,
     onNav: (String) -> Unit,
@@ -550,14 +565,17 @@ private fun RemoteNavigationState(
             onOk = { onNav("ok") },
             onInfo = { onKey("I") },
             onDismissHint = onDismissHint,
-            modifier = Modifier.weight(1f).then(recedeModifier),
+            modifier = Modifier
+                .weight(1f)
+                .then(lateralPadSharedModifier)
+                .then(recedeModifier),
         )
 
         RemoteBackHomeRow(
             onBack = { onNav("back") },
             onHome = { onKey("H") },
             onLongPressHome = onOpenAppsTab,
-            modifier = recedeModifier,
+            modifier = lateralBottomRowModifier.then(recedeModifier),
         )
 
         when {

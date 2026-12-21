@@ -90,6 +90,7 @@ import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.nuvioGlassPress
@@ -239,9 +240,15 @@ internal fun RemoteNavigationPad(
     onInfo: () -> Unit,
     onDismissHint: () -> Unit,
     modifier: Modifier = Modifier,
+    contentAlpha: Float = 1f,
+    contentScale: Float = 1f,
 ) {
     val reducedMotion = LocalReducedMotion.current
     val padShape = RoundedCornerShape(NuvioRadius.xl)
+    val safeContentScale = if (reducedMotion) 1f else contentScale.coerceIn(
+        NuvioSemanticMotion.CONTENT_MIN_SCALE,
+        1f,
+    )
 
     Box(
         modifier = modifier
@@ -249,46 +256,56 @@ internal fun RemoteNavigationPad(
             .nuvioGlass(shape = padShape, variant = GlassVariant.REGULAR, elevated = true)
             .clip(padShape),
     ) {
-        AnimatedContent(
-            targetState = swipeMode,
-            transitionSpec = {
-                NuvioMotion.morphEnter(reducedMotion) togetherWith NuvioMotion.morphExit(reducedMotion)
-            },
-            label = "remotePadMode",
-            modifier = Modifier.fillMaxSize(),
-        ) { isGestures ->
-            if (isGestures) {
-                GesturePadSurface(
-                    showHint = showGestureHint,
-                    onDirection = {
-                        onDismissHint()
-                        onDirection(it)
-                    },
-                    onOk = {
-                        onDismissHint()
-                        onOk()
-                    },
-                    onInfo = {
-                        onDismissHint()
-                        onInfo()
-                    },
-                )
-            } else {
-                ArrowsQuadrantPadSurface(
-                    onDirection = onDirection,
-                    onOk = onOk,
-                    onInfo = onInfo,
-                )
-            }
-        }
-
-        PadModeToggleButton(
-            swipeMode = swipeMode,
-            onToggle = { onSelectMode(!swipeMode) },
+        Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 6.dp, end = 6.dp),
-        )
+                .fillMaxSize()
+                .graphicsLayer {
+                    alpha = contentAlpha.coerceIn(0f, 1f)
+                    scaleX = safeContentScale
+                    scaleY = safeContentScale
+                },
+        ) {
+            AnimatedContent(
+                targetState = swipeMode,
+                transitionSpec = {
+                    NuvioMotion.morphEnter(reducedMotion) togetherWith NuvioMotion.morphExit(reducedMotion)
+                },
+                label = "remotePadMode",
+                modifier = Modifier.fillMaxSize(),
+            ) { isGestures ->
+                if (isGestures) {
+                    GesturePadSurface(
+                        showHint = showGestureHint,
+                        onDirection = {
+                            onDismissHint()
+                            onDirection(it)
+                        },
+                        onOk = {
+                            onDismissHint()
+                            onOk()
+                        },
+                        onInfo = {
+                            onDismissHint()
+                            onInfo()
+                        },
+                    )
+                } else {
+                    ArrowsQuadrantPadSurface(
+                        onDirection = onDirection,
+                        onOk = onOk,
+                        onInfo = onInfo,
+                    )
+                }
+            }
+
+            PadModeToggleButton(
+                swipeMode = swipeMode,
+                onToggle = { onSelectMode(!swipeMode) },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 6.dp),
+            )
+        }
     }
 }
 

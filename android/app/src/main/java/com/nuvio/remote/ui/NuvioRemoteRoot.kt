@@ -2,8 +2,17 @@ package com.nuvio.remote.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -127,6 +136,7 @@ import com.nuvio.remote.ui.screens.shouldShowBottomDock
 import com.nuvio.remote.ui.theme.AppColorTheme
 import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
+import com.nuvio.remote.ui.theme.LATERAL_PAD_SHARED_KEY
 import com.nuvio.remote.ui.theme.LiquidDockLensOverlay
 import com.nuvio.remote.ui.theme.LocalBackdropFreeze
 import com.nuvio.remote.ui.theme.LocalGlassBackdrop
@@ -136,16 +146,15 @@ import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioAmbientBackdropStage
 import com.nuvio.remote.ui.theme.NuvioChromeInsets
-import com.nuvio.remote.ui.theme.NuvioGlassBlendGroup
 import com.nuvio.remote.ui.theme.NuvioGlassInteractionSpec
 import com.nuvio.remote.ui.theme.NuvioGlassTheme
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.nuvioGlassPress
 import com.nuvio.remote.ui.theme.recordNuvioBackdrop
-import com.nuvio.remote.ui.theme.registerInGlassBlendGroup
 import com.nuvio.remote.ui.theme.rememberDampedDockDragState
 import com.nuvio.remote.ui.theme.rememberGlassBackdropState
 import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
@@ -157,6 +166,7 @@ import com.nuvio.remote.webrtc.ScreenStreamController
  * Visual root using the single Liquid Glass theme, shared atmospheric backdrop stage,
  * and strict separation between Nuvio Mode (Remote, Apps) and PC Mode (Trackpad, Screen).
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NuvioRemoteRoot(
     conn: NuvioConnection,
@@ -226,6 +236,7 @@ fun NuvioRemoteRoot(
     var remotePadHintDismissed by remember { mutableStateOf(appPrefs.remotePadHintDismissed) }
     var recentRemoteSearches by remember { mutableStateOf(appPrefs.recentRemoteSearches) }
     var isRemoteSearchOverlayOpen by remember { mutableStateOf(false) }
+    var isRemoteInNowPlaying by remember { mutableStateOf(false) }
     var showMultiPcSheet by remember { mutableStateOf(false) }
     var showPrivateListeningSheet by remember { mutableStateOf(false) }
     var profilesRevision by remember { mutableIntStateOf(0) }
@@ -372,120 +383,175 @@ fun NuvioRemoteRoot(
                             recordStageOnly = true,
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            AnimatedContent(
-                                targetState = currentRoute,
-                                transitionSpec = {
-                                    val pair = NuvioMotion.morphEnter(reducedMotion) togetherWith
-                                        NuvioMotion.morphExit(reducedMotion)
-                                    pair.using(SizeTransform(clip = false))
+                            val lateralSplitProgress by animateFloatAsState(
+                                targetValue = if (currentRoute is NuvioRoute.Trackpad) 1f else 0f,
+                                animationSpec = if (reducedMotion) {
+                                    snap()
+                                } else {
+                                    NuvioSemanticMotion.liquidSpringDefault(reducedMotion = false)
                                 },
-                                label = "nuvio_route_transition",
-                                modifier = Modifier.fillMaxSize(),
-                            ) { route ->
-                                val routeHapticsEnabled = shouldEnableRouteHaptics(hapticsEnabled, route, connState)
-                                CompositionLocalProvider(LocalHapticsEnabled provides routeHapticsEnabled) {
-                                    NuvioRouteHost(
-                                        route = route,
-                                        isScreenImmersive = isScreenImmersive,
-                                        conn = conn,
-                                        pairing = pairing,
-                                        appPrefs = appPrefs,
-                                        controller = controller,
-                                        connState = connState,
-                                        serverState = serverState,
-                                        appsSubTab = activeAppsSubTab,
-                                        wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
-                                        activeMonitor = activeMonitor,
-                                        onMonitorChange = { monitor ->
-                                            activeMonitor = monitor
-                                            appPrefs.screenMonitor = monitor
-                                        },
-                                        curtainActive = curtainActive,
-                                        onCurtainChange = { curtainActive = it },
-                                        textInputFocusTick = textInputFocusTick,
-                                        appLanguage = appLanguage,
-                                        onAppLanguageChange = onAppLanguageChange,
-                                        appThemeMode = appThemeMode,
-                                        onAppThemeModeChange = { nextTheme ->
-                                            appThemeMode = nextTheme
-                                            appPrefs.appThemeMode = nextTheme.wire
-                                        },
-                                        appColorTheme = appColorTheme,
-                                        onAppColorThemeChange = { nextColor ->
-                                            appColorTheme = nextColor
-                                            appPrefs.appColorTheme = nextColor.wire
-                                        },
-                                        trackpadLeftHanded = trackpadLeftHanded,
-                                        onTrackpadLeftHandedChange = { left ->
-                                            trackpadLeftHanded = left
-                                            appPrefs.trackpadLeftHanded = left
-                                        },
-                                        remoteSwipeMode = remoteSwipeMode,
-                                        onRemoteSwipeModeChange = { swipe ->
-                                            remoteSwipeMode = swipe
-                                            appPrefs.remoteSwipeMode = swipe
-                                        },
-                                        hapticsEnabled = hapticsEnabled,
-                                        onHapticsChange = onHapticsChange,
-                                        defaultProfile = defaultProfile,
-                                        onDefaultProfileChange = onDefaultProfileChange,
-                                        discovered = discovered,
-                                        onRefreshDiscovery = onRefreshDiscovery,
-                                        onConnect = onConnect,
-                                        onImmersiveChange = { isScreenImmersive = it },
-                                        onOpenPrivateListening = { showPrivateListeningSheet = true },
-                                        onOpenCinemaMode = { isCinemaMode = true },
-                                        onNavigateTab = ::navigateToTab,
-                                        onOpenYouTubeTab = {
-                                            activeAppsSubTab = AppsSubTab.YOUTUBE
-                                            navigateToTab(NuvioTab.APPS)
-                                        },
-                                        onOpenAppsSubTab = { targetSubTab ->
-                                            activeAppsSubTab = targetSubTab
-                                            navigateToTab(NuvioTab.APPS)
-                                        },
-                                        hiddenAppsSubTabs = hiddenAppsSubTabs,
-                                        onToggleAppsSubTab = { prefKey, visible ->
-                                            val next = if (visible) {
-                                                hiddenAppsSubTabs - prefKey
-                                            } else {
-                                                hiddenAppsSubTabs + prefKey
-                                            }
-                                            hiddenAppsSubTabs = next
-                                            appPrefs.hiddenAppsSubTabs = next
-                                        },
-                                        installedVersion = updateController.installedVersion,
-                                        manualUpdateStatus = manualUpdateStatus,
-                                        onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
-                                        onOpenMultiPc = { showMultiPcSheet = true },
-                                        onProfilesChanged = { profilesRevision += 1 },
-                                        activePcName = activePcName,
-                                        isTunnelActive = isTunnelActive,
-                                        remoteVolumeHudEvent = remoteVolumeHudEvent,
-                                        recentRemoteSearches = recentRemoteSearches,
-                                        remotePadHintDismissed = remotePadHintDismissed,
-                                        onDismissRemotePadHint = {
-                                            remotePadHintDismissed = true
-                                            appPrefs.remotePadHintDismissed = true
-                                        },
-                                        onSaveRecentRemoteSearch = { q ->
-                                            val updated = appendRecentSearch(recentRemoteSearches, q)
-                                            recentRemoteSearches = updated
-                                            appPrefs.recentRemoteSearches = updated
-                                        },
-                                        onSetRemoteVolume = onSetRemoteVolume,
-                                        onToggleRemoteMute = onToggleRemoteMute,
-                                        onRemoteStatusClick = {
-                                            handleRemoteStatusTap(
-                                                lastError = lastError,
-                                                hasProfiles = savedProfiles.isNotEmpty(),
-                                                onClearError = { conn.clearError() },
-                                                onOpenMultiPc = { showMultiPcSheet = true },
-                                                onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
+                                label = "lateral_split_progress",
+                            )
+                            val padBoundsTransform = remember(reducedMotion) {
+                                BoundsTransform { _, _ -> NuvioSemanticMotion.liquidSpringDefault(reducedMotion) }
+                            }
+                            SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+                                AnimatedContent(
+                                    targetState = currentRoute,
+                                    transitionSpec = {
+                                        val isLateralSplit = !isRemoteInNowPlaying && (
+                                            (initialState is NuvioRoute.Remote && targetState is NuvioRoute.Trackpad) ||
+                                                (initialState is NuvioRoute.Trackpad && targetState is NuvioRoute.Remote)
                                             )
-                                        },
-                                        onRemoteSearchOverlayVisibleChange = { isRemoteSearchOverlayOpen = it },
-                                    )
+                                        val pair = if (isLateralSplit) {
+                                            fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) togetherWith
+                                                fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+                                        } else {
+                                            NuvioMotion.morphEnter(reducedMotion) togetherWith
+                                                NuvioMotion.morphExit(reducedMotion)
+                                        }
+                                        pair.using(SizeTransform(clip = false))
+                                    },
+                                    label = "nuvio_route_transition",
+                                    modifier = Modifier.fillMaxSize(),
+                                ) { route ->
+                                    val routeHapticsEnabled = shouldEnableRouteHaptics(hapticsEnabled, route, connState)
+                                    val canSplitPad = !isRemoteInNowPlaying &&
+                                        (route is NuvioRoute.Remote || route is NuvioRoute.Trackpad)
+                                    val padSharedModifier = if (canSplitPad) {
+                                        with(this@SharedTransitionLayout) {
+                                            Modifier.sharedBounds(
+                                                sharedContentState = rememberSharedContentState(
+                                                    key = LATERAL_PAD_SHARED_KEY,
+                                                ),
+                                                animatedVisibilityScope = this@AnimatedContent,
+                                                boundsTransform = padBoundsTransform,
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                    val bottomRowModifier = if (canSplitPad && !reducedMotion) {
+                                        val dir = if (route is NuvioRoute.Trackpad) 1 else -1
+                                        with(this@AnimatedContent) {
+                                            Modifier.animateEnterExit(
+                                                enter = fadeIn(tween(180)) +
+                                                    slideInHorizontally(tween(240)) { it / 8 * dir },
+                                                exit = fadeOut(tween(120)) +
+                                                    slideOutHorizontally(tween(200)) { -it / 8 * dir },
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                    CompositionLocalProvider(LocalHapticsEnabled provides routeHapticsEnabled) {
+                                        NuvioRouteHost(
+                                            route = route,
+                                            isScreenImmersive = isScreenImmersive,
+                                            conn = conn,
+                                            pairing = pairing,
+                                            appPrefs = appPrefs,
+                                            controller = controller,
+                                            connState = connState,
+                                            serverState = serverState,
+                                            appsSubTab = activeAppsSubTab,
+                                            wakeInfo = liveWakeInfo ?: appPrefs.savedWakeInfo(),
+                                            activeMonitor = activeMonitor,
+                                            onMonitorChange = { monitor ->
+                                                activeMonitor = monitor
+                                                appPrefs.screenMonitor = monitor
+                                            },
+                                            curtainActive = curtainActive,
+                                            onCurtainChange = { curtainActive = it },
+                                            textInputFocusTick = textInputFocusTick,
+                                            appLanguage = appLanguage,
+                                            onAppLanguageChange = onAppLanguageChange,
+                                            appThemeMode = appThemeMode,
+                                            onAppThemeModeChange = { nextTheme ->
+                                                appThemeMode = nextTheme
+                                                appPrefs.appThemeMode = nextTheme.wire
+                                            },
+                                            appColorTheme = appColorTheme,
+                                            onAppColorThemeChange = { nextColor ->
+                                                appColorTheme = nextColor
+                                                appPrefs.appColorTheme = nextColor.wire
+                                            },
+                                            trackpadLeftHanded = trackpadLeftHanded,
+                                            onTrackpadLeftHandedChange = { left ->
+                                                trackpadLeftHanded = left
+                                                appPrefs.trackpadLeftHanded = left
+                                            },
+                                            remoteSwipeMode = remoteSwipeMode,
+                                            onRemoteSwipeModeChange = { swipe ->
+                                                remoteSwipeMode = swipe
+                                                appPrefs.remoteSwipeMode = swipe
+                                            },
+                                            hapticsEnabled = hapticsEnabled,
+                                            onHapticsChange = onHapticsChange,
+                                            defaultProfile = defaultProfile,
+                                            onDefaultProfileChange = onDefaultProfileChange,
+                                            discovered = discovered,
+                                            onRefreshDiscovery = onRefreshDiscovery,
+                                            onConnect = onConnect,
+                                            onImmersiveChange = { isScreenImmersive = it },
+                                            onOpenPrivateListening = { showPrivateListeningSheet = true },
+                                            onOpenCinemaMode = { isCinemaMode = true },
+                                            onNavigateTab = ::navigateToTab,
+                                            onOpenYouTubeTab = {
+                                                activeAppsSubTab = AppsSubTab.YOUTUBE
+                                                navigateToTab(NuvioTab.APPS)
+                                            },
+                                            onOpenAppsSubTab = { targetSubTab ->
+                                                activeAppsSubTab = targetSubTab
+                                                navigateToTab(NuvioTab.APPS)
+                                            },
+                                            hiddenAppsSubTabs = hiddenAppsSubTabs,
+                                            onToggleAppsSubTab = { prefKey, visible ->
+                                                val next = if (visible) {
+                                                    hiddenAppsSubTabs - prefKey
+                                                } else {
+                                                    hiddenAppsSubTabs + prefKey
+                                                }
+                                                hiddenAppsSubTabs = next
+                                                appPrefs.hiddenAppsSubTabs = next
+                                            },
+                                            installedVersion = updateController.installedVersion,
+                                            manualUpdateStatus = manualUpdateStatus,
+                                            onCheckForUpdates = { updateController.checkForUpdates(manual = true) },
+                                            onOpenMultiPc = { showMultiPcSheet = true },
+                                            onProfilesChanged = { profilesRevision += 1 },
+                                            activePcName = activePcName,
+                                            isTunnelActive = isTunnelActive,
+                                            remoteVolumeHudEvent = remoteVolumeHudEvent,
+                                            recentRemoteSearches = recentRemoteSearches,
+                                            remotePadHintDismissed = remotePadHintDismissed,
+                                            onDismissRemotePadHint = {
+                                                remotePadHintDismissed = true
+                                                appPrefs.remotePadHintDismissed = true
+                                            },
+                                            onSaveRecentRemoteSearch = { q ->
+                                                val updated = appendRecentSearch(recentRemoteSearches, q)
+                                                recentRemoteSearches = updated
+                                                appPrefs.recentRemoteSearches = updated
+                                            },
+                                            onSetRemoteVolume = onSetRemoteVolume,
+                                            onToggleRemoteMute = onToggleRemoteMute,
+                                            onRemoteStatusClick = {
+                                                handleRemoteStatusTap(
+                                                    lastError = lastError,
+                                                    hasProfiles = savedProfiles.isNotEmpty(),
+                                                    onClearError = { conn.clearError() },
+                                                    onOpenMultiPc = { showMultiPcSheet = true },
+                                                    onOpenSettings = { navigateToTab(NuvioTab.SETTINGS) },
+                                                )
+                                            },
+                                            onRemoteSearchOverlayVisibleChange = { isRemoteSearchOverlayOpen = it },
+                                            onRemoteNowPlayingVisibleChange = { isRemoteInNowPlaying = it },
+                                            lateralPadSharedModifier = padSharedModifier,
+                                            lateralBottomRowModifier = bottomRowModifier,
+                                            lateralSplitProgress = lateralSplitProgress,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -913,6 +979,10 @@ private fun NuvioRouteHost(
     onToggleRemoteMute: () -> Unit,
     onRemoteStatusClick: () -> Unit,
     onRemoteSearchOverlayVisibleChange: (Boolean) -> Unit,
+    onRemoteNowPlayingVisibleChange: (Boolean) -> Unit = {},
+    lateralPadSharedModifier: Modifier = Modifier,
+    lateralBottomRowModifier: Modifier = Modifier,
+    lateralSplitProgress: Float = 1f,
 ) {
     val chromeInsets = LocalNuvioChromeInsets.current
     val isCockpitRoute = route is NuvioRoute.Trackpad ||
@@ -961,6 +1031,9 @@ private fun NuvioRouteHost(
                 onOpenCinemaMode = onOpenCinemaMode,
                 swipePadMode = remoteSwipeMode,
                 onSwipePadModeChange = onRemoteSwipeModeChange,
+                onNowPlayingVisibleChange = onRemoteNowPlayingVisibleChange,
+                lateralPadSharedModifier = lateralPadSharedModifier,
+                lateralBottomRowModifier = lateralBottomRowModifier,
             )
             NuvioRoute.Trackpad -> TrackpadScreen(
                 conn = conn,
@@ -968,6 +1041,9 @@ private fun NuvioRouteHost(
                 onSensitivityChange = { appPrefs.mouseSensitivity = it },
                 leftHanded = trackpadLeftHanded,
                 onLeftHandedChange = onTrackpadLeftHandedChange,
+                lateralPadSharedModifier = lateralPadSharedModifier,
+                lateralBottomRowModifier = lateralBottomRowModifier,
+                lateralSplitProgress = lateralSplitProgress,
             )
             NuvioRoute.Screen -> ScreenShareScreen(
                 conn = conn,
@@ -1162,53 +1238,45 @@ private fun TopBarContextSlot(
                 onSelectAppsSubTab(target)
             },
         )
-        NuvioRoute.Trackpad -> NuvioGlassBlendGroup(blendRadius = 12.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TopActionPill(
-                    label = "Alt+Tab",
-                    icon = Icons.Rounded.SwapHoriz,
-                    active = false,
-                    blendShapeId = "pc_alttab",
-                    onClick = {
-                        if (hapticsEnabled) Haptics.action(context)
-                        onAltTab()
-                    },
-                )
-                TopActionPill(
-                    label = l10n("Curtain", "Cortina"),
-                    icon = Icons.Rounded.VisibilityOff,
-                    active = curtainActive,
-                    blendShapeId = "pc_curtain",
-                    onClick = {
-                        if (hapticsEnabled) Haptics.toggle(context)
-                        onToggleCurtain()
-                    },
-                )
-            }
+        NuvioRoute.Trackpad -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TopActionPill(
+                label = "Alt+Tab",
+                icon = Icons.Rounded.SwapHoriz,
+                active = false,
+                onClick = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onAltTab()
+                },
+            )
+            TopActionPill(
+                label = l10n("Curtain", "Cortina"),
+                icon = Icons.Rounded.VisibilityOff,
+                active = curtainActive,
+                onClick = {
+                    if (hapticsEnabled) Haptics.toggle(context)
+                    onToggleCurtain()
+                },
+            )
         }
-        NuvioRoute.Screen -> NuvioGlassBlendGroup(blendRadius = 12.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TopActionPill(
-                    label = "PC 1",
-                    icon = null,
-                    active = activeMonitor == 1,
-                    blendShapeId = "pc_mon1",
-                    onClick = {
-                        if (hapticsEnabled) Haptics.toggle(context)
-                        onSelectMonitor(1)
-                    },
-                )
-                TopActionPill(
-                    label = "TV 2",
-                    icon = null,
-                    active = activeMonitor == 2,
-                    blendShapeId = "pc_mon2",
-                    onClick = {
-                        if (hapticsEnabled) Haptics.toggle(context)
-                        onSelectMonitor(2)
-                    },
-                )
-            }
+        NuvioRoute.Screen -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TopActionPill(
+                label = "PC 1",
+                icon = null,
+                active = activeMonitor == 1,
+                onClick = {
+                    if (hapticsEnabled) Haptics.toggle(context)
+                    onSelectMonitor(1)
+                },
+            )
+            TopActionPill(
+                label = "TV 2",
+                icon = null,
+                active = activeMonitor == 2,
+                onClick = {
+                    if (hapticsEnabled) Haptics.toggle(context)
+                    onSelectMonitor(2)
+                },
+            )
         }
         NuvioRoute.Settings -> Box(
             modifier = Modifier
@@ -1322,7 +1390,6 @@ private fun TopActionPill(
     label: String,
     icon: ImageVector?,
     active: Boolean,
-    blendShapeId: String? = null,
     onClick: () -> Unit,
 ) {
     val scheme = LocalNuvioColors.current
@@ -1345,11 +1412,6 @@ private fun TopActionPill(
                 .then(
                     if (active) {
                         Modifier
-                            .registerInGlassBlendGroup(
-                                blendShapeId = blendShapeId,
-                                pressed = pressState.isPressed,
-                                pressState = pressState,
-                            )
                             .clip(CircleShape)
                             .background(
                                 Brush.verticalGradient(
@@ -1364,7 +1426,6 @@ private fun TopActionPill(
                             interaction = NuvioGlassInteractionSpec(
                                 isButton = true,
                                 pressState = pressState,
-                                blendShapeId = blendShapeId,
                             ),
                         )
                     },

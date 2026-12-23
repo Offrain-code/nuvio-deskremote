@@ -15,13 +15,27 @@ export interface TunnelSnapshot {
   error: string | null;
 }
 
-export const CLOUDFLARED_PINNED_VERSION = '2025.4.0';
+export const CLOUDFLARED_PINNED_VERSION = '2026.12.2';
+
+export const CLOUDFLARED_PINNED_SHA256: Readonly<Record<string, string>> = Object.freeze({
+  'win32-amd64': '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264',
+  'linux-amd64': '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2',
+  'linux-arm64': '4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947',
+});
 
 export interface CloudflaredDownloadSpec {
   binName: string;
   assetName: string;
   url: string;
-  expectedSha256: string | null;
+  expectedSha256: string;
+}
+
+export function verifyCloudflaredSha256(actualDigestHex: string, expectedSha256Hex: string | null | undefined): boolean {
+  if (!expectedSha256Hex || !/^[a-f0-9]{64}$/i.test(expectedSha256Hex)) return false;
+  if (!actualDigestHex || !/^[a-f0-9]{64}$/i.test(actualDigestHex)) return false;
+  const actualBuf = Buffer.from(actualDigestHex.toLowerCase(), 'hex');
+  const expectedBuf = Buffer.from(expectedSha256Hex.toLowerCase(), 'hex');
+  return actualBuf.length === expectedBuf.length && crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
 export function resolveCloudflaredDownloadSpec(
@@ -30,16 +44,30 @@ export function resolveCloudflaredDownloadSpec(
 ): CloudflaredDownloadSpec | null {
   const base = `https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_PINNED_VERSION}`;
   const envSha = (process.env.NUVIO_CLOUDFLARED_SHA256 ?? '').trim().toLowerCase();
-  const expectedSha256 = /^[a-f0-9]{64}$/.test(envSha) ? envSha : null;
-  if (platform === 'win32') {
-    const assetName = 'cloudflared-windows-amd64.exe';
-    return { binName: 'cloudflared.exe', assetName, url: `${base}/${assetName}`, expectedSha256 };
+  const overrideSha = /^[a-f0-9]{64}$/.test(envSha) ? envSha : null;
+
+  let platformKey: string | null = null;
+  let binName = '';
+  let assetName = '';
+  if (platform === 'win32' && (arch === 'x64' || arch === 'amd64')) {
+    platformKey = 'win32-amd64';
+    binName = 'cloudflared.exe';
+    assetName = 'cloudflared-windows-amd64.exe';
+  } else if (platform === 'linux' && arch === 'arm64') {
+    platformKey = 'linux-arm64';
+    binName = 'cloudflared';
+    assetName = 'cloudflared-linux-arm64';
+  } else if (platform === 'linux' && (arch === 'x64' || arch === 'amd64')) {
+    platformKey = 'linux-amd64';
+    binName = 'cloudflared';
+    assetName = 'cloudflared-linux-amd64';
+  } else {
+    return null;
   }
-  if (platform === 'linux') {
-    const assetName = arch === 'arm64' ? 'cloudflared-linux-arm64' : 'cloudflared-linux-amd64';
-    return { binName: 'cloudflared', assetName, url: `${base}/${assetName}`, expectedSha256 };
-  }
-  return null;
+
+  const expectedSha256 = overrideSha ?? CLOUDFLARED_PINNED_SHA256[platformKey];
+  if (!expectedSha256) return null;
+  return { binName, assetName, url: `${base}/${assetName}`, expectedSha256 };
 }
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
   'github.com',
@@ -318,10 +346,10 @@ export class TunnelManager {
                   return;
                 }
                 const digest = sha256.digest('hex');
-                if (spec.expectedSha256 && digest !== spec.expectedSha256) {
+                if (!spec.expectedSha256 || !verifyCloudflaredSha256(digest, spec.expectedSha256)) {
                   cleanupPart();
                   settled = true;
-                  reject(new Error(`cloudflared SHA-256 mismatch (got ${digest})`));
+                  reject(new Error(`cloudflared SHA-256 verification failed (expected ${spec.expectedSha256 || 'missing'}, got ${digest})`));
                   return;
                 }
                 try {

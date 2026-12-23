@@ -496,3 +496,134 @@ test('InputInjector.mouseMoveAbs rejects NaN and Infinity coordinates', async ()
   assert.equal(infRes.ok, false);
   assert.equal(infRes.code, 'BAD_MOUSE_ABS');
 });
+
+test('cloudflared pinned version and SHA-256 verification are fail-closed across supported platforms', () => {
+  const {
+    CLOUDFLARED_PINNED_VERSION,
+    CLOUDFLARED_PINNED_SHA256,
+    resolveCloudflaredDownloadSpec,
+    verifyCloudflaredSha256,
+  } = require('../dist/tunnel');
+
+  assert.equal(CLOUDFLARED_PINNED_VERSION, '2026.12.2');
+  assert.equal(
+    CLOUDFLARED_PINNED_SHA256['win32-amd64'],
+    '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264',
+  );
+  assert.equal(
+    CLOUDFLARED_PINNED_SHA256['linux-amd64'],
+    '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2',
+  );
+  assert.equal(
+    CLOUDFLARED_PINNED_SHA256['linux-arm64'],
+    '4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947',
+  );
+
+  const prevEnv = process.env.NUVIO_CLOUDFLARED_SHA256;
+  delete process.env.NUVIO_CLOUDFLARED_SHA256;
+  try {
+    const winSpec = resolveCloudflaredDownloadSpec('win32', 'x64');
+    assert.ok(winSpec);
+    assert.equal(winSpec.expectedSha256, CLOUDFLARED_PINNED_SHA256['win32-amd64']);
+    assert.ok(winSpec.url.includes('/2026.12.2/cloudflared-windows-amd64.exe'));
+
+    const linuxX64 = resolveCloudflaredDownloadSpec('linux', 'x64');
+    assert.ok(linuxX64);
+    assert.equal(linuxX64.expectedSha256, CLOUDFLARED_PINNED_SHA256['linux-amd64']);
+
+    const linuxArm64 = resolveCloudflaredDownloadSpec('linux', 'arm64');
+    assert.ok(linuxArm64);
+    assert.equal(linuxArm64.expectedSha256, CLOUDFLARED_PINNED_SHA256['linux-arm64']);
+
+    assert.equal(resolveCloudflaredDownloadSpec('darwin', 'arm64'), null);
+    assert.equal(resolveCloudflaredDownloadSpec('linux', 'ia32'), null);
+
+    // Override works when valid 64-hex SHA-256 is set
+    const customSha = 'a'.repeat(64);
+    process.env.NUVIO_CLOUDFLARED_SHA256 = customSha;
+    assert.equal(resolveCloudflaredDownloadSpec('win32', 'x64').expectedSha256, customSha);
+
+    // Invalid override falls back to pinned SHA-256
+    process.env.NUVIO_CLOUDFLARED_SHA256 = 'not-a-sha';
+    assert.equal(resolveCloudflaredDownloadSpec('win32', 'x64').expectedSha256, CLOUDFLARED_PINNED_SHA256['win32-amd64']);
+  } finally {
+    if (prevEnv === undefined) delete process.env.NUVIO_CLOUDFLARED_SHA256;
+    else process.env.NUVIO_CLOUDFLARED_SHA256 = prevEnv;
+  }
+
+  // Fail-closed digest verification
+  assert.equal(verifyCloudflaredSha256(CLOUDFLARED_PINNED_SHA256['win32-amd64'], CLOUDFLARED_PINNED_SHA256['win32-amd64']), true);
+  assert.equal(verifyCloudflaredSha256('0'.repeat(64), CLOUDFLARED_PINNED_SHA256['win32-amd64']), false);
+  assert.equal(verifyCloudflaredSha256(CLOUDFLARED_PINNED_SHA256['win32-amd64'], null), false);
+  assert.equal(verifyCloudflaredSha256(CLOUDFLARED_PINNED_SHA256['win32-amd64'], ''), false);
+  assert.equal(verifyCloudflaredSha256('short', CLOUDFLARED_PINNED_SHA256['win32-amd64']), false);
+});
+
+test('UDP mouse fast-path HMAC-SHA256 authentication accepts valid 0x12/0x13 and rejects attacks/legacy', () => {
+  const {
+    deriveUdpMouseCredentials,
+    buildAuthenticatedUdpRelativePacket,
+    buildAuthenticatedUdpAbsolutePacket,
+    verifyAuthenticatedUdpMousePacket,
+  } = require('../dist/udpAuth.js');
+
+  const tokenHash = '0123456789abcdef'.repeat(4);
+  const creds1 = deriveUdpMouseCredentials(tokenHash);
+  const creds2 = deriveUdpMouseCredentials(tokenHash.toUpperCase());
+  assert.equal(creds1.sessionId, creds2.sessionId);
+  assert.ok(creds1.key.equals(creds2.key));
+  assert.equal(creds1.key.length, 32);
+
+  const sessions = new Map([
+    [creds1.sessionId, { deviceId: 'dev-1', ip: '192.168.1.50', key: creds1.key }],
+  ]);
+
+  // Valid relative 0x12 packet (17 bytes)
+  const relPkt = buildAuthenticatedUdpRelativePacket(-12, 34, creds1.sessionId, creds1.key);
+  assert.equal(relPkt.length, 17);
+  assert.equal(relPkt[0], 0x12);
+  assert.deepEqual(
+    verifyAuthenticatedUdpMousePacket(relPkt, sessions, '::ffff:192.168.1.50'),
+    { kind: 'rel', dx: -12, dy: 34, deviceId: 'dev-1' },
+  );
+
+  // Valid absolute 0x13 packet (18 bytes)
+  const absPkt = buildAuthenticatedUdpAbsolutePacket(2, 0.25, 0.75, creds1.sessionId, creds1.key);
+  assert.equal(absPkt.length, 18);
+  assert.equal(absPkt[0], 0x13);
+  const absParsed = verifyAuthenticatedUdpMousePacket(absPkt, sessions, '192.168.1.50');
+  assert.ok(absParsed);
+  assert.equal(absParsed.kind, 'abs');
+  assert.equal(absParsed.monitor, 2);
+  assert.ok(Math.abs(absParsed.nx - 0.25) < 0.001);
+  assert.ok(Math.abs(absParsed.ny - 0.75) < 0.001);
+  assert.equal(absParsed.deviceId, 'dev-1');
+
+  // Tampered HMAC tag rejected
+  const tamperedRel = Buffer.from(relPkt);
+  tamperedRel[16] ^= 0x01;
+  assert.equal(verifyAuthenticatedUdpMousePacket(tamperedRel, sessions, '192.168.1.50'), null);
+
+  // Tampered payload rejected
+  const tamperedAbs = Buffer.from(absPkt);
+  tamperedAbs[2] ^= 0x01;
+  assert.equal(verifyAuthenticatedUdpMousePacket(tamperedAbs, sessions, '192.168.1.50'), null);
+
+  // Unknown sessionId rejected
+  const unknownCreds = deriveUdpMouseCredentials('fedcba9876543210'.repeat(4));
+  const unknownPkt = buildAuthenticatedUdpRelativePacket(1, 1, unknownCreds.sessionId, unknownCreds.key);
+  assert.equal(verifyAuthenticatedUdpMousePacket(unknownPkt, sessions, '192.168.1.50'), null);
+
+  // Sender IP mismatch rejected
+  assert.equal(verifyAuthenticatedUdpMousePacket(relPkt, sessions, '192.168.1.99'), null);
+
+  // Legacy unauthenticated 0x02 / 0x03 packets rejected on UDP fast-path
+  const legacyRel = Buffer.from([0x02, 0x00, 0x05, 0x00, 0x05]);
+  const legacyAbs = Buffer.from([0x03, 0x00, 0x80, 0x00, 0x80, 0x00]);
+  assert.equal(verifyAuthenticatedUdpMousePacket(legacyRel, sessions, '192.168.1.50'), null);
+  assert.equal(verifyAuthenticatedUdpMousePacket(legacyAbs, sessions, '192.168.1.50'), null);
+
+  // Revoked session rejected
+  sessions.delete(creds1.sessionId);
+  assert.equal(verifyAuthenticatedUdpMousePacket(relPkt, sessions, '192.168.1.50'), null);
+});

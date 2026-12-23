@@ -30,6 +30,13 @@ import { ScreenServer } from './screen/screenServer';
 import { GdiCapture } from './screen/capture';
 import { TunnelManager } from './tunnel';
 import { CastManager, CastStreamMuxer, handleCastStreamHttpRequest } from './cast';
+import {
+  buildAuthenticatedUdpAbsolutePacket,
+  buildAuthenticatedUdpRelativePacket,
+  deriveUdpMouseCredentials,
+  verifyAuthenticatedUdpMousePacket,
+  type AuthorizedUdpSession,
+} from './udpAuth';
 import type { NuvioLogTail } from './logtail';
 import type { NuvioBridge, NuvioBridgeSnapshot, NuvioYouTubeFeedResult, NuvioYouTubeSearchResult } from './nuvioBridge';
 import type {
@@ -77,7 +84,10 @@ import {
 
 export {
   SERVER_VERSION,
+  buildAuthenticatedUdpAbsolutePacket,
+  buildAuthenticatedUdpRelativePacket,
   buildBridgeStatusPayload,
+  deriveUdpMouseCredentials,
   getServerId,
   isAllowedLanHostHeader,
   isAllowedLocalHostHeader,
@@ -90,6 +100,7 @@ export {
   timingSafeTokenEqual,
   validateHttpUrl,
   validateNuvioExePath,
+  verifyAuthenticatedUdpMousePacket,
 };
 
 const SERVER_NAME = 'nuvio-deskremote-companion';
@@ -126,6 +137,7 @@ export class CompanionServer {
   private tokenStore: TokenStore;
   private localIpcToken: string;
   private authorizedClientIps: Set<string> = new Set();
+  private authorizedUdpSessions: Map<number, AuthorizedUdpSession> = new Map();
   private screen: ScreenServer;
   private castManager: CastManager | null;
   private castMuxer: CastStreamMuxer | null;
@@ -499,6 +511,7 @@ export class CompanionServer {
     }
     this.sockets.clear();
     this.authorizedClientIps.clear();
+    this.authorizedUdpSessions.clear();
     this.tunnel?.stop();
     this.tunnel = null;
     this.tunnelEnabled = false;
@@ -568,11 +581,23 @@ export class CompanionServer {
 
   private rebuildAuthorizedClientIps(): void {
     this.authorizedClientIps.clear();
+    this.authorizedUdpSessions.clear();
     for (const s of this.sockets) {
       if (s.readyState === ws.WebSocket.OPEN && s._authed && !s._isTunnel && s._remoteAddr) {
         const cleanIp = s._remoteAddr.replace(/^::ffff:/, '').trim();
         if (cleanIp && isPrivateOrLoopback(cleanIp)) {
           this.authorizedClientIps.add(cleanIp);
+          if (s._deviceId) {
+            const dev = this.tokenStore.getDevice(s._deviceId);
+            if (dev?.tokenHash) {
+              const { sessionId, key } = deriveUdpMouseCredentials(dev.tokenHash);
+              this.authorizedUdpSessions.set(sessionId, {
+                deviceId: dev.deviceId,
+                ip: cleanIp,
+                key,
+              });
+            }
+          }
         }
       }
     }
@@ -1252,7 +1277,7 @@ export class CompanionServer {
     process.exit(1);
   }
 
-  /** Handles ultra-low-latency relative (0x02) and absolute (0x03) UDP mouse packets on port 8768. */
+  /** Handles authenticated ultra-low-latency relative (0x12) and absolute (0x13) UDP mouse packets on port 8768. */
   private startUdpMouse(): void {
     try {
       const sock = dgram.createSocket('udp4');
@@ -1260,14 +1285,12 @@ export class CompanionServer {
       sock.on('message', (msg, rinfo) => {
         if (!isPrivateOrLoopback(rinfo.address)) return;
         const senderIp = rinfo.address.replace(/^::ffff:/, '');
-        if (!this.authorizedClientIps.has(senderIp) && !this.authorizedClientIps.has(rinfo.address)) {
-          return; // SECURITY: Drop UDP packets from unauthenticated IP addresses
+        const parsed = verifyAuthenticatedUdpMousePacket(msg, this.authorizedUdpSessions, senderIp);
+        if (!parsed) {
+          return; // SECURITY: Drop unauthenticated, tampered, legacy (0x02/0x03), or IP-mismatched UDP packets
         }
-        // Relative mouse packet: [0]=0x02, [1..2]=dx (int16 BE), [3..4]=dy (int16 BE)
-        if (msg.length >= 5 && msg[0] === 0x02) {
-          const dx = msg.readInt16BE(1);
-          const dy = msg.readInt16BE(3);
-          void this.injector.mouseMove(dx, dy);
+        if (parsed.kind === 'rel') {
+          void this.injector.mouseMove(parsed.dx, parsed.dy);
           for (const s of this.sockets) {
             if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsScreen && s.bufferedAmount < 32 * 1024) {
               this.sendCursorPacket(s);
@@ -1275,19 +1298,13 @@ export class CompanionServer {
           }
           return;
         }
-        // Absolute mouse packet: [0]=0x03, [1]=monitor, [2..3]=nx*65535, [4..5]=ny*65535
-        if (msg.length >= 6 && msg[0] === 0x03) {
-          const monIdx = msg[1] || this.screen.activeMonitor();
-          const nx = msg.readUInt16BE(2) / 65535;
-          const ny = msg.readUInt16BE(4) / 65535;
-          const rect = this.getMonitorRect(monIdx);
-          void this.injector.mouseMoveAbs(nx, ny, rect);
-          for (const s of this.sockets) {
-            if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsScreen && s.bufferedAmount < 32 * 1024) {
-              this.sendCursorPacket(s);
-            }
+        const monIdx = parsed.monitor || this.screen.activeMonitor();
+        const rect = this.getMonitorRect(monIdx);
+        void this.injector.mouseMoveAbs(parsed.nx, parsed.ny, rect);
+        for (const s of this.sockets) {
+          if (s.readyState === ws.WebSocket.OPEN && s._authed && s._wantsScreen && s.bufferedAmount < 32 * 1024) {
+            this.sendCursorPacket(s);
           }
-          return;
         }
       });
       sock.bind(MOUSE_UDP_PORT, '0.0.0.0', () => {

@@ -36,6 +36,7 @@ server/config.json
 server/paired-tokens.json
 paired-devices.json
 nuvio-bridge.json
+.privacy-blocklist.local
 
 # OS / Editor
 .DS_Store

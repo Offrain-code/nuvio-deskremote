@@ -1202,7 +1202,7 @@ function renderUpdateAndroidAvailable() {
         <div class="content-card" style="padding:10px 11px;border-radius:15px;display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <span class="section-title" style="margin:0;">NOVIDADES • WHAT'S NEW IN v0.5.0</span>
-            <span class="s-badge">Offrain-code</span>
+            <span class="s-badge">GitHub Releases</span>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:5px;">
@@ -1312,7 +1312,7 @@ function renderUpdateAndroidStates() {
 
 function renderUpdateDesktopWindow() {
   const desktopNotes = [
-    { en: 'Auto-update modal connected to Offrain-code/nuvio-deskremote', pt: 'Popup de atualização automática via GitHub Releases' },
+    { en: 'Auto-update modal connected to official GitHub Releases', pt: 'Popup de atualização automática via GitHub Releases' },
     { en: 'Silent/assisted Windows .exe installer with auto-restart', pt: 'Instalador .exe do Windows com reinício automático' },
     { en: 'Preserves paired phones, LAN PIN policy and Nuvio.exe path', pt: 'Mantém celulares pareados, política LAN_ONLY e Nuvio.exe' }
   ];
@@ -1332,7 +1332,7 @@ function renderUpdateDesktopWindow() {
                 <span class="s-badge accent">Auto-Update Modal • EN / PT-BR</span>
               </div>
               <div style="font-size:10px;color:var(--text-2);margin-top:1px;">
-                GitHub Releases (Offrain-code/nuvio-deskremote) • Liquid Glass sobre scrim translúcido
+                GitHub Releases (nuvio-deskremote) • Liquid Glass sobre scrim translúcido
               </div>
             </div>
           </div>
@@ -1439,7 +1439,7 @@ function renderUpdateDesktopWindow() {
               </div>
 
               <div class="content-card" style="padding:7px 10px;border-radius:12px;border-color:rgba(248,113,113,0.38);font-size:9.8px;color:var(--text-2);line-height:1.3;">
-                Could not reach GitHub Releases (<b style="color:var(--text-1);">Offrain-code/nuvio-deskremote</b>). Check internet connection and retry.
+                Could not reach GitHub Releases (<b style="color:var(--text-1);">nuvio-deskremote</b>). Check internet connection and retry.
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px;height:48px;align-items:center;">

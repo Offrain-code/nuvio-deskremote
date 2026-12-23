@@ -388,7 +388,7 @@ function renderOverviewHtml() {
 
     <section class="overview-section" id="overviewAutoUpdateSection">
       <div class="overview-section-head">
-        <h2>000. Nuvio DeskRemote — Popup de Atualização Automática via GitHub Releases (Offrain-code/nuvio-deskremote)</h2>
+        <h2>000. Nuvio DeskRemote — Popup de Atualização Automática via GitHub Releases</h2>
         <span>Liquid Glass REGULAR sobre scrim • Notas internas 100% opacas • Bilíngue EN + PT-BR • Estados Disponível, Progresso e Erro • Alvos ≥ 48dp</span>
       </div>
       <div class="overview-row">

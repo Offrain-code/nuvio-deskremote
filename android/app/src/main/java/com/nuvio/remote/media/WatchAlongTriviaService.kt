@@ -392,6 +392,7 @@ private fun extractWikidataLabel(entity: JSONObject, displayLang: String): Strin
 }
 
 private fun wikiHttpGet(urlString: String): String? = runCatching {
+    if (!urlString.startsWith("https://")) return@runCatching null
     val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = WIKI_TIMEOUT_MS

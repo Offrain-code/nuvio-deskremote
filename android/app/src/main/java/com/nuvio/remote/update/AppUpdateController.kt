@@ -151,14 +151,15 @@ class AppUpdateController(
     fun retry() {
         val state = _uiState.value as? AppUpdateUiState.Error ?: return
         val cachedApk = lastReadyApk?.takeIf { it.exists() }
+        val errorRelease = state.release
         val canReuseCached = state.reason == UpdateErrorReason.INSTALL_PERMISSION &&
-            state.release != null &&
+            errorRelease != null &&
             cachedApk != null
-        if (canReuseCached) {
+        if (canReuseCached && errorRelease != null && cachedApk != null) {
             _uiState.value = AppUpdateUiState.ReadyToInstall(
                 currentVersion = state.currentVersion,
-                release = state.release!!,
-                apkFile = cachedApk!!,
+                release = errorRelease,
+                apkFile = cachedApk,
                 sha256Verified = lastReadySha256Verified,
             )
             installReadyApk()

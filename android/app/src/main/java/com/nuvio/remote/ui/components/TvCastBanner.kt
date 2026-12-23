@@ -129,7 +129,7 @@ private fun TvCastBannerHeader(castState: CastState, accentColor: Color, onChang
     }
     val audioTag = if (castState.audioEnabled) l10n("Audio On", "Com áudio") else l10n("Muted", "Mudo")
     val subtitleText = if (castState.status == CastStreamStatus.RUNNING) {
-        "${l10n("Monitor PC", "Monitor PC")} ${castState.monitor} • ${castState.profile.label} • $audioTag"
+        "${l10n("PC Monitor", "Monitor PC")} ${castState.monitor} • ${castState.profile.label} • $audioTag"
     } else {
         castState.detail.orEmpty()
     }

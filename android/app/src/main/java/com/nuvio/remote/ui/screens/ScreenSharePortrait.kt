@@ -212,7 +212,7 @@ private fun PortraitPreviewCard(
         }
         is ConnState.Connecting -> l10n("CONNECTING…", "CONECTANDO…")
         is ConnState.Failed -> l10n("FAILED", "FALHA")
-        is ConnState.Disconnected -> l10n("OFFLINE", "OFFLINE")
+        is ConnState.Disconnected -> l10n("OFFLINE", "DESCONECTADO")
     }
 
     Column(

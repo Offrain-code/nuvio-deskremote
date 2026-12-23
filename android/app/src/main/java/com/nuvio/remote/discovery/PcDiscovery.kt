@@ -1,8 +1,10 @@
 package com.nuvio.remote.discovery
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.util.Log
 import com.nuvio.remote.connection.EndpointUrlResolver
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -50,7 +52,11 @@ fun discoverNsd(context: Context, serviceType: String = "_nuvio-remote._tcp."): 
     awaitClose {
         try {
             manager.stopServiceDiscovery(listener)
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                Log.d("PcDiscovery", "stopServiceDiscovery failed", e)
+            }
+        }
     }
 }
 

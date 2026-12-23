@@ -1,5 +1,6 @@
 package com.nuvio.remote.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -73,12 +75,14 @@ import com.nuvio.remote.ui.i18n.AppLanguage
 import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
+import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
+import com.nuvio.remote.ui.theme.nuvioGlass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,8 +92,9 @@ internal fun needsInitialOnboarding(pairing: PairingManager): Boolean =
     !pairing.isPaired() && pairing.savedProfiles().isEmpty()
 
 /**
- * Handles external `nuviodesk://pair` deep links (with LAN_ONLY check) and triggers onboarding
- * when the user unpairs their last saved PC.
+ * Validates external `nuviodesk://pair` deep links (LAN_ONLY check) without auto-pairing,
+ * forwarding valid payloads to [DeepLinkPairConfirmDialog], and triggers onboarding when
+ * the user unpairs their last saved PC.
  */
 @Composable
 internal fun DeepLinkPairEffect(
@@ -98,7 +103,7 @@ internal fun DeepLinkPairEffect(
     profilesRevision: Int,
     onRequireOnboarding: () -> Unit,
     onConsumeDeepLinkPair: () -> Unit,
-    onPaired: (host: String, wsPort: Int) -> Unit,
+    onRequestPairConfirm: (QrPairPayload) -> Unit,
 ) {
     LaunchedEffect(profilesRevision) {
         if (!pairing.isPaired() && pairing.savedProfiles().isEmpty()) {
@@ -108,17 +113,228 @@ internal fun DeepLinkPairEffect(
 
     LaunchedEffect(pendingDeepLinkPair) {
         val payload = pendingDeepLinkPair ?: return@LaunchedEffect
-        onConsumeDeepLinkPair()
         val host = payload.host?.trim().orEmpty()
         val pin = payload.pin?.trim().orEmpty()
-        if (host.isNotEmpty() && pin.length == 6 && QrPairParser.isSafeLanPairTarget(payload)) {
-            val res = withContext(Dispatchers.IO) {
-                pairing.pair(host, payload.port ?: 8765, pin)
+        val isValid = host.isNotEmpty() && pin.length == 6 && QrPairParser.isSafeLanPairTarget(payload)
+        onConsumeDeepLinkPair()
+        if (isValid) {
+            onRequestPairConfirm(payload)
+        }
+    }
+}
+
+/**
+ * Liquid Glass confirmation modal shown before executing a `nuviodesk://pair` deep link.
+ * Keeps target PC metadata inside an opaque inner block while applying glass only to the outer modal.
+ */
+@Suppress("LongMethod")
+@Composable
+internal fun DeepLinkPairConfirmDialog(
+    payload: QrPairPayload?,
+    pairing: PairingManager,
+    onDismiss: () -> Unit,
+    onPaired: (host: String, wsPort: Int) -> Unit,
+) {
+    val visible = payload != null
+    val scheme = LocalNuvioColors.current
+    val reducedMotion = LocalReducedMotion.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isPairing by remember(payload) { mutableStateOf(false) }
+    var hasError by remember(payload) { mutableStateOf(false) }
+
+    BackHandler(enabled = visible) {
+        if (!isPairing) {
+            onDismiss()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = NuvioMotion.morphEnter(reducedMotion),
+        exit = NuvioMotion.morphExit(reducedMotion),
+    ) {
+        val activePayload = payload ?: return@AnimatedVisibility
+        val host = activePayload.host?.trim().orEmpty()
+        val pin = activePayload.pin?.trim().orEmpty()
+        val pairPort = activePayload.port ?: 8765
+        val pcName = activePayload.name?.trim().takeIf { !it.isNullOrBlank() }
+            ?: l10n("Local PC", "PC na rede local")
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(scheme.modalScrim)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { if (!isPairing) onDismiss() },
+                )
+                .padding(20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 344.dp)
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .nuvioGlass(
+                        shape = RoundedCornerShape(NuvioRadius.xl),
+                        variant = GlassVariant.REGULAR,
+                        elevated = true,
+                    )
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                NuvioText(
+                    text = l10n("Pair with this PC?", "Parear com este PC?"),
+                    style = NuvioTypography.ScreenTitle,
+                    color = scheme.textPrimary,
+                )
+                NuvioText(
+                    text = l10n(
+                        "Confirm only if you opened this link from your own computer on this local network.",
+                        "Confirme apenas se você abriu este link no seu computador nesta rede local.",
+                    ),
+                    style = NuvioTypography.KeyLabelCompact,
+                    color = scheme.textSecondary,
+                )
+                DeepLinkPcSummaryBlock(pcName = pcName, endpoint = "$host:$pairPort")
+                if (hasError) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(NuvioRadius.md))
+                            .background(scheme.contentCellSurface)
+                            .border(1.dp, scheme.statusErrorOnCell, RoundedCornerShape(NuvioRadius.md))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        NuvioText(
+                            text = l10n(
+                                "Could not pair. Check the PC and try again.",
+                                "Não foi possível parear. Verifique o PC e tente novamente.",
+                            ),
+                            style = NuvioTypography.KeyLabelCompact,
+                            color = scheme.statusErrorOnCell,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(NuvioRadius.md))
+                            .background(scheme.contentCellSurface)
+                            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
+                            .clickable(enabled = !isPairing) {
+                                if (hapticsEnabled) Haptics.action(context)
+                                onDismiss()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NuvioText(
+                            text = l10n("Cancel", "Cancelar"),
+                            style = NuvioTypography.CardTitle,
+                            color = if (isPairing) scheme.textMuted else scheme.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(NuvioRadius.md))
+                            .background(Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)))
+                            .border(1.dp, scheme.ctaBorder, RoundedCornerShape(NuvioRadius.md))
+                            .clickable(enabled = !isPairing) {
+                                if (hapticsEnabled) Haptics.action(context)
+                                isPairing = true
+                                hasError = false
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) {
+                                        pairing.pair(host, pairPort, pin)
+                                    }
+                                    if (res is PairResult.Paired) {
+                                        val wsPort = if (pairPort == 8765) 8787 else pairPort
+                                        isPairing = false
+                                        onPaired(host, wsPort)
+                                    } else {
+                                        isPairing = false
+                                        hasError = true
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NuvioText(
+                            text = if (isPairing) {
+                                l10n("Pairing…", "Pareando…")
+                            } else {
+                                l10n("Pair PC", "Parear PC")
+                            },
+                            style = NuvioTypography.CardTitle,
+                            color = scheme.ctaFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
-            if (res is PairResult.Paired) {
-                val wsPort = if (payload.port == null || payload.port == 8765) 8787 else payload.port
-                onPaired(host, wsPort)
-            }
+        }
+    }
+}
+
+@Composable
+private fun DeepLinkPcSummaryBlock(pcName: String, endpoint: String) {
+    val scheme = LocalNuvioColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(NuvioRadius.md))
+            .background(scheme.contentCardSurface)
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        NuvioIcon(
+            imageVector = Icons.Rounded.DesktopWindows,
+            contentDescription = null,
+            tint = scheme.textSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            NuvioText(
+                text = pcName,
+                style = NuvioTypography.CardTitle,
+                color = scheme.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            NuvioText(
+                text = endpoint,
+                style = NuvioTypography.TabularMeta,
+                color = scheme.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            NuvioText(
+                text = l10n("Local network (LAN)", "Rede local (LAN)"),
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.textMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

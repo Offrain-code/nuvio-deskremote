@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +32,6 @@ import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.InetAddress
 import java.net.Socket
-import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -907,9 +907,10 @@ class NuvioConnection(
     /** Releases all background threads, coroutines, and OkHttp pools when MainActivity is destroyed. */
     fun shutdown() {
         disconnect()
-        pointerWorkerThread?.interrupt()
-        pointerWorkerThread = null
+        pointerWorkerJob?.cancel()
+        pointerWorkerJob = null
         pointerWorkerStarted.set(false)
+        pointerSignal.close()
         scope.cancel()
         runCatching { client.dispatcher.executorService.shutdown() }
         runCatching { client.connectionPool.evictAll() }
@@ -948,49 +949,45 @@ class NuvioConnection(
 
     // Packs (monitor shl 32) or (ix shl 16) or iy, or -1L when no absolute move is pending
     private val pendingAbsPacked = AtomicLong(-1L)
-    private val pointerSignal = Semaphore(0)
+    private val pointerSignal = Channel<Unit>(Channel.CONFLATED)
     private val pointerWorkerStarted = AtomicBoolean(false)
+    private val udpMouseSigner = UdpMouseAuth.Signer()
 
     @Volatile
-    private var pointerWorkerThread: Thread? = null
+    private var pointerWorkerJob: Job? = null
 
     private fun ensurePointerWorkerStarted() {
         if (!pointerWorkerStarted.compareAndSet(false, true)) return
-        val thread = Thread(
-            {
-                val relBuf = ByteArray(5).apply { this[0] = 0x02 }
-                val absBuf = ByteArray(6).apply { this[0] = 0x03 }
-                val relPacket = DatagramPacket(relBuf, 5)
-                val absPacket = DatagramPacket(absBuf, 6)
-                while (!Thread.currentThread().isInterrupted) {
-                    if (runCatching { pointerSignal.acquire() }.isFailure) break
-                    pointerSignal.drainPermits()
-                    drainPendingPointers(relBuf, absBuf, relPacket, absPacket)
-                }
-            },
-            "nuvio-pointer-sender",
-        ).apply { isDaemon = true }
-        pointerWorkerThread = thread
-        thread.start()
+        pointerWorkerJob = scope.launch {
+            val wsRelBuf = ByteArray(5).apply { this[0] = 0x02 }
+            val wsAbsBuf = ByteArray(6).apply { this[0] = 0x03 }
+            val udpRelBuf = ByteArray(UdpMouseAuth.UDP_MOUSE_REL_LENGTH)
+            val udpAbsBuf = ByteArray(UdpMouseAuth.UDP_MOUSE_ABS_LENGTH)
+            val relPacket = DatagramPacket(udpRelBuf, UdpMouseAuth.UDP_MOUSE_REL_LENGTH)
+            val absPacket = DatagramPacket(udpAbsBuf, UdpMouseAuth.UDP_MOUSE_ABS_LENGTH)
+            for (ignored in pointerSignal) {
+                drainPendingPointers(wsRelBuf, wsAbsBuf, udpRelBuf, udpAbsBuf, relPacket, absPacket)
+            }
+        }
     }
 
-    private fun drainPendingPointers(
-        relBuf: ByteArray,
-        absBuf: ByteArray,
+    @Suppress("LongParameterList")
+    private suspend fun drainPendingPointers(
+        wsRelBuf: ByteArray,
+        wsAbsBuf: ByteArray,
+        udpRelBuf: ByteArray,
+        udpAbsBuf: ByteArray,
         relPacket: DatagramPacket,
         absPacket: DatagramPacket,
     ) {
         while (true) {
             var didWork = false
+            val token = authProvider()
             val sx = pendingUdpDx.getAndSet(0).coerceIn(-4000, 4000)
             val sy = pendingUdpDy.getAndSet(0).coerceIn(-4000, 4000)
             if (sx != 0 || sy != 0) {
                 didWork = true
-                relBuf[1] = ((sx shr 8) and 0xFF).toByte()
-                relBuf[2] = (sx and 0xFF).toByte()
-                relBuf[3] = ((sy shr 8) and 0xFF).toByte()
-                relBuf[4] = (sy and 0xFF).toByte()
-                dispatchPointerPacket(relBuf, relPacket, 5)
+                dispatchRelativePointer(token, sx, sy, wsRelBuf, udpRelBuf, relPacket)
             }
 
             val absVal = pendingAbsPacked.getAndSet(-1L)
@@ -999,40 +996,70 @@ class NuvioConnection(
                 val mon = ((absVal ushr 32) and 0xFF).toInt()
                 val ix = ((absVal ushr 16) and 0xFFFF).toInt()
                 val iy = (absVal and 0xFFFF).toInt()
-                absBuf[1] = mon.toByte()
-                absBuf[2] = ((ix shr 8) and 0xFF).toByte()
-                absBuf[3] = (ix and 0xFF).toByte()
-                absBuf[4] = ((iy shr 8) and 0xFF).toByte()
-                absBuf[5] = (iy and 0xFF).toByte()
-                dispatchPointerPacket(absBuf, absPacket, 6)
+                dispatchAbsolutePointer(token, mon, ix, iy, wsAbsBuf, udpAbsBuf, absPacket)
             }
 
             if (!didWork) break
             // In tunnel/TCP mode, batch micro-deltas in 6ms windows (~160Hz) for smooth motion without TCP congestion
             if (_isTunnelActive.value || udpSocket == null || udpAddress == null) {
-                runCatching { Thread.sleep(6L) }
+                delay(6L)
             }
         }
     }
 
-    private fun dispatchPointerPacket(buf: ByteArray, packet: DatagramPacket, length: Int) {
+    @Suppress("LongParameterList")
+    private fun dispatchRelativePointer(
+        token: String,
+        dx: Int,
+        dy: Int,
+        wsRelBuf: ByteArray,
+        udpRelBuf: ByteArray,
+        relPacket: DatagramPacket,
+    ) {
         val sock = udpSocket
         val addr = udpAddress
-        if (sock != null && addr != null && !sock.isClosed) {
-            packet.setAddress(addr)
-            packet.setPort(udpPort)
-            packet.setLength(length)
-            runCatching { sock.send(packet) }
-        } else {
-            ws?.send(buf.toByteString(0, length))
+        val canTryUdp = sock != null && addr != null && !sock.isClosed && !_isTunnelActive.value
+        if (canTryUdp && udpMouseSigner.writeRelativePacket(token, dx, dy, udpRelBuf)) {
+            relPacket.setAddress(addr)
+            relPacket.setPort(udpPort)
+            relPacket.setLength(UdpMouseAuth.UDP_MOUSE_REL_LENGTH)
+            runCatching { sock.send(relPacket) }
+            return
         }
+        UdpMouseAuth.writeInt16Be(wsRelBuf, 1, dx)
+        UdpMouseAuth.writeInt16Be(wsRelBuf, 3, dy)
+        ws?.send(wsRelBuf.toByteString(0, wsRelBuf.size))
+    }
+
+    @Suppress("LongParameterList")
+    private fun dispatchAbsolutePointer(
+        token: String,
+        monitor: Int,
+        ix: Int,
+        iy: Int,
+        wsAbsBuf: ByteArray,
+        udpAbsBuf: ByteArray,
+        absPacket: DatagramPacket,
+    ) {
+        val sock = udpSocket
+        val addr = udpAddress
+        val canTryUdp = sock != null && addr != null && !sock.isClosed && !_isTunnelActive.value
+        if (canTryUdp && udpMouseSigner.writeAbsolutePacket(token, monitor, ix, iy, udpAbsBuf)) {
+            absPacket.setAddress(addr)
+            absPacket.setPort(udpPort)
+            absPacket.setLength(UdpMouseAuth.UDP_MOUSE_ABS_LENGTH)
+            runCatching { sock.send(absPacket) }
+            return
+        }
+        wsAbsBuf[1] = monitor.toByte()
+        UdpMouseAuth.writeUInt16Be(wsAbsBuf, 2, ix)
+        UdpMouseAuth.writeUInt16Be(wsAbsBuf, 4, iy)
+        ws?.send(wsAbsBuf.toByteString(0, wsAbsBuf.size))
     }
 
     private fun triggerPointerFlush() {
         ensurePointerWorkerStarted()
-        if (pointerSignal.availablePermits() == 0) {
-            pointerSignal.release()
-        }
+        pointerSignal.trySend(Unit)
     }
 
     /**

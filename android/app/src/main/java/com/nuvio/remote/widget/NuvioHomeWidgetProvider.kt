@@ -38,6 +38,7 @@ private const val ACTION_WIDGET_KEY = "com.nuvio.remote.widget.ACTION_KEY"
 private const val EXTRA_KEY_NAME = "key_name"
 private const val HEALTH_TIMEOUT_MS = 1_200
 private const val WS_TIMEOUT_SEC = 4L
+private const val DEFAULT_WS_PORT = 8787
 
 /**
  * Compact 4x1 Home Screen Widget (DESIGN-SPEC §5.13 Fase 2C):
@@ -104,10 +105,15 @@ private fun dispatchWidgetKey(context: Context, keyName: String) {
     }
     val pairing = PairingManager(context)
     val prefs = AppPrefs(context)
-    val host = pairing.savedHost?.trim().orEmpty().ifEmpty { prefs.savedLanHost.trim() }
+    val profile = pairing.activeProfile()
+    val host = profile?.host?.trim().orEmpty()
+        .ifEmpty { pairing.savedHost?.trim().orEmpty() }
+        .ifEmpty { prefs.savedLanHost.trim() }
+        .ifEmpty { prefs.savedTunnelUrl.trim() }
+    val port = profile?.port ?: DEFAULT_WS_PORT
     val token = pairing.savedToken
     if (host.isEmpty() || token.isBlank()) return
-    val wsUrl = EndpointUrlResolver.buildWsUrl(host, 8787) ?: return
+    val wsUrl = EndpointUrlResolver.buildWsUrl(host, port) ?: return
 
     val client = OkHttpClient.Builder()
         .connectTimeout(WS_TIMEOUT_SEC, TimeUnit.SECONDS)
@@ -162,8 +168,13 @@ object NuvioWidgetUpdater {
     fun refreshInBackground(context: Context) {
         val appCtx = context.applicationContext
         scope.launch {
-            val host = AppPrefs(appCtx).savedLanHost
-            val online = probeHealth(host)
+            val prefs = AppPrefs(appCtx)
+            val profile = PairingManager(appCtx).activeProfile()
+            val host = profile?.host?.trim().orEmpty()
+                .ifEmpty { prefs.savedLanHost.trim() }
+                .ifEmpty { prefs.savedTunnelUrl.trim() }
+            val port = profile?.port ?: DEFAULT_WS_PORT
+            val online = probeHealth(host, port)
             syncFromApp(appCtx, online = online, nowPlaying = NowPlayingMediaBridge.latest)
         }
     }
@@ -311,10 +322,10 @@ object NuvioWidgetUpdater {
         )
     }
 
-    private fun probeHealth(host: String): Boolean {
-        if (host.isBlank()) return false
+    private fun probeHealth(host: String, port: Int): Boolean {
+        val healthUrl = EndpointUrlResolver.buildHealthUrl(host, port) ?: return false
         return runCatching {
-            val conn = (URL("http://$host:8787/health").openConnection() as HttpURLConnection).apply {
+            val conn = (URL(healthUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = HEALTH_TIMEOUT_MS
                 readTimeout = HEALTH_TIMEOUT_MS
                 requestMethod = "GET"

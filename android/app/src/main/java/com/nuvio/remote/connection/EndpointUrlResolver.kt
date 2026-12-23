@@ -113,4 +113,24 @@ object EndpointUrlResolver {
         val cleanPath = if (path.startsWith("/")) path else "/$path"
         return "http://$lanHost:$port$cleanPath"
     }
+
+    /**
+     * Builds a safe `/health` probe URL:
+     * - Known remote tunnel hosts must use HTTPS only (`https://<host>/health`).
+     * - Private LAN hosts use HTTP with the configured port via [buildLanHttpUrl].
+     * - Public or malformed hosts return `null`.
+     */
+    fun buildHealthUrl(rawHost: String, port: Int): String? {
+        val trimmed = rawHost.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() } || trimmed.contains('@')) return null
+        return if (isRemoteTunnelHost(trimmed)) {
+            val hostOnly = extractHostOnly(trimmed)
+            val validTunnel = hostOnly.isNotEmpty() &&
+                HOSTNAME_CHARS_REGEX.matches(hostOnly) &&
+                isKnownTunnelDomain(hostOnly)
+            if (validTunnel && isAllowedTunnelUrl("https://$hostOnly")) "https://$hostOnly/health" else null
+        } else {
+            buildLanHttpUrl(trimmed, port, "/health")
+        }
+    }
 }

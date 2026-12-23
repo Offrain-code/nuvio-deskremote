@@ -47,6 +47,30 @@ class SecurityHardeningTest {
     }
 
     @Test
+    fun `buildHealthUrl uses custom port on LAN, HTTPS on tunnels, and rejects public hosts`() {
+        assertEquals(
+            "http://192.168.1.25:9999/health",
+            EndpointUrlResolver.buildHealthUrl("192.168.1.25", 9999),
+        )
+        assertEquals(
+            "http://10.0.0.5:8787/health",
+            EndpointUrlResolver.buildHealthUrl("10.0.0.5", 8787),
+        )
+        assertEquals(
+            "https://demo-host.trycloudflare.com/health",
+            EndpointUrlResolver.buildHealthUrl("https://demo-host.trycloudflare.com", 8787),
+        )
+        assertEquals(
+            "https://demo-host.trycloudflare.com/health",
+            EndpointUrlResolver.buildHealthUrl("demo-host.trycloudflare.com", 8787),
+        )
+        assertNull(EndpointUrlResolver.buildHealthUrl("8.8.8.8", 8787))
+        assertNull(EndpointUrlResolver.buildHealthUrl("evil.example.com", 8787))
+        assertNull(EndpointUrlResolver.buildHealthUrl("https://user@demo-host.trycloudflare.com", 8787))
+        assertNull(EndpointUrlResolver.buildHealthUrl("", 8787))
+    }
+
+    @Test
     fun `parseDiscoveryPacket ignores spoofed JSON ip and rejects non-LAN senders`() {
         val spoofedJson =
             """{"status":"FOUND","server_id":"srv-pc","server_name":"HTPC","ip":"10.0.0.99","port":8787}"""

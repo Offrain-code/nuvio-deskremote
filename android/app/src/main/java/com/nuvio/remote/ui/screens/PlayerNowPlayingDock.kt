@@ -184,8 +184,9 @@ private fun NowPlayingMiniCard(
     val duration = nowPlaying.durationMs
     var scrubbingFrac by remember(nowPlaying.title) { mutableStateOf<Float?>(null) }
 
-    val displayPos = if (scrubbingFrac != null && duration > 0L) {
-        (scrubbingFrac!! * duration).toLong()
+    val currentScrub = scrubbingFrac
+    val displayPos = if (currentScrub != null && duration > 0L) {
+        (currentScrub * duration).toLong()
     } else {
         livePos
     }

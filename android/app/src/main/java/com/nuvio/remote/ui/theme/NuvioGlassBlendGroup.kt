@@ -195,34 +195,36 @@ fun NuvioGlassBlendGroup(
                 }
                 .drawBehind {
                     val activeEntries = groupState.shapes.values.take(MAX_BLEND_SHAPES)
+                    val activeShader = blendShader
+                    val activeLayer = blendLayer
+                    val activeBackdrop = backdrop
                     val shouldDrawUnion = canDrawBlendUnion(
                         reducedMotion = reducedMotion,
-                        hasShader = blendShader != null,
-                        hasLayer = blendLayer != null,
-                        backdrop = backdrop,
+                        hasShader = activeShader != null,
+                        hasLayer = activeLayer != null,
+                        backdrop = activeBackdrop,
                         entries = activeEntries,
                         groupState = groupState,
                     )
-
-                    if (shouldDrawUnion) {
-                        val effect = buildBlendGroupEffect(
-                            shader = blendShader!!,
-                            size = groupState.groupSize,
-                            entries = activeEntries,
-                            blendRadiusPx = blendRadiusPx,
-                            thicknessPx = thicknessPx,
-                            isDark = scheme.isDark,
-                            touchRadiusPx = touchRadiusPx,
-                        )
-                        if (effect != null) {
-                            val relX = backdrop!!.rootOrigin.x - groupState.groupOrigin.x
-                            val relY = backdrop.rootOrigin.y - groupState.groupOrigin.y
-                            blendLayer!!.renderEffect = effect
-                            blendLayer.record(size = groupState.groupSize) {
-                                translate(left = relX, top = relY) { drawLayer(backdrop.layer) }
-                            }
-                            drawLayer(blendLayer)
+                    if (!shouldDrawUnion || activeShader == null) return@drawBehind
+                    if (activeLayer == null || activeBackdrop == null) return@drawBehind
+                    val effect = buildBlendGroupEffect(
+                        shader = activeShader,
+                        size = groupState.groupSize,
+                        entries = activeEntries,
+                        blendRadiusPx = blendRadiusPx,
+                        thicknessPx = thicknessPx,
+                        isDark = scheme.isDark,
+                        touchRadiusPx = touchRadiusPx,
+                    )
+                    if (effect != null) {
+                        val relX = activeBackdrop.rootOrigin.x - groupState.groupOrigin.x
+                        val relY = activeBackdrop.rootOrigin.y - groupState.groupOrigin.y
+                        activeLayer.renderEffect = effect
+                        activeLayer.record(size = groupState.groupSize) {
+                            translate(left = relX, top = relY) { drawLayer(activeBackdrop.layer) }
                         }
+                        drawLayer(activeLayer)
                     }
                 },
             content = content,

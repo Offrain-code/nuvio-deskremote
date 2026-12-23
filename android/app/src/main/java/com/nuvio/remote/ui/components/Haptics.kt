@@ -1,6 +1,7 @@
 package com.nuvio.remote.ui.components
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.SystemClock
@@ -8,6 +9,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 
 /**
  * Hardware tactile feedback module (`android.os.Vibrator`) calibrated for
@@ -16,6 +18,8 @@ import android.os.VibratorManager
  * without prematurely cancelling single taps.
  */
 object Haptics {
+
+    private const val TAG = "Haptics"
 
     @Volatile
     private var lastScrollPulseMs = 0L
@@ -27,6 +31,12 @@ object Haptics {
             .build()
     }
 
+    private fun debugLog(context: Context, message: String, error: Exception) {
+        if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            Log.d(TAG, message, error)
+        }
+    }
+
     private fun getVibrator(context: Context): Vibrator? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -36,7 +46,8 @@ object Haptics {
                 @Suppress("DEPRECATION")
                 context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            debugLog(context, "getVibrator failed", e)
             null
         }
     }
@@ -64,7 +75,9 @@ object Haptics {
                 @Suppress("DEPRECATION")
                 v.vibrate(durationMs)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            debugLog(context, "pulse vibration failed", e)
+        }
     }
 
     /** Crisp directional pulse for D-Pad navigation (34ms @ 245). */
@@ -86,7 +99,9 @@ object Haptics {
                 @Suppress("DEPRECATION")
                 v.vibrate(longArrayOf(0L, 24L, 28L, 38L), -1)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            debugLog(context, "ok vibration failed", e)
+        }
     }
 
     /** Strong tactile pulse for Play / Pause (42ms @ 255). */
@@ -117,7 +132,9 @@ object Haptics {
                 @Suppress("DEPRECATION")
                 v.vibrate(32L)
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            debugLog(context, "toggle vibration failed", e)
+        }
     }
 
     /** Throttled scroll tick (>= 24ms spacing) for smooth mouse scrolling. */

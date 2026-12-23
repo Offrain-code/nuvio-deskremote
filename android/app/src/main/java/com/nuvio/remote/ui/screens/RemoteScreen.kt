@@ -1,6 +1,7 @@
 package com.nuvio.remote.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -102,6 +103,7 @@ private val COMPACT_STD_MAX_WIDTH = 375.dp
 private val COMPACT_STD_MAX_HEIGHT = 490.dp
 private const val LARGE_FONT_SCALE = 1.20f
 
+@VisibleForTesting
 internal fun computeCockpitMetrics(
     maxWidth: Dp,
     maxHeight: Dp,

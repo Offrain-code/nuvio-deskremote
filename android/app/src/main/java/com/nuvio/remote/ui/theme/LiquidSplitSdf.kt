@@ -1,6 +1,7 @@
 package com.nuvio.remote.ui.theme
 
 import android.os.Build
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -33,7 +34,8 @@ fun liquidSplitSmoothRadiusPx(progress: Float, maxK: Float = LIQUID_SPLIT_MAX_K_
     maxK.coerceAtLeast(0f) * liquidSplitBell(progress)
 
 /** Polynomial smooth-minimum (`smin`) identical to the AGSL shader. */
-fun polynomialSmin(a: Float, b: Float, k: Float): Float {
+@VisibleForTesting
+internal fun polynomialSmin(a: Float, b: Float, k: Float): Float {
     if (k <= 0.001f) return min(a, b)
     val h = (0.5f + 0.5f * (b - a) / k).coerceIn(0f, 1f)
     return b * (1f - h) + a * h - k * h * (1f - h)

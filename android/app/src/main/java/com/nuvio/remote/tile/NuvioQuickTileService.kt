@@ -7,8 +7,10 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.nuvio.remote.MainActivity
+import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.NuvioWakeOnLan
 import com.nuvio.remote.data.AppPrefs
+import com.nuvio.remote.pairing.PairingManager
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.i18n.resolveContextLanguage
 import kotlinx.coroutines.CoroutineScope
@@ -65,10 +67,14 @@ class NuvioQuickTileService : TileService() {
     private fun refreshTileState() {
         val lang = resolveContextLanguage(this)
         val prefs = AppPrefs(this)
-        val host = prefs.savedLanHost
+        val profile = PairingManager(this).activeProfile()
+        val host = profile?.host?.trim().orEmpty()
+            .ifEmpty { prefs.savedLanHost.trim() }
+            .ifEmpty { prefs.savedTunnelUrl.trim() }
+        val port = profile?.port ?: DEFAULT_WS_PORT
         val hasWake = prefs.savedWakeInfo()?.macs?.isNotEmpty() == true
         serviceScope.launch {
-            val online = probeCompanionHealth(host)
+            val online = probeCompanionHealth(host, port)
             pcReachable = online
             val tileState = if (online) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             val subtitle = when {
@@ -109,10 +115,10 @@ class NuvioQuickTileService : TileService() {
         }
     }
 
-    private suspend fun probeCompanionHealth(host: String): Boolean = withContext(Dispatchers.IO) {
-        if (host.isBlank()) return@withContext false
+    private suspend fun probeCompanionHealth(host: String, port: Int): Boolean = withContext(Dispatchers.IO) {
+        val healthUrl = EndpointUrlResolver.buildHealthUrl(host, port) ?: return@withContext false
         runCatching {
-            val conn = (URL("http://$host:8787/health").openConnection() as HttpURLConnection).apply {
+            val conn = (URL(healthUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = HEALTH_TIMEOUT_MS
                 readTimeout = HEALTH_TIMEOUT_MS
                 requestMethod = "GET"
@@ -127,5 +133,6 @@ class NuvioQuickTileService : TileService() {
 
     companion object {
         private const val HEALTH_TIMEOUT_MS = 1_200
+        private const val DEFAULT_WS_PORT = 8787
     }
 }

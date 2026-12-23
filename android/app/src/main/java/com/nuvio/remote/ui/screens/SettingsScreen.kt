@@ -1631,7 +1631,7 @@ private fun RemoteAccessSectionBody(
                     highlighted = true,
                     onClick = {
                         if (hapticsEnabled) Haptics.action(context)
-                        onConnectRemote(tunnelUrl!!)
+                        tunnelUrl?.let(onConnectRemote)
                     },
                     modifier = Modifier.weight(1.25f),
                 )

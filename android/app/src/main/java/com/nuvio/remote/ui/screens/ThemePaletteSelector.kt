@@ -195,7 +195,7 @@ fun colorThemeTitle(theme: AppColorTheme): String = when (theme) {
     AppColorTheme.SEA_GLASS -> l10n("Sea Glass", "Verde Mar")
     AppColorTheme.GLACIER_SKY -> l10n("Glacier Sky", "Céu Glacial")
     AppColorTheme.PEACH_SUNSET -> l10n("Peach Sunset", "Pôr do Sol")
-    AppColorTheme.CHAMPAGNE_HAZE -> l10n("Champagne", "Champagne")
+    AppColorTheme.CHAMPAGNE_HAZE -> l10n("Champagne", "Champanhe")
 }
 
 @Composable

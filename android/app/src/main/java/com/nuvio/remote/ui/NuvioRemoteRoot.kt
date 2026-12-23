@@ -113,6 +113,7 @@ import com.nuvio.remote.ui.i18n.ResolvedLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.screens.AppsScreen
 import com.nuvio.remote.ui.screens.CinemaDarkScreen
+import com.nuvio.remote.ui.screens.DeepLinkPairConfirmDialog
 import com.nuvio.remote.ui.screens.DeepLinkPairEffect
 import com.nuvio.remote.ui.screens.GuidedOnboardingScreen
 import com.nuvio.remote.ui.screens.LiveTvOverlaySheet
@@ -231,6 +232,7 @@ fun NuvioRemoteRoot(
     var isRemoteInNowPlaying by remember { mutableStateOf(false) }
     var showMultiPcSheet by remember { mutableStateOf(false) }
     var showPrivateListeningSheet by remember { mutableStateOf(false) }
+    var confirmDeepLinkPair by remember { mutableStateOf<QrPairPayload?>(null) }
     var profilesRevision by remember { mutableIntStateOf(0) }
     val resolvedDarkTheme = resolveDarkTheme(appThemeMode, isSystemInDarkTheme())
     val savedProfiles = remember(profilesRevision, connState) { pairing.savedProfiles() }
@@ -279,12 +281,7 @@ fun NuvioRemoteRoot(
         profilesRevision = profilesRevision,
         onRequireOnboarding = { onboardingActive = true },
         onConsumeDeepLinkPair = onConsumeDeepLinkPair,
-        onPaired = { host, wsPort ->
-            profilesRevision += 1
-            onConnect(host, wsPort)
-            onboardingActive = false
-            navigateToTab(NuvioTab.REMOTE)
-        },
+        onRequestPairConfirm = { payload -> confirmDeepLinkPair = payload },
     )
 
     LaunchedEffect(tab) {
@@ -607,6 +604,19 @@ fun NuvioRemoteRoot(
                             onInstallNow = { updateController.installReadyApk() },
                             onRetry = { updateController.retry() },
                             onCloseError = { updateController.closeModal() },
+                        )
+
+                        DeepLinkPairConfirmDialog(
+                            payload = confirmDeepLinkPair,
+                            pairing = pairing,
+                            onDismiss = { confirmDeepLinkPair = null },
+                            onPaired = { host, wsPort ->
+                                confirmDeepLinkPair = null
+                                profilesRevision += 1
+                                onConnect(host, wsPort)
+                                onboardingActive = false
+                                navigateToTab(NuvioTab.REMOTE)
+                            },
                         )
 
                         Phase3EcosystemDialogsHost(

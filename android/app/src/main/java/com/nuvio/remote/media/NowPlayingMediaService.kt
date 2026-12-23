@@ -312,7 +312,10 @@ class NowPlayingMediaService : Service() {
 
     private fun downloadBitmap(url: String): Bitmap? = runCatching {
         val parsed = URL(url)
-        if (parsed.protocol != "https" && parsed.protocol != "http") return@runCatching null
+        val isHttps = parsed.protocol == "https"
+        val isLanHttp = parsed.protocol == "http" &&
+            com.nuvio.remote.connection.EndpointUrlResolver.isPrivateLanHost(parsed.host.orEmpty())
+        if (!isHttps && !isLanHttp) return@runCatching null
         val conn = (parsed.openConnection() as HttpURLConnection).apply {
             connectTimeout = 3500
             readTimeout = 3500

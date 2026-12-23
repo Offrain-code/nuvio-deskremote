@@ -1,5 +1,6 @@
 package com.nuvio.remote.ui
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
@@ -46,7 +47,8 @@ internal fun lateralSplitTarget(route: NuvioRoute): Float = if (route is NuvioRo
  * Returns true ONLY when the route change itself is an isolated lateral split
  * (`Remote(nav) <-> Trackpad`). All unrelated transitions return false.
  */
-fun shouldAnimateLateralSplit(from: NuvioRoute, to: NuvioRoute, remoteInNowPlaying: Boolean): Boolean =
+@VisibleForTesting
+internal fun shouldAnimateLateralSplit(from: NuvioRoute, to: NuvioRoute, remoteInNowPlaying: Boolean): Boolean =
     resolveRouteTransitionKind(from, to, remoteInNowPlaying) == RouteTransitionKind.LATERAL_PAD_SPLIT
 
 internal data class LateralSplitState(

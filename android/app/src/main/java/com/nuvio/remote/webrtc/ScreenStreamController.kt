@@ -88,20 +88,22 @@ class ScreenStreamController(private val conn: NuvioConnection) {
                 .builder(appCtx)
                 .createInitializationOptions(),
         )
-        egl = EglBase.create()
+        val eglBase = EglBase.create()
+        egl = eglBase
         val adm = buildMediaAudioDeviceModule(appCtx)
         audioDeviceModule = adm
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(adm)
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(egl!!.eglBaseContext, true, true))
-            .setVideoDecoderFactory(LowLatencyWebRtcDecoderFactory.create(egl!!.eglBaseContext))
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
+            .setVideoDecoderFactory(LowLatencyWebRtcDecoderFactory.create(eglBase.eglBaseContext))
             .createPeerConnectionFactory()
     }
 
     private fun initSurfaceOnce(surface: SurfaceViewRenderer) {
+        val eglCtx = egl?.eglBaseContext ?: return
         if (initializedRenderers.add(surface)) {
             runCatching {
-                surface.init(egl!!.eglBaseContext, null)
+                surface.init(eglCtx, null)
                 surface.setEnableHardwareScaler(true)
                 surface.setZOrderMediaOverlay(true)
             }.onFailure {

@@ -1,9 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- LAN pairing and WebSocket use local RFC 1918 traffic; optional remote tunnels require WSS/HTTPS -->
+    <!--
+      Android network_security_config XML does not support RFC 1918 CIDR wildcards (10.x, 172.16-31.x, 192.168.x),
+      so base-config permits cleartext exclusively for local LAN pairing/WebSocket traffic enforced in code by
+      EndpointUrlResolver. Known tunnel and external domains explicitly forbid cleartext below.
+    -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">trycloudflare.com</domain>
+        <domain includeSubdomains="true">ngrok-free.app</domain>
+        <domain includeSubdomains="true">ngrok.io</domain>
+        <domain includeSubdomains="true">ngrok.app</domain>
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">api.github.com</domain>
+        <domain includeSubdomains="true">wikipedia.org</domain>
+        <domain includeSubdomains="true">wikidata.org</domain>
+        <domain includeSubdomains="true">wikimedia.org</domain>
+    </domain-config>
 </network-security-config>

@@ -122,12 +122,19 @@ export function handleCastStreamHttpRequest(
       body += chunk.toString('utf8');
       if (body.length > 65536) {
         aborted = true;
-        res.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ error: 'PAYLOAD_TOO_LARGE' }));
+        if (!res.headersSent) {
+          res.writeHead(413, {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+            Connection: 'close',
+          });
+          res.end(JSON.stringify({ error: 'PAYLOAD_TOO_LARGE' }));
+        }
+        req.destroy();
       }
     });
     req.on('end', () => {
-      if (aborted) return;
+      if (aborted || res.writableEnded || res.destroyed) return;
       let parsed: { token?: unknown; sdp?: unknown } | null = null;
       try {
         parsed = JSON.parse(body) as { token?: unknown; sdp?: unknown };

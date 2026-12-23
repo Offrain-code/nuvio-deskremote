@@ -130,6 +130,21 @@ async function run() {
     assert.equal(tvHtml.status, 200);
     assert.ok(tvHtml.headers['content-type'].includes('text/html'));
     assert.ok(tvHtml.body.includes('Nuvio DeskRemote TV'));
+    assert.ok(tvHtml.body.includes('Transmissão encerrada — aguardando nova sessão'));
+    assert.ok(tvHtml.body.includes('Preparando vídeo da tela do PC...'));
+    assert.ok(tvHtml.body.includes('document.documentElement.lang = lang'));
+    assert.ok(tvHtml.body.includes('Stream ended — waiting for a new session'));
+
+    // Oversized WebRTC offer must return 413 and destroy the request stream promptly
+    const hugeOffer = await requestHttp(
+      boundPort,
+      '/api/v1/cast/webrtc/offer',
+      'POST',
+      JSON.stringify({ token: '0'.repeat(48), sdp: 'x'.repeat(70000) }),
+    ).catch((err) => ({ status: 0, error: err.message }));
+    if (hugeOffer.status !== 0) {
+      assert.equal(hugeOffer.status, 413, 'Oversized WebRTC offer must return 413');
+    }
 
     const idleState = JSON.parse((await requestHttp(boundPort, '/api/v1/cast/tv-state')).body);
     assert.equal(idleState.active, false);

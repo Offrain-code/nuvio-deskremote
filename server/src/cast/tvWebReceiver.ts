@@ -54,7 +54,7 @@ export function renderTvWebReceiverHtml(): string {
     <div id="badge"></div>
     <div id="idle">
       <h1>Nuvio DeskRemote TV</h1>
-      <p>Aguardando transmissao da tela do PC na rede local. No app Android, abra a aba <b>Tela</b> e selecione <b>Navegador da TV</b>.</p>
+      <p id="idleHint">Aguardando transmissão da tela do PC na rede local. No app Android, abra a aba <b>Tela</b> e selecione <b>Navegador da TV</b>.</p>
       <div id="status">Conectado ao Companion LAN</div>
     </div>
     <div id="overlay">
@@ -64,13 +64,66 @@ export function renderTvWebReceiverHtml(): string {
   </div>
   <script>
     (function () {
+      var I18N = {
+        'pt-BR': {
+          idleHintHtml: 'Aguardando transmissão da tela do PC na rede local. No app Android, abra a aba <b>Tela</b> e selecione <b>Navegador da TV</b>.',
+          connected: 'Conectado ao Companion LAN',
+          unmute: 'Ativar som',
+          fullscreen: 'Tela cheia',
+          stopped: 'Transmissão encerrada — aguardando nova sessão',
+          hlsBadge: 'HLS (compatibilidade)',
+          webrtcConnecting: 'Conectando WebRTC baixa latência...',
+          webrtcBadge: 'WebRTC baixa latência',
+          webrtcReconnecting: 'Reconectando WebRTC...',
+          webrtcFallback: 'WebRTC indisponível — aguardando fallback HLS...',
+          openFullUrl: 'Abra a URL completa com token (/tv?t=...) exibida no app Android.',
+          preparingVideo: 'Preparando vídeo da tela do PC...',
+          reconnectingCompanion: 'Reconectando ao Companion LAN...'
+        },
+        en: {
+          idleHintHtml: 'Waiting for the PC screen stream on your local network. In the Android app, open the <b>Screen</b> tab and select <b>TV Browser</b>.',
+          connected: 'Connected to LAN Companion',
+          unmute: 'Unmute',
+          fullscreen: 'Fullscreen',
+          stopped: 'Stream ended — waiting for a new session',
+          hlsBadge: 'HLS (compatibility)',
+          webrtcConnecting: 'Connecting low-latency WebRTC...',
+          webrtcBadge: 'Low-latency WebRTC',
+          webrtcReconnecting: 'Reconnecting WebRTC...',
+          webrtcFallback: 'WebRTC unavailable — waiting for HLS fallback...',
+          openFullUrl: 'Open the full URL with token (/tv?t=...) shown in the Android app.',
+          preparingVideo: 'Preparing PC screen video...',
+          reconnectingCompanion: 'Reconnecting to LAN Companion...'
+        }
+      };
+
+      function detectLang() {
+        try {
+          var q = (new URLSearchParams(window.location.search).get('lang') || '').trim().toLowerCase();
+          if (q === 'en') return 'en';
+          if (q === 'pt' || q === 'pt-br') return 'pt-BR';
+        } catch (_) {}
+        var nav = String(navigator.language || 'pt-BR').toLowerCase();
+        return nav.indexOf('en') === 0 ? 'en' : 'pt-BR';
+      }
+
+      var lang = detectLang();
+      var t = I18N[lang];
+      document.documentElement.lang = lang;
+
       var video = document.getElementById('player');
       var idle = document.getElementById('idle');
+      var idleHint = document.getElementById('idleHint');
       var statusEl = document.getElementById('status');
       var badgeEl = document.getElementById('badge');
       var overlay = document.getElementById('overlay');
       var unmuteBtn = document.getElementById('unmuteBtn');
       var fsBtn = document.getElementById('fsBtn');
+
+      idleHint.innerHTML = t.idleHintHtml;
+      statusEl.textContent = t.connected;
+      unmuteBtn.textContent = t.unmute;
+      fsBtn.textContent = t.fullscreen;
 
       var activeMode = null; // 'webrtc' | 'hls'
       var activeToken = null;
@@ -133,7 +186,7 @@ export function renderTvWebReceiverHtml(): string {
         overlay.style.display = 'none';
         badgeEl.style.display = 'none';
         idle.style.display = 'block';
-        statusEl.textContent = 'Transmissao encerrada — aguardando nova sessao';
+        statusEl.textContent = t.stopped;
       }
 
       function startHlsPlayback(url) {
@@ -146,7 +199,7 @@ export function renderTvWebReceiverHtml(): string {
         overlay.style.display = 'flex';
         video.controls = true;
         video.src = url;
-        showBadge('HLS (compatibilidade)');
+        showBadge(t.hlsBadge);
         tryPlayVideo();
       }
 
@@ -174,7 +227,7 @@ export function renderTvWebReceiverHtml(): string {
         if (connectingWebRtc || (activeMode === 'webrtc' && activeToken === token)) return;
         connectingWebRtc = true;
         activeToken = token;
-        statusEl.textContent = 'Conectando WebRTC baixa latencia...';
+        statusEl.textContent = t.webrtcConnecting;
 
         var peer = new RTCPeerConnection({ iceServers: [] });
         pc = peer;
@@ -195,7 +248,7 @@ export function renderTvWebReceiverHtml(): string {
           video.style.display = 'block';
           overlay.style.display = 'flex';
           video.controls = false;
-          showBadge('WebRTC baixa latencia');
+          showBadge(t.webrtcBadge);
           tryPlayVideo();
         };
 
@@ -205,7 +258,7 @@ export function renderTvWebReceiverHtml(): string {
             if (activeMode === 'webrtc') {
               activeMode = null;
               cleanupWebRtc();
-              statusEl.textContent = 'Reconectando WebRTC...';
+              statusEl.textContent = t.webrtcReconnecting;
             }
           }
         };
@@ -240,7 +293,7 @@ export function renderTvWebReceiverHtml(): string {
             if (fallbackHlsUrl) {
               startHlsPlayback(fallbackHlsUrl);
             } else {
-              statusEl.textContent = 'WebRTC indisponivel — aguardando fallback HLS...';
+              statusEl.textContent = t.webrtcFallback;
             }
           });
       }
@@ -264,7 +317,7 @@ export function renderTvWebReceiverHtml(): string {
             }
             if (data.authRequired || !pageToken) {
               stopPlayback();
-              statusEl.textContent = 'Abra a URL completa com token (/tv?t=...) exibida no app Android.';
+              statusEl.textContent = t.openFullUrl;
               return;
             }
             var canWebRtc =
@@ -280,12 +333,12 @@ export function renderTvWebReceiverHtml(): string {
               if (data.hlsReady) {
                 startHlsPlayback(data.hlsUrl);
               } else {
-                statusEl.textContent = 'Preparando video da tela do PC...';
+                statusEl.textContent = t.preparingVideo;
               }
             }
           })
           .catch(function () {
-            statusEl.textContent = 'Reconectando ao Companion LAN...';
+            statusEl.textContent = t.reconnectingCompanion;
           });
       }
 

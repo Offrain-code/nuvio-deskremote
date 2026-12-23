@@ -281,7 +281,10 @@ fun NuvioRemoteRoot(
         profilesRevision = profilesRevision,
         onRequireOnboarding = { onboardingActive = true },
         onConsumeDeepLinkPair = onConsumeDeepLinkPair,
-        onRequestPairConfirm = { payload -> confirmDeepLinkPair = payload },
+        onRequestPairConfirm = { payload ->
+            confirmDeepLinkPair = payload
+            isCinemaMode = false
+        },
     )
 
     LaunchedEffect(tab) {
@@ -341,20 +344,36 @@ fun NuvioRemoteRoot(
                 recordStageOnly = true,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                GuidedOnboardingScreen(
-                    pairing = pairing,
-                    bridge = conn.bridge,
-                    discovered = discovered,
-                    appLanguage = appLanguage,
-                    onAppLanguageChange = onAppLanguageChange,
-                    onRefreshDiscovery = onRefreshDiscovery,
-                    onConnect = onConnect,
-                    onProfilesChanged = { profilesRevision += 1 },
-                    onFinished = {
-                        onboardingActive = false
-                        navigateToTab(NuvioTab.REMOTE)
-                    },
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    GuidedOnboardingScreen(
+                        pairing = pairing,
+                        bridge = conn.bridge,
+                        discovered = discovered,
+                        appLanguage = appLanguage,
+                        onAppLanguageChange = onAppLanguageChange,
+                        onRefreshDiscovery = onRefreshDiscovery,
+                        onConnect = onConnect,
+                        onProfilesChanged = { profilesRevision += 1 },
+                        onFinished = {
+                            onboardingActive = false
+                            navigateToTab(NuvioTab.REMOTE)
+                        },
+                    )
+                    CompositionLocalProvider(LocalGlassBackdrop provides stageBackdropState) {
+                        DeepLinkPairConfirmDialog(
+                            payload = confirmDeepLinkPair,
+                            pairing = pairing,
+                            onDismiss = { confirmDeepLinkPair = null },
+                            onPaired = { host, wsPort ->
+                                confirmDeepLinkPair = null
+                                profilesRevision += 1
+                                onConnect(host, wsPort)
+                                onboardingActive = false
+                                navigateToTab(NuvioTab.REMOTE)
+                            },
+                        )
+                    }
+                }
             }
         } else {
             CompositionLocalProvider(LocalNuvioChromeInsets provides chromeInsets) {

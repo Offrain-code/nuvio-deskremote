@@ -637,7 +637,7 @@ internal fun MorePcPopoverMenu(
             onDismiss()
         },
         PcGridAction(
-            l10n("TV Cast", "Cast TV"),
+            l10n("TV Cast", "TV Cast"),
             if (state.castStatus == CastStreamStatus.RUNNING) {
                 Icons.Rounded.CastConnected
             } else {

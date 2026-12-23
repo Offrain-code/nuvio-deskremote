@@ -2,7 +2,6 @@ package com.nuvio.remote.connection
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,27 +9,26 @@ import org.junit.Test
 class UdpMouseAuthTest {
     @Test
     fun `golden vector matches server udpAuth contract byte-for-byte`() {
-        val token = "nuvio_sec_0123456789abcdef0123456789abcdef"
-        val creds = UdpMouseAuth.deriveCredentials(token)
-        assertNotNull(creds)
+        val token = "golden-vector-udp-auth-v1"
+        val resolvedCreds = requireNotNull(UdpMouseAuth.deriveCredentials(token))
         assertEquals(
-            "288d1d9154f7a0383f842330b70010eb0135690c4a8eea15b414aa6c2527c170",
-            creds!!.tokenHash,
+            "25fcf9730bb87e3f80841ce0d8a571d57e2ad689d16ce76f591eccfef84d6344",
+            resolvedCreds.tokenHash,
         )
-        assertEquals("2789f7cc", UdpMouseAuth.toHexLower(intToBytesBe(creds.sessionId)))
+        assertEquals("747d4d6a", UdpMouseAuth.toHexLower(intToBytesBe(resolvedCreds.sessionId)))
         assertEquals(
-            "098fc8d0a3a8122e30db01df1237e51f80591a59132455d1d1e08b95ea836587",
-            UdpMouseAuth.toHexLower(creds.key),
+            "6e8404eec0791a925b886ddee445d79508f0c3af36af694d6842fa45de34c4f8",
+            UdpMouseAuth.toHexLower(resolvedCreds.key),
         )
 
         val signer = UdpMouseAuth.Signer()
         val relBuf = ByteArray(UdpMouseAuth.UDP_MOUSE_REL_LENGTH)
         assertTrue(signer.writeRelativePacket(token, dx = -12, dy = 34, out = relBuf))
-        assertEquals("12fff400222789f7cc1734c3bee7b848f8", UdpMouseAuth.toHexLower(relBuf))
+        assertEquals("12fff40022747d4d6a94108aef1b953288", UdpMouseAuth.toHexLower(relBuf))
 
         val absBuf = ByteArray(UdpMouseAuth.UDP_MOUSE_ABS_LENGTH)
         assertTrue(signer.writeAbsolutePacket(token, monitor = 2, ix = 16384, iy = 49151, out = absBuf))
-        assertEquals("13024000bfff2789f7cc22d64ec656f71c8d", UdpMouseAuth.toHexLower(absBuf))
+        assertEquals("13024000bfff747d4d6a9677da2061bcfaaa", UdpMouseAuth.toHexLower(absBuf))
     }
 
     @Test

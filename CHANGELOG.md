@@ -2,6 +2,32 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.2.1] - 2026-12-23
+
+### Security
+- **Authenticated UDP Mouse Fast-Path (`server/src/udpAuth.ts`, `server/src/wsServer.ts`, `UdpMouseAuth.kt`, `NuvioConnection.kt`):**
+  - Replaced IP-only trust on UDP port `8768` with per-packet HMAC-SHA256 authentication (`0x12` relative 17B / `0x13` absolute 18B) derived from each paired device's session token hash (`sessionId` + 8-byte truncated MAC verified with `crypto.timingSafeEqual`).
+  - Rejected legacy unauthenticated `0x02`/`0x03` packets on UDP `8768` while preserving the authenticated WebSocket binary fallback (`0x02`/`0x03`) for tunnel and TCP sessions.
+  - Synchronized active UDP sessions on device revocation, socket cleanup, and server shutdown.
+- **Pinned `cloudflared` Checksums (`server/src/tunnel.ts`):**
+  - Pinned `cloudflared` auto-provisioning to `2026.12.2` with official SHA-256 verification per platform (`win32-amd64`, `linux-amd64`, `linux-arm64`), optional `NUVIO_CLOUDFLARED_SHA256` override, fail-closed verification via `crypto.timingSafeEqual`, and `.part` cleanup on mismatch.
+- **Explicit Deep Link Pairing Confirmation (`OnboardingSection.kt`, `NuvioRemoteRoot.kt`):**
+  - Replaced silent auto-pairing on `nuviodesk://pair` deep links with a Liquid Glass confirmation dialog (`DeepLinkPairConfirmDialog`) showing the target PC name, LAN `IP:port`, and explicit `Pair PC` / `Cancel` actions across onboarding, main tabs, and Cinema Mode.
+- **Network Security & Endpoint Hygiene (`network_security_config.xml`, `EndpointUrlResolver.kt`, `NuvioQuickTileService.kt`, `NuvioHomeWidgetProvider.kt`, `NowPlayingMediaService.kt`, `WatchAlongTriviaService.kt`):**
+  - Added `EndpointUrlResolver.buildHealthUrl(...)` supporting custom saved profile ports and HTTPS-only remote tunnel probes in Quick Settings Tile and Home Screen Widgets.
+  - Hardened `network_security_config.xml` to explicitly forbid cleartext HTTP for known tunnel and external API domains, restricted `NowPlayingMediaService` artwork HTTP to private LAN hosts, and enforced `https://` in `WatchAlongTriviaService`.
+- **WebRTC Cast Body Cap & Privacy Audit Hardening (`castHttpHandler.ts`, `scripts/privacy-audit.ps1`, `.gitignore`):**
+  - Immediately closed oversized `/api/v1/cast/webrtc/offer` requests (`> 64 KiB`) with `413` + `Connection: close` + `req.destroy()`.
+  - Externalized local custom privacy blocklist rules to gitignored `.privacy-blocklist.local`, keeping `scripts/privacy-audit.ps1` 100% generic.
+
+### Changed
+- **Non-Blocking Pointer Loop & Stability (`NuvioConnection.kt`, `ScreenStreamController.kt`, `AppUpdateController.kt`, `NuvioGlassBlendGroup.kt`, `SettingsScreen.kt`, `PlayerNowPlayingDock.kt`, `RemoteNowPlayingPanel.kt`):**
+  - Replaced the dedicated pointer `Thread` + `Semaphore` + `Thread.sleep(6L)` with a coroutine backed by `Channel.CONFLATED` and non-blocking `delay(6L)` in tunnel/TCP mode, removing `SpreadOperator` overhead from the hot path.
+  - Eliminated all 11 force-unwraps (`!!`) from Android production sources (`android/app/src/main/java/`), added debug-only exception logging in `PcDiscovery.kt` and `Haptics.kt`, and removed dead UI helpers from `NuvioControls.kt` and `PrecisionSwipePad.kt`.
+- **Localization & Copy Consistency (`tvWebReceiver.ts`, `TvCastBanner.kt`, `ScreenShareToolbar.kt`, `ThemePaletteSelector.kt`, `ScreenSharePortrait.kt`):**
+  - Added full `en` / `pt-BR` support with proper Portuguese accents and dynamic `<html lang>` on the `/tv` web receiver.
+  - Standardized Android labels across EN and PT-BR (`PC Monitor` / `Monitor PC`, `TV Cast`, `Champagne` / `Champanhe`, `OFFLINE` / `DESCONECTADO`).
+
 ## [1.2.0] - 2026-12-21
 
 ### Added

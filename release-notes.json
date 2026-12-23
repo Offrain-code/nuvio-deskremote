@@ -1,12 +1,12 @@
 {
   "en": [
-    "Liquid Glass Semantic Motion: new physical spring choreography across the app with 1:1 Mini-Player <-> Now Playing Hero transitions, symmetric swipe-up to open the player from Navigation and damped swipe-down to minimize it, plus clean 220ms spatial crossfades between unrelated tabs.",
-    "Isolated Lateral Split (Remote <-> Trackpad): Android 13+ AGSL liquid bridge exclusively between the Navigation pad and Trackpad + scroll bar (with continuous alpha envelope and clean sharedBounds fallback on Android 12 or lower), keeping text/icons crisp and bottom action rows independent.",
-    "Dynamic Island, Organic Drawers & Elastic Dock: morphing top status pill with inline Wake/Retry controls, single-spring drawers with smoothly rotating chevrons, unified spring Volume HUD, continuous stretch-and-settle dock capsule, and full Reduced Motion support."
+    "Security & Network Hardening: per-packet HMAC-SHA256 authentication on UDP mouse port 8768 (0x12/0x13), pinned cloudflared 2026.12.2 official SHA-256 verification (fail-closed), strict HTTPS enforcement for external/tunnel hosts, and immediate request termination on oversized WebRTC cast offers.",
+    "Explicit Deep Link Pairing Confirmation: opening nuviodesk://pair links now opens a Liquid Glass confirmation dialog displaying the PC name and LAN IP:port before pairing across onboarding, main tabs, and Cinema Mode.",
+    "Reliability, Widgets & i18n Polish: Quick Settings Tile and Home Widgets now resolve saved profile ports and HTTPS tunnels via EndpointUrlResolver, non-blocking coroutine pointer loop with zero force-unwraps (!!) in Android sources, EN/PT-BR support with fixed accents on the /tv receiver, and unified UI labels."
   ],
   "pt-BR": [
-    "Coreografia Semântica Liquid Glass: novas molas físicas em todo o app com transição Hero 1:1 Mini-Player <-> Now Playing, gesto de deslizar para cima no mini-card do modo Navegar para abrir o player (e arraste amortecido para baixo ao minimizar), além de crossfade espacial limpo de 220ms entre abas sem parentesco.",
-    "Split Lateral Isolado (Remote <-> Trackpad): ponte líquida AGSL no Android 13+ exclusiva entre o Pad do Remote e a Área Tátil + barra de scroll (com envelope contínuo e fallback limpo no Android 12 ou inferior), mantendo textos e ícones sempre nítidos e a fileira inferior independente.",
-    "Dynamic Island, Gavetas Orgânicas e Dock Elástico: pílula de status expansível no topo com Acordar PC/Reconectar em linha, gavetas e acordeões de mola única com setas que giram suavemente, HUD de volume unificado, cápsula elástica contínua no dock e suporte completo à redução de movimento."
+    "Reforço de Segurança e Rede: autenticação HMAC-SHA256 por pacote na porta UDP 8768 do mouse (0x12/0x13), verificação fail-closed por SHA-256 oficial do cloudflared 2026.12.2, exigência de HTTPS em túneis e domínios externos e corte imediato em ofertas WebRTC acima de 64 KiB.",
+    "Confirmação Explícita em Deep Links: links nuviodesk://pair agora exibem um diálogo Liquid Glass com nome do PC e IP:porta na LAN antes de parear, funcionando no onboarding, nas abas principais e no Modo Cinema.",
+    "Estabilidade, Widgets e i18n: Quick Tile e Widgets agora respeitam a porta do perfil e túneis HTTPS via EndpointUrlResolver, loop de ponteiro não bloqueante em coroutine com zero force-unwraps (!!) no código Android, página /tv com suporte EN/PT-BR e acentuação corrigida, e rótulos padronizados."
   ]
 }

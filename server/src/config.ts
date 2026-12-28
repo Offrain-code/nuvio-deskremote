@@ -1,9 +1,73 @@
 import * as fs from 'fs';
+import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import { warn } from './logger';
 
 export type ScreenProfile = '720p30' | '720p60' | '1080p30' | '1080p60';
+export type TunnelMode = 'quick' | 'named';
+
+export interface TunnelConfig {
+  enabled: boolean;
+  mode?: TunnelMode;
+  hostname?: string | null;
+  token?: string | null;
+}
+
+const RESERVED_LOCAL_SUFFIXES = ['.local', '.lan', '.internal', '.home.arpa', '.localhost'];
+
+/**
+ * Validates and normalizes a public Cloudflare Named Tunnel hostname to `https://<host>`.
+ * Accepts `https://<host>` or bare `<host>` FQDN with at least one dot and a TLD >= 2 letters.
+ * Rejects `http://`, whitespace, credentials, path/query/hash, explicit ports, IPv4/IPv6,
+ * `localhost`, `.local`, and private/reserved addresses.
+ */
+export function normalizePublicTunnelHostname(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed) || /[\u0000-\u001F]/.test(trimmed)) return null;
+  if (trimmed.includes('@')) return null;
+
+  let candidate = trimmed;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) {
+    if (!/^https:\/\//i.test(candidate)) return null;
+    candidate = candidate.slice('https://'.length);
+  } else if (candidate.includes('://')) {
+    return null;
+  }
+
+  // Strip a single trailing slash only; reject any path, query, or fragment.
+  if (candidate.endsWith('/')) {
+    candidate = candidate.slice(0, -1);
+  }
+  if (!candidate || /[/?#\\]/.test(candidate)) return null;
+
+  // Reject IPv6 brackets and explicit ports.
+  if (candidate.includes('[') || candidate.includes(']') || candidate.includes(':')) return null;
+
+  const host = candidate.toLowerCase();
+  if (host.length > 253 || host.endsWith('.') || host.startsWith('.')) return null;
+  if (net.isIP(host) !== 0) return null;
+  if (host === 'localhost') return null;
+  if (RESERVED_LOCAL_SUFFIXES.some((sfx) => host.endsWith(sfx))) return null;
+
+  const labels = host.split('.');
+  if (labels.length < 2) return null;
+  for (const label of labels) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) return null;
+  }
+  const tld = labels[labels.length - 1];
+  if (!/^[a-z]{2,}$/.test(tld) && !/^xn--[a-z0-9-]+$/.test(tld)) return null;
+
+  return `https://${host}`;
+}
+
+/** Extracts the lowercase hostname (without scheme or path) from a normalized tunnel URL. */
+export function extractTunnelHostname(raw: string | null | undefined): string | null {
+  const normalized = normalizePublicTunnelHostname(raw);
+  if (!normalized) return null;
+  return normalized.slice('https://'.length);
+}
 
 export interface IceServerConfig {
   urls: string[];
@@ -202,10 +266,8 @@ export interface Config {
   playerExitMarkers: string[];
   /** Pairing PIN + session token authentication mode. */
   auth: { mode: 'open' };
-  /** Cloudflare Quick Tunnel for off-LAN access (disabled by default). */
-  tunnel: {
-    enabled: boolean;
-  };
+  /** Cloudflare Tunnel for off-LAN access (disabled by default; Quick or Named mode). */
+  tunnel: TunnelConfig;
   screen: {
     encoder: 'auto' | 'h264_mf' | 'libx264';
     bitrateKbps: number;
@@ -265,6 +327,9 @@ const defaults: Config = {
   auth: { mode: 'open' },
   tunnel: {
     enabled: false,
+    mode: 'quick',
+    hostname: null,
+    token: null,
   },
   screen: {
     encoder: 'auto',
@@ -301,24 +366,64 @@ export function loadConfig(dir: string): Config {
     screen: { ...defaults.screen, ...(localOverrides.screen ?? {}), ...(userOverrides.screen ?? {}) },
   };
 
+  cfg.tunnel.mode = cfg.tunnel.mode === 'named' ? 'named' : 'quick';
+  cfg.tunnel.hostname = cfg.tunnel.hostname ? normalizePublicTunnelHostname(cfg.tunnel.hostname) : null;
+  cfg.tunnel.token = typeof cfg.tunnel.token === 'string' && cfg.tunnel.token.trim().length > 0
+    ? cfg.tunnel.token.trim()
+    : null;
+
+  const envTunnelToken = (process.env.NUVIO_CF_TUNNEL_TOKEN ?? '').trim();
+  if (envTunnelToken.length > 0) {
+    cfg.tunnel.token = envTunnelToken;
+  }
+  const envTunnelHostname = (process.env.NUVIO_CF_TUNNEL_HOSTNAME ?? '').trim();
+  if (envTunnelHostname.length > 0) {
+    const normalizedEnvHost = normalizePublicTunnelHostname(envTunnelHostname);
+    if (normalizedEnvHost) {
+      cfg.tunnel.hostname = normalizedEnvHost;
+    } else {
+      warn('config: ignoring invalid NUVIO_CF_TUNNEL_HOSTNAME override');
+    }
+  }
+
   if (cfg.nuvioLogPath === null) cfg.nuvioLogPath = defaultLogPath();
   return cfg;
 }
 
 /** Persists user preferences under %APPDATA%\NuvioDeskRemote\config.json (safe when installed under Program Files). */
-export function saveUserConfig(patch: { nuvioExePath?: string | null; tunnel?: { enabled?: boolean } }): void {
+export function saveUserConfig(patch: {
+  nuvioExePath?: string | null;
+  tunnel?: { enabled?: boolean; mode?: TunnelMode; hostname?: string | null; token?: string | null };
+}): void {
   const dir = userConfigDir();
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
   const file = path.join(dir, 'config.json');
   const current = readJsonOverrides(file);
+  const currentTunnel = current.tunnel ?? { enabled: false };
+  let nextTunnel: TunnelConfig | undefined;
+  if (patch.tunnel !== undefined) {
+    const nextToken = patch.tunnel.token === undefined
+      ? (typeof currentTunnel.token === 'string' && currentTunnel.token.trim() ? currentTunnel.token.trim() : null)
+      : (typeof patch.tunnel.token === 'string' && patch.tunnel.token.trim() ? patch.tunnel.token.trim() : null);
+    const nextHostname = patch.tunnel.hostname === undefined
+      ? (currentTunnel.hostname ? normalizePublicTunnelHostname(currentTunnel.hostname) : null)
+      : (patch.tunnel.hostname ? normalizePublicTunnelHostname(patch.tunnel.hostname) : null);
+    const nextMode: TunnelMode = patch.tunnel.mode === undefined
+      ? (currentTunnel.mode === 'named' ? 'named' : 'quick')
+      : (patch.tunnel.mode === 'named' ? 'named' : 'quick');
+    nextTunnel = {
+      enabled: Boolean(patch.tunnel.enabled ?? currentTunnel.enabled ?? false),
+      mode: nextMode,
+      hostname: nextHostname,
+      token: nextToken,
+    };
+  }
   const next: Partial<Config> = {
     ...current,
     ...(patch.nuvioExePath !== undefined ? { nuvioExePath: patch.nuvioExePath } : {}),
-    ...(patch.tunnel !== undefined
-      ? { tunnel: { enabled: Boolean(patch.tunnel.enabled ?? current.tunnel?.enabled ?? false) } }
-      : {}),
+    ...(nextTunnel !== undefined ? { tunnel: nextTunnel } : {}),
   };
   fs.writeFileSync(file, JSON.stringify(next, null, 2), 'utf8');
 }

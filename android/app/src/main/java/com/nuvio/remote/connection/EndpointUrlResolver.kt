@@ -2,6 +2,12 @@ package com.nuvio.remote.connection
 
 import java.util.Locale
 
+sealed class TunnelUrlValidation {
+    data class Valid(val normalizedUrl: String) : TunnelUrlValidation()
+    data object LocalAddressNotAllowed : TunnelUrlValidation()
+    data object InvalidFormat : TunnelUrlValidation()
+}
+
 /**
  * Centralized endpoint validation and URL builder shared across connection, pairing,
  * discovery, and ShareActivity so cleartext traffic stays restricted to private LAN hosts
@@ -10,6 +16,8 @@ import java.util.Locale
 object EndpointUrlResolver {
     private val IPV4_REGEX = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""")
     private val HOSTNAME_CHARS_REGEX = Regex("""^[a-z0-9.-]+$""")
+    private val TLD_ALPHA_REGEX = Regex("""^[a-z]{2,}$""")
+    private const val MAX_DNS_LABEL_LENGTH = 63
 
     fun stripSchemeAndSlash(raw: String): String = raw.trim()
         .removePrefix("wss://")
@@ -42,16 +50,65 @@ object EndpointUrlResolver {
             h.endsWith(".ngrok.app")
     }
 
-    /** Validates a tunnel URL sent by the Companion server before saving or connecting. */
-    fun isAllowedTunnelUrl(raw: String): Boolean {
+    /**
+     * Validates a remote tunnel URL (Quick Tunnel or custom FQDN domain) before saving or connecting.
+     * Accepts only `https://` or `wss://` with a valid public FQDN and normalizes to `https://<host>`.
+     */
+    fun validateTunnelUrl(raw: String): TunnelUrlValidation {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() } || trimmed.contains('@')) return false
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() } || trimmed.contains('@')) {
+            return TunnelUrlValidation.InvalidFormat
+        }
         val lower = trimmed.lowercase(Locale.ROOT)
-        val hasSecureScheme = lower.startsWith("https://") || lower.startsWith("wss://")
-        if (!hasSecureScheme) return false
-        val host = extractHostOnly(trimmed)
-        return host.isNotEmpty() && HOSTNAME_CHARS_REGEX.matches(host) && isKnownTunnelDomain(host)
+        return when {
+            lower.startsWith("https://") || lower.startsWith("wss://") -> validateSecureTunnelUrl(trimmed)
+            lower.startsWith("http://") || lower.startsWith("ws://") || !lower.contains("://") -> {
+                if (isPrivateLanHost(extractHostOnly(trimmed))) {
+                    TunnelUrlValidation.LocalAddressNotAllowed
+                } else {
+                    TunnelUrlValidation.InvalidFormat
+                }
+            }
+            else -> TunnelUrlValidation.InvalidFormat
+        }
     }
+
+    private fun validateSecureTunnelUrl(trimmed: String): TunnelUrlValidation {
+        val afterScheme = trimmed.substringAfter("://")
+        val hasForbiddenDelimiters = afterScheme.contains('?') ||
+            afterScheme.contains('#') ||
+            afterScheme.contains(':') ||
+            afterScheme.startsWith('[') ||
+            afterScheme.endsWith(']')
+        if (hasForbiddenDelimiters) return TunnelUrlValidation.InvalidFormat
+        val hostCandidate = afterScheme.trimEnd('/')
+        if (hostCandidate.isEmpty() || hostCandidate.contains('/')) {
+            return TunnelUrlValidation.InvalidFormat
+        }
+        val host = hostCandidate.lowercase(Locale.ROOT)
+        return when {
+            isPrivateLanHost(host) -> TunnelUrlValidation.LocalAddressNotAllowed
+            isValidPublicFqdn(host) -> TunnelUrlValidation.Valid("https://$host")
+            else -> TunnelUrlValidation.InvalidFormat
+        }
+    }
+
+    private fun isValidPublicFqdn(host: String): Boolean {
+        if (!host.contains('.') || !HOSTNAME_CHARS_REGEX.matches(host) || IPV4_REGEX.matches(host)) {
+            return false
+        }
+        val labels = host.split('.')
+        val allLabelsValid = labels.all { label ->
+            label.isNotEmpty() &&
+                label.length <= MAX_DNS_LABEL_LENGTH &&
+                !label.startsWith('-') &&
+                !label.endsWith('-')
+        }
+        return allLabelsValid && TLD_ALPHA_REGEX.matches(labels.last())
+    }
+
+    /** Validates a tunnel URL sent by the Companion server or entered manually before saving or connecting. */
+    fun isAllowedTunnelUrl(raw: String): Boolean = validateTunnelUrl(raw) is TunnelUrlValidation.Valid
 
     /** Returns true only for RFC 1918 IPv4, link-local, loopback, or `.local` LAN hosts. */
     fun isPrivateLanHost(raw: String): Boolean {
@@ -124,11 +181,12 @@ object EndpointUrlResolver {
         val trimmed = rawHost.trim()
         if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() } || trimmed.contains('@')) return null
         return if (isRemoteTunnelHost(trimmed)) {
-            val hostOnly = extractHostOnly(trimmed)
-            val validTunnel = hostOnly.isNotEmpty() &&
-                HOSTNAME_CHARS_REGEX.matches(hostOnly) &&
-                isKnownTunnelDomain(hostOnly)
-            if (validTunnel && isAllowedTunnelUrl("https://$hostOnly")) "https://$hostOnly/health" else null
+            val hostOnly = extractHostOnly(trimmed).lowercase(Locale.ROOT)
+            if (hostOnly.isNotEmpty() && isAllowedTunnelUrl("https://$hostOnly")) {
+                "https://$hostOnly/health"
+            } else {
+                null
+            }
         } else {
             buildLanHttpUrl(trimmed, port, "/health")
         }

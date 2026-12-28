@@ -34,20 +34,105 @@ class SecurityHardeningTest {
         )
         assertNull(EndpointUrlResolver.buildLanHttpUrl("", 8765, "/api/v1/pair"))
         assertNull(EndpointUrlResolver.buildLanHttpUrl("https://demo.trycloudflare.com", 8765, "/api/v1/pair"))
+        assertNull(EndpointUrlResolver.buildLanHttpUrl("https://nuvio-sala.example.com", 8765, "/api/v1/pair"))
         assertNull(EndpointUrlResolver.buildLanHttpUrl("203.0.113.5", 8765, "/api/v1/pair"))
     }
 
     @Test
-    fun `isAllowedTunnelUrl requires HTTPS or WSS and known tunnel domain`() {
-        assertTrue(EndpointUrlResolver.isAllowedTunnelUrl("https://abc-123.trycloudflare.com"))
-        assertTrue(EndpointUrlResolver.isAllowedTunnelUrl("wss://abc-123.trycloudflare.com"))
+    fun `validateTunnelUrl accepts Quick Tunnel, Tailscale and custom FQDNs and rejects invalid or LAN inputs`() {
+        assertEquals(
+            TunnelUrlValidation.Valid("https://abc-123.trycloudflare.com"),
+            EndpointUrlResolver.validateTunnelUrl("https://abc-123.trycloudflare.com/"),
+        )
+        assertEquals(
+            TunnelUrlValidation.Valid("https://abc-123.trycloudflare.com"),
+            EndpointUrlResolver.validateTunnelUrl("wss://ABC-123.TryCloudflare.com"),
+        )
+        assertEquals(
+            TunnelUrlValidation.Valid("https://home-pc.tailnet.ts.net"),
+            EndpointUrlResolver.validateTunnelUrl("https://home-pc.tailnet.ts.net/"),
+        )
+        assertEquals(
+            TunnelUrlValidation.Valid("https://nuvio-sala.example.com"),
+            EndpointUrlResolver.validateTunnelUrl("https://nuvio-sala.example.com/"),
+        )
+        assertTrue(EndpointUrlResolver.isAllowedTunnelUrl("https://nuvio-sala.example.com"))
+        assertTrue(EndpointUrlResolver.isAllowedTunnelUrl("wss://nuvio-sala.example.com"))
+
+        // Local addresses must return LocalAddressNotAllowed
+        assertEquals(
+            TunnelUrlValidation.LocalAddressNotAllowed,
+            EndpointUrlResolver.validateTunnelUrl("192.168.1.25"),
+        )
+        assertEquals(
+            TunnelUrlValidation.LocalAddressNotAllowed,
+            EndpointUrlResolver.validateTunnelUrl("http://10.0.0.5:8787"),
+        )
+        assertEquals(
+            TunnelUrlValidation.LocalAddressNotAllowed,
+            EndpointUrlResolver.validateTunnelUrl("https://localhost"),
+        )
+        assertEquals(
+            TunnelUrlValidation.LocalAddressNotAllowed,
+            EndpointUrlResolver.validateTunnelUrl("http://pc-sala.local:8787"),
+        )
+
+        // Malformed / insecure / disallowed formats must return InvalidFormat
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("http://abc-123.trycloudflare.com"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("ws://nuvio-sala.example.com"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://user@abc-123.trycloudflare.com"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://nuvio-sala.example.com:8787"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://nuvio-sala.example.com/path"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://nuvio-sala.example.com?a=1"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://192.0.2.10"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://singlelabel"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://-bad.example.com"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://bad-.example.com"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl("https://nuvio.example.1"),
+        )
+        assertEquals(
+            TunnelUrlValidation.InvalidFormat,
+            EndpointUrlResolver.validateTunnelUrl(""),
+        )
         assertFalse(EndpointUrlResolver.isAllowedTunnelUrl("http://abc-123.trycloudflare.com"))
-        assertFalse(EndpointUrlResolver.isAllowedTunnelUrl("https://evil.example.com"))
         assertFalse(EndpointUrlResolver.isAllowedTunnelUrl("https://user@abc-123.trycloudflare.com"))
+        assertFalse(EndpointUrlResolver.isAllowedTunnelUrl("https://192.0.2.10"))
     }
 
     @Test
-    fun `buildHealthUrl uses custom port on LAN, HTTPS on tunnels, and rejects public hosts`() {
+    fun `buildHealthUrl uses custom port on LAN, HTTPS on tunnels and custom FQDNs, and rejects public IP`() {
         assertEquals(
             "http://192.168.1.25:9999/health",
             EndpointUrlResolver.buildHealthUrl("192.168.1.25", 9999),
@@ -64,8 +149,12 @@ class SecurityHardeningTest {
             "https://demo-host.trycloudflare.com/health",
             EndpointUrlResolver.buildHealthUrl("demo-host.trycloudflare.com", 8787),
         )
+        assertEquals(
+            "https://nuvio-sala.example.com/health",
+            EndpointUrlResolver.buildHealthUrl("https://nuvio-sala.example.com", 8787),
+        )
         assertNull(EndpointUrlResolver.buildHealthUrl("8.8.8.8", 8787))
-        assertNull(EndpointUrlResolver.buildHealthUrl("evil.example.com", 8787))
+        assertNull(EndpointUrlResolver.buildHealthUrl("192.0.2.10", 8787))
         assertNull(EndpointUrlResolver.buildHealthUrl("https://user@demo-host.trycloudflare.com", 8787))
         assertNull(EndpointUrlResolver.buildHealthUrl("", 8787))
     }

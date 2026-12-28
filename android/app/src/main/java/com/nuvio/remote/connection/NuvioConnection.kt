@@ -749,8 +749,10 @@ class NuvioConnection(
                 )
                 if (isTunnel) {
                     _lastError.value = l10nCurrent(
-                        "Remote tunnel failed. Check if Remote Access is active on your PC.",
-                        "Falha no túnel remoto. Verifique se o Acesso Remoto está ativo no PC.",
+                        "The PC's temporary link may have expired or changed after a restart. " +
+                            "Open Companion on your PC and paste the new address in Settings.",
+                        "O link temporário do computador pode ter expirado ou mudado após reiniciar. " +
+                            "Abra o Companion no PC e cole o novo endereço em Ajustes.",
                     )
                 }
                 if (autoReconnect) {
@@ -1309,12 +1311,31 @@ class NuvioConnection(
         return currentWs.send(obj.toString())
     }
 
+    /**
+     * Validates a manually entered tunnel URL, persists it when valid, and connects immediately.
+     */
+    fun applyManualTunnelUrlAndConnect(rawUrl: String): TunnelUrlValidation {
+        val validation = EndpointUrlResolver.validateTunnelUrl(rawUrl)
+        if (validation is TunnelUrlValidation.Valid) {
+            val normalized = validation.normalizedUrl
+            _tunnelUrl.value = normalized
+            _tunnelError.value = null
+            if (_tunnelStatus.value == "off" || _tunnelStatus.value == "error") {
+                _tunnelStatus.value = "active"
+            }
+            onTunnelUrlDiscovered(normalized)
+            connect(normalized, 443)
+        }
+        return validation
+    }
+
     private fun applyTunnelUpdate(rawUrl: String, rawStatus: String, rawError: String, clearWhenEmpty: Boolean) {
         val tun = rawUrl.trim()
         val status = rawStatus.trim()
         val err = rawError.trim().takeIf { it.isNotEmpty() && it != "null" }
+        val shouldClear = clearWhenEmpty && (status.isEmpty() || status == "off")
         if (tun.isEmpty() || tun == "null") {
-            if (clearWhenEmpty) {
+            if (shouldClear) {
                 _tunnelUrl.value = null
                 _tunnelStatus.value = status.ifEmpty { "off" }
                 _tunnelError.value = err
@@ -1323,11 +1344,15 @@ class NuvioConnection(
                 _tunnelStatus.value = status
                 _tunnelError.value = err
             }
-        } else if (EndpointUrlResolver.isAllowedTunnelUrl(tun)) {
-            _tunnelUrl.value = tun
-            _tunnelStatus.value = status.ifEmpty { "active" }
-            _tunnelError.value = null
-            onTunnelUrlDiscovered(tun)
+        } else {
+            val validation = EndpointUrlResolver.validateTunnelUrl(tun)
+            if (validation is TunnelUrlValidation.Valid) {
+                val normalized = validation.normalizedUrl
+                _tunnelUrl.value = normalized
+                _tunnelStatus.value = status.ifEmpty { "active" }
+                _tunnelError.value = null
+                onTunnelUrlDiscovered(normalized)
+            }
         }
     }
 

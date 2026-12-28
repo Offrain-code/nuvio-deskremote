@@ -98,13 +98,24 @@ export function timingSafeTokenEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function isRequestFromTunnel(req: http.IncomingMessage): boolean {
-  const host = typeof req.headers.host === 'string' ? req.headers.host.toLowerCase() : '';
-  return (
+export function isRequestFromTunnel(req: http.IncomingMessage, extraTunnelHostname?: string | null): boolean {
+  const hostHeader = typeof req.headers.host === 'string' ? req.headers.host.toLowerCase() : '';
+  const reqHost = extractHostWithoutPort(hostHeader);
+  if (
     'cf-connecting-ip' in req.headers ||
     'cf-ray' in req.headers ||
-    host.includes('.trycloudflare.com')
-  );
+    hostHeader.includes('.trycloudflare.com')
+  ) {
+    return true;
+  }
+  if (extraTunnelHostname && reqHost) {
+    const cleaned = extraTunnelHostname.trim().toLowerCase().replace(/^https:\/\//, '').replace(/\/.*$/, '');
+    const expectedHost = extractHostWithoutPort(cleaned);
+    if (expectedHost && reqHost === expectedHost) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function resolveEffectiveRemote(req: http.IncomingMessage, tunnelEnabled: boolean): string {

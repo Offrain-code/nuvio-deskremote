@@ -1091,6 +1091,7 @@ private fun NuvioRouteHost(
                     tunnelError = tunnelError,
                     isTunnelActive = tunnelActive,
                     onConnect = onConnect,
+                    onConnectRemoteTunnel = { url -> conn.applyManualTunnelUrlAndConnect(url) },
                     onDisconnect = { conn.disconnect() },
                     appLanguage = appLanguage,
                     onAppLanguageChange = onAppLanguageChange,

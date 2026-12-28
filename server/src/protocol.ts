@@ -394,7 +394,9 @@ export type ClientMessage =
   | { type: 'nuvio_youtube'; feed: 'home' | 'subscriptions' | 'history' }
   | { type: 'nuvio_yt_search'; query: string };
 
-export type TunnelStatus = 'off' | 'downloading' | 'starting' | 'active' | 'error';
+export type TunnelStatus = 'off' | 'downloading' | 'starting' | 'reconnecting' | 'active' | 'error';
+
+export type TunnelMode = 'quick' | 'named';
 
 export interface IceServerEntry {
   urls: string[];
@@ -403,8 +405,8 @@ export interface IceServerEntry {
 }
 
 export type ServerMessage =
-  | { type: 'welcome'; server: string; version: string; hostname?: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; pairedToken?: string; iceServers?: IceServerEntry[] }
-  | { type: 'tunnel'; url: string; status?: TunnelStatus; error?: string | null }
+  | { type: 'welcome'; server: string; version: string; hostname?: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; tunnelMode?: TunnelMode; pairedToken?: string; iceServers?: IceServerEntry[] }
+  | { type: 'tunnel'; url: string; status?: TunnelStatus; error?: string | null; mode?: TunnelMode }
   | { type: 'pong'; clientTs?: number }
   | { type: 'clipboard_data'; text: string }
   | { type: 'error'; code: string; message: string; reply_to?: string }

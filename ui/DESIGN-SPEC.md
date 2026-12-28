@@ -294,6 +294,88 @@ Substitui o cockpit antigo de controle remoto (D-pad circular, rocker vertical d
    - `Tela`: botão `Tela Cheia` em estilo neutro em repouso (sem falso estado ativo), abrindo Tela Cheia direto em paisagem (`SENSOR_LANDSCAPE`) com botão dedicado de alternância **Vertical ↔ Paisagem** ao lado do botão `Sair` (restaurando a orientação ao sair).
    - `Trackpad`: barra lateral de rolagem sem o rótulo textual `ROLAR`/`SCROLL`.
 
+### 5.23 Resiliência do Acesso Remoto / Túnel (v1.2.2 — Android + Desktop Companion)
+
+Resolve a frustração fora de casa quando o túnel temporário cai ou muda de endereço após reiniciar o PC, mantendo a experiência padrão **1-clique** para o público geral e oferecendo **Endereço Fixo (Túnel Nomeado Cloudflare)** recolhido no drawer `Avançado` do Companion. Preserva 100% Liquid Glass v3.2 (zero Material 3; **zero vidro em inputs, cards e células**).
+
+#### 5.23.1 Princípios de Hierarquia e Separação
+1. **Público geral primeiro:** no card principal `DISPOSITIVOS & CONTROLES` do Desktop Companion, o toggle `Acesso Remoto (fora de casa)` mantém o Quick Tunnel em 1 clique sem jargão técnico. A configuração de Túnel Nomeado fica recolhida no drawer `Avançado`.
+2. **Verdade do estado (nunca exibir `Ativo` com link morto):** introdução do estado explícito `reconnecting` no Companion e no Android (cor `statusWarning`), desabilitando `Copiar URL` enquanto reconecta.
+3. **Recuperação sem atrito no Android:** o campo de colar/editar URL remota fica **sempre acessível** no bloco `ACESSO FORA DE CASA (TÚNEL)` (mesmo vazio, em `off`, `reconnecting` ou após falha), evitando que o usuário tente colar URL remota no campo de IP Wi-Fi.
+4. **Superfícies 100% opacas:** todos os campos de texto, seletores segmentados, banners de aviso e cartões de conteúdo usam `contentCellSurface` / `--cell-bg` (100% opacos), nunca `Modifier.nuvioGlass` ou `backdrop-filter`.
+
+#### 5.23.2 Matriz de Estados (Android + Desktop Companion)
+
+| Estado lógico | Badge Android (`Fora de casa 4G/5G`) | Bloco Android (`ACESSO FORA DE CASA (TÚNEL)`) | Desktop Companion (`tunnelActiveBox`) | Cor semântica |
+| :--- | :--- | :--- | :--- | :--- |
+| `off` (sem URL) | `Desligado` / `Off` | `Aguardando endereço remoto do computador` + campo manual sempre visível | Oculto (`Desligado por padrão • Restrito ao Wi-Fi local`) | `textMuted` |
+| `downloading` | `Iniciando` / `Starting` | `Baixando módulo de acesso remoto no PC…` | `Baixando cloudflared…` (`Copiar URL` desabilitado) | `statusWarning` |
+| `starting` | `Iniciando` / `Starting` | `Iniciando túnel remoto no computador…` | `Gerando URL do túnel Cloudflare…` (`Copiar URL` desabilitado) | `statusWarning` |
+| `reconnecting` *(novo)* | `Reconectando` / `Reconnecting` | `Reconectando túnel remoto…` + dica de aguardar ou colar novo link | Chip `Reconectando` + `Conexão perdida. Reconectando automaticamente…` + botão `Tentar agora` (sem `Copiar URL`) | `statusWarning` |
+| `active` (conectado 4G/5G) | `Ativo` / `Active` | `Conectado fora de casa` + campo com URL + `Conectar remoto` / `Copiar link` | URL exibida + chip `Fixo` (se Named Tunnel) + `Copiar URL` ativo | `statusOnlineOnCell` |
+| `active` (pronto no Wi-Fi) | `Automático` / `Automatic` | `Pronto para usar no 4G/5G` + campo com URL + `Conectar remoto` / `Copiar link` | URL exibida + `Copiar URL` ativo | `statusOnlineOnCell` |
+| `failed` (falha Android) / `error` (PC) | `Erro` / `Error` | `Falha ao conectar fora de casa` + copy honesta avisando que o link temporário pode ter mudado + campo manual pronto para colar novo link | Mensagem de erro + botão `Tentar novamente` | `statusErrorOnCell` |
+
+#### 5.23.3 Android — Bloco `ACESSO FORA DE CASA (TÚNEL)` (`SettingsScreen.kt`)
+- **Indicador de status:** ponto `8dp` + `headline` (`KeyLabelCompact`, 1 linha) + `detail` (`KeyShortcutBadge`, máx. 3 linhas).
+- **Campo de URL remota (sempre visível):**
+  - Input 100% opaco (`contentCellSurface`, borda `1dp` `contentBorder` ou `statusErrorOnCell` em erro de validação, `NuvioRadius.md`, altura visual `44dp` dentro de container `minHeight = 48.dp`).
+  - Botão ícone `Colar` (`Icons.Rounded.ContentPaste`, hitbox `48×48dp`, visual `40×40dp` em `contentCellSurface`) à direita do campo para colar da área de transferência em 1 toque.
+  - **Validação inline (abaixo do campo, `statusErrorOnCell`):** rejeita URLs sem `https://`, espaços/host malformado ou IPs locais (`192.168.x.x`, `10.x.x.x`, `192.0.2.x`, `http://`), orientando explicitamente o usuário a usar o campo Wi-Fi para IPs locais.
+- **Ações (`Row`, `8dp` de espaçamento, `minHeight = 48.dp`):**
+  - **Botão primário (`highlighted = true`, `weight(1.35f)`):** `"Salvar e conectar"` / `"Save & connect"` quando o campo foi editado ou não há URL salva; `"Conectar remoto"` / `"Connect remote"` quando igual à URL salva (ou `"Conectando…"` / `"Connecting…"` durante tentativa).
+  - **Botão secundário (`highlighted = false`, `weight(1f)`):** `"Copiar link"` / `"Copy link"` (feedback `"Copiado"` / `"Copied"` por 2s) quando há URL salva; `"Limpar"` / `"Clear"` quando não há URL salva e o campo tem texto.
+
+#### 5.23.4 Desktop Companion — Resiliência, Lembrete de Autostart e Túnel Nomeado (`desktop/ui/`)
+1. **Estado `reconnecting` no `tunnelActiveBox`:**
+   - Borda warning (`rgba(251, 191, 36, 0.42)` no escuro / `rgba(180, 83, 9, 0.35)` no claro), chip `● Reconectando` (`chip-warn`), texto `"Conexão perdida. Reconectando automaticamente…"` e ação `Tentar agora` (`btn-translucent btn-sm`). Nunca exibe `Ativo` nem mantém `Copiar URL` habilitado enquanto reconecta.
+2. **Lembrete discreto de autostart (`autostartReminder`):**
+   - Visível somente quando `tunnel_enabled == true` **e** `autostart_enabled == false`.
+   - Faixa opaca/composta discreta logo abaixo do `tunnelActiveBox` (sem modal, sem bloqueio) com texto explicativo curto e botão direto `"Ativar agora"` / `"Enable now"` que liga o autostart em 1 clique.
+3. **Bloco `ENDEREÇO FIXO (TÚNEL NOMEADO)` dentro do drawer `Avançado`:**
+   - Recolhido por padrão em `<details class="opaque-card advanced-drawer">`, ocupando uma célula dedicada 100% opaca (`opaque-cell`).
+   - **Seletor segmentado (2 opções):** `Quick (1 clique)` vs `Endereço fixo`.
+   - **Quando `Endereço fixo` selecionado:**
+     - Campo **Hostname (URL fixa)** (`https://nuvio.exemplo.com`, 100% opaco, `font-family: monospace`).
+     - Campo **Token do Túnel Cloudflare** (`type="password"` mascarado com botão `Mostrar`/`Ocultar` de visibilidade; nota de privacidade: armazenado localmente no PC e ocultado dos logs).
+     - Ações: `Salvar endereço fixo` (`btn-translucent`) + `Limpar` (`btn-secondary` / `btn-danger` discreto).
+     - Quando ativo, o `tunnelActiveBox` no card principal exibe um chip discreto `Fixo` (`chip-accent`) junto à URL fixa.
+
+#### 5.23.5 Tabela de Copy Oficial (EN + PT-BR)
+
+| Chave / Elemento | EN | PT-BR |
+| :--- | :--- | :--- |
+| Android badge `reconnecting` | `Reconnecting` | `Reconectando` |
+| Android headline `reconnecting` | `Reconnecting remote tunnel…` | `Reconectando túnel remoto…` |
+| Android detail `reconnecting` | `Your PC is restoring the remote address. Wait a few seconds or paste a new link below.` | `O computador está restabelecendo o endereço fora de casa. Aguarde alguns segundos ou cole um novo link abaixo.` |
+| Android detail `failed` | `The PC's temporary link may have expired or changed after a restart. Open Companion on your PC and paste the new address below.` | `O link temporário do computador pode ter expirado ou mudado após reiniciar. Abra o Companion no PC e cole o novo endereço abaixo.` |
+| Android URL placeholder | `https://example.trycloudflare.com or custom domain` | `https://exemplo.trycloudflare.com ou domínio fixo` |
+| Android paste button a11y | `Paste remote URL` | `Colar endereço remoto` |
+| Android primary CTA (edited/new) | `Save & connect` | `Salvar e conectar` |
+| Android inline error (invalid) | `Invalid address. Use a valid https:// link (e.g. https://my-pc.example.com).` | `Endereço inválido. Use um link https:// válido (ex.: https://meu-pc.exemplo.com).` |
+| Android inline error (local IP) | `Use a public https:// tunnel address. Local IPs belong in the Wi-Fi field above.` | `Use um endereço https:// público do túnel. IPs locais ficam no campo Wi-Fi acima.` |
+| Companion subtitle `reconnecting` | `Reconnecting • Restoring Cloudflare tunnel…` | `Reconectando • Restabelecendo túnel Cloudflare…` |
+| Companion box `reconnecting` | `Connection lost. Reconnecting automatically…` | `Conexão perdida. Reconectando automaticamente…` |
+| Companion chip `reconnecting` | `Reconnecting` | `Reconectando` |
+| Companion action `reconnecting` | `Retry now` | `Tentar agora` |
+| Companion autostart tip (Windows) | `Tip: enable "Start with Windows" so remote access recovers automatically after a restart.` | `Dica: ative "Iniciar com o Windows" para o acesso remoto voltar automaticamente após reiniciar.` |
+| Companion autostart tip (Linux/OS) | `Tip: enable "Start at login" so remote access recovers automatically after a restart.` | `Dica: ative "Iniciar com o sistema" para o acesso remoto voltar automaticamente após reiniciar.` |
+| Companion autostart CTA | `Enable now` | `Ativar agora` |
+| Companion Advanced heading | `FIXED ADDRESS (NAMED TUNNEL)` | `ENDEREÇO FIXO (TÚNEL NOMEADO)` |
+| Companion mode toggle | `Quick (1-click)` / `Fixed address` | `Quick (1 clique)` / `Endereço fixo` |
+| Companion fixed hostname label | `Fixed URL (Hostname)` | `Endereço fixo (Hostname)` |
+| Companion fixed token label | `Cloudflare Tunnel Token` | `Token do Túnel Cloudflare` |
+| Companion fixed actions | `Save fixed address` / `Clear` | `Salvar endereço fixo` / `Limpar` |
+| Companion fixed chip (main card) | `Fixed` | `Fixo` |
+
+#### 5.23.6 Mockups Auditados (`v1.2.2`)
+- Android `ACESSO FORA DE CASA (TÚNEL)` — Falha + campo manual + erro inline:
+  - [`mockups/mockup-v122-android-tunnel-dark.png`](mockups/mockup-v122-android-tunnel-dark.png)
+  - [`mockups/mockup-v122-android-tunnel-light.png`](mockups/mockup-v122-android-tunnel-light.png)
+- Desktop Companion — Estado `Reconectando` + lembrete de autostart + drawer `Avançado` expandido com Túnel Nomeado:
+  - [`mockups/mockup-v122-companion-tunnel-dark.png`](mockups/mockup-v122-companion-tunnel-dark.png)
+  - [`mockups/mockup-v122-companion-tunnel-light.png`](mockups/mockup-v122-companion-tunnel-light.png)
+
 ---
 
 ## 6. Matriz de Verificação Rápida para Implementação

@@ -127,15 +127,45 @@ const I18N = {
     tunnelOnSub: 'On • Cloudflare tunnel active (PIN stays LAN_ONLY)',
     tunnelDownloadingSub: 'On • Downloading Cloudflare tunnel module…',
     tunnelStartingSub: 'On • Connecting Cloudflare tunnel…',
+    tunnelReconnectingSub: 'Reconnecting • Restoring Cloudflare tunnel…',
     tunnelErrorSub: 'Error • Could not start Cloudflare tunnel',
     tunnelOffSub: 'Off by default • Restricted to local Wi-Fi network',
     tunnelDownloading: IS_WINDOWS
       ? 'Downloading cloudflared.exe (first use)…'
       : 'Downloading cloudflared (first use)…',
     tunnelGenerating: 'Generating Cloudflare tunnel URL…',
+    tunnelReconnectingBox: 'Connection lost. Reconnecting automatically…',
+    tunnelReconnectingChip: 'Reconnecting',
+    tunnelRetryNowBtn: 'Retry now',
+    tunnelFixedChip: 'Fixed',
     tunnelErrorDownload: 'Failed to download cloudflared. Check internet and retry.',
+    tunnelErrorNamedIncomplete: 'Fixed address configuration is incomplete. Check hostname and token in Advanced.',
+    tunnelErrorInvalidToken: 'Cloudflare rejected the tunnel token. Update it in Advanced.',
     tunnelErrorProcess: 'Failed to start cloudflared tunnel. Click Retry.',
     tunnelRetryBtn: 'Retry',
+    autostartReminderText: IS_WINDOWS
+      ? 'Tip: enable "Start with Windows" so remote access recovers automatically after a restart.'
+      : 'Tip: enable "Start at login" so remote access recovers automatically after a restart.',
+    enableNowBtn: 'Enable now',
+    namedTunnelHeading: 'FIXED ADDRESS (NAMED TUNNEL)',
+    tunnelModeGroupLabel: 'Tunnel mode',
+    modeQuickBtn: 'Quick (1-click)',
+    modeNamedBtn: 'Fixed address',
+    fixedHostnameLabel: 'Fixed URL (Hostname)',
+    fixedTokenLabel: 'Cloudflare Tunnel Token',
+    fixedTokenPlaceholder: 'Paste Cloudflare tunnel token',
+    fixedTokenSavedPlaceholder: 'Token saved — leave blank to keep it',
+    namedTokenSavedChip: 'Token saved',
+    showBtn: 'Show',
+    hideBtn: 'Hide',
+    fixedTokenPrivacyNote: 'Stored locally on this PC and excluded from logs.',
+    saveFixedBtn: 'Save fixed address',
+    clearBtn: 'Clear',
+    namedSavedOk: 'Fixed address saved.',
+    namedSwitchedQuickOk: 'Switched back to Quick (1-click) tunnel.',
+    namedClearedOk: 'Fixed address cleared.',
+    namedInvalidInput: 'Enter a valid public https:// hostname and token.',
+    namedSaveError: 'Could not save fixed address configuration.',
     locale: 'en-US',
   },
   'pt-BR': {
@@ -230,15 +260,45 @@ const I18N = {
     tunnelOnSub: 'Ligado • Túnel Cloudflare ativo (PIN continua LAN_ONLY)',
     tunnelDownloadingSub: 'Ligado • Baixando módulo do túnel Cloudflare…',
     tunnelStartingSub: 'Ligado • Conectando túnel Cloudflare…',
+    tunnelReconnectingSub: 'Reconectando • Restabelecendo túnel Cloudflare…',
     tunnelErrorSub: 'Erro • Não foi possível iniciar o túnel Cloudflare',
     tunnelOffSub: 'Desligado por padrão • Conexão restrita à rede Wi-Fi local',
     tunnelDownloading: IS_WINDOWS
       ? 'Baixando cloudflared.exe (primeiro uso)…'
       : 'Baixando cloudflared (primeiro uso)…',
     tunnelGenerating: 'Gerando URL do túnel Cloudflare…',
+    tunnelReconnectingBox: 'Conexão perdida. Reconectando automaticamente…',
+    tunnelReconnectingChip: 'Reconectando',
+    tunnelRetryNowBtn: 'Tentar agora',
+    tunnelFixedChip: 'Fixo',
     tunnelErrorDownload: 'Falha ao baixar o cloudflared. Verifique a internet e tente novamente.',
+    tunnelErrorNamedIncomplete: 'Configuração de endereço fixo incompleta. Revise hostname e token em Avançado.',
+    tunnelErrorInvalidToken: 'O Cloudflare recusou o token do túnel. Atualize em Avançado.',
     tunnelErrorProcess: 'Falha ao iniciar o túnel cloudflared. Clique em Tentar novamente.',
     tunnelRetryBtn: 'Tentar novamente',
+    autostartReminderText: IS_WINDOWS
+      ? 'Dica: ative "Iniciar com o Windows" para o acesso remoto voltar automaticamente após reiniciar.'
+      : 'Dica: ative "Iniciar com o sistema" para o acesso remoto voltar automaticamente após reiniciar.',
+    enableNowBtn: 'Ativar agora',
+    namedTunnelHeading: 'ENDEREÇO FIXO (TÚNEL NOMEADO)',
+    tunnelModeGroupLabel: 'Modo do túnel',
+    modeQuickBtn: 'Quick (1 clique)',
+    modeNamedBtn: 'Endereço fixo',
+    fixedHostnameLabel: 'Endereço fixo (Hostname)',
+    fixedTokenLabel: 'Token do Túnel Cloudflare',
+    fixedTokenPlaceholder: 'Cole o token do túnel Cloudflare',
+    fixedTokenSavedPlaceholder: 'Token salvo — deixe em branco para manter',
+    namedTokenSavedChip: 'Token salvo',
+    showBtn: 'Mostrar',
+    hideBtn: 'Ocultar',
+    fixedTokenPrivacyNote: 'Armazenado localmente neste PC e omitido dos logs.',
+    saveFixedBtn: 'Salvar endereço fixo',
+    clearBtn: 'Limpar',
+    namedSavedOk: 'Endereço fixo salvo.',
+    namedSwitchedQuickOk: 'Modo alterado para Quick (1 clique).',
+    namedClearedOk: 'Configuração de endereço fixo removida.',
+    namedInvalidInput: 'Informe um hostname https:// público válido e um token.',
+    namedSaveError: 'Não foi possível salvar a configuração de endereço fixo.',
     locale: 'pt-BR',
   },
 };
@@ -294,8 +354,21 @@ const els = {
   toggleTunnel: document.getElementById('toggleTunnel'),
   tunnelSubtitle: document.getElementById('tunnelSubtitle'),
   tunnelActiveBox: document.getElementById('tunnelActiveBox'),
+  tunnelStateChip: document.getElementById('tunnelStateChip'),
   tunnelUrlText: document.getElementById('tunnelUrlText'),
   btnCopyTunnel: document.getElementById('btnCopyTunnel'),
+  autostartReminder: document.getElementById('autostartReminder'),
+  btnEnableAutostartNow: document.getElementById('btnEnableAutostartNow'),
+  btnTunnelModeQuick: document.getElementById('btnTunnelModeQuick'),
+  btnTunnelModeNamed: document.getElementById('btnTunnelModeNamed'),
+  namedTunnelFields: document.getElementById('namedTunnelFields'),
+  namedTunnelSavedBadge: document.getElementById('namedTunnelSavedBadge'),
+  inputTunnelHostname: document.getElementById('inputTunnelHostname'),
+  inputTunnelToken: document.getElementById('inputTunnelToken'),
+  btnToggleTokenVis: document.getElementById('btnToggleTokenVis'),
+  namedTunnelFeedback: document.getElementById('namedTunnelFeedback'),
+  btnSaveNamedTunnel: document.getElementById('btnSaveNamedTunnel'),
+  btnClearNamedTunnel: document.getElementById('btnClearNamedTunnel'),
   btnRestartHeader: document.getElementById('btnRestartHeader'),
   btnHideTray: document.getElementById('btnHideTray'),
   pairingCard: document.getElementById('pairingCard'),
@@ -327,7 +400,7 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '1.2.1';
+let installedVersion = '1.2.2';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
 let dismissedVersionThisSession = null;
@@ -337,6 +410,10 @@ let updateErrorKind = 'network';
 
 let lastQrPayload = '';
 let pinSecondsLeft = 0;
+let selectedTunnelMode = 'quick';
+let hasSavedTunnelToken = false;
+let autostartEnabled = false;
+let namedTunnelFeedbackState = null; // { kind: 'ok' | 'error', key: string } | null
 
 function applyStaticTranslations() {
   const dict = t();
@@ -367,6 +444,7 @@ function applyStaticTranslations() {
   } else {
     els.lanIpLabel.textContent = dict.lanIp(lastLanIp);
   }
+  syncNamedTunnelFormUi();
   renderUpdateModal();
 }
 
@@ -499,6 +577,47 @@ function updateCountdownUi() {
   els.pinProgressBar.style.width = `${Math.round((clamped / 120) * 100)}%`;
 }
 
+function syncAutostartReminder() {
+  if (!els.autostartReminder) return;
+  const tunnelOn = Boolean(lastConfig?.tunnel_enabled);
+  const showReminder = tunnelOn && !autostartEnabled;
+  els.autostartReminder.classList.toggle('hidden', !showReminder);
+}
+
+function syncNamedTunnelFormUi() {
+  const dict = t();
+  const isNamed = selectedTunnelMode === 'named';
+  els.btnTunnelModeQuick?.classList.toggle('active', !isNamed);
+  els.btnTunnelModeNamed?.classList.toggle('active', isNamed);
+  els.namedTunnelFields?.classList.toggle('hidden', !isNamed);
+  els.namedTunnelSavedBadge?.classList.toggle('hidden', !hasSavedTunnelToken);
+  if (els.inputTunnelToken) {
+    els.inputTunnelToken.placeholder = hasSavedTunnelToken
+      ? dict.fixedTokenSavedPlaceholder
+      : dict.fixedTokenPlaceholder;
+    const hasTyped = els.inputTunnelToken.value.trim().length > 0;
+    if (els.btnToggleTokenVis) {
+      els.btnToggleTokenVis.disabled = !hasTyped;
+      if (!hasTyped) {
+        els.inputTunnelToken.type = 'password';
+      }
+      els.btnToggleTokenVis.textContent =
+        els.inputTunnelToken.type === 'text' ? dict.hideBtn : dict.showBtn;
+    }
+  }
+  if (els.namedTunnelFeedback) {
+    if (!namedTunnelFeedbackState) {
+      els.namedTunnelFeedback.classList.add('hidden');
+      els.namedTunnelFeedback.textContent = '';
+    } else {
+      els.namedTunnelFeedback.className = `named-tunnel-feedback ${
+        namedTunnelFeedbackState.kind === 'ok' ? 'is-ok' : 'is-error'
+      }`;
+      els.namedTunnelFeedback.textContent = dict[namedTunnelFeedbackState.key] || '';
+    }
+  }
+}
+
 function renderStatusAndConfig(status, cfg) {
   const dict = t();
   els.headerStatusBadge.className = 'chip chip-online';
@@ -545,31 +664,79 @@ function renderStatusAndConfig(status, cfg) {
   const tunnelOn = Boolean(cfg.tunnel_enabled);
   const tunnelStatus = cfg.tunnel_status || (cfg.tunnel_url ? 'active' : tunnelOn ? 'starting' : 'off');
   const tunnelError = cfg.tunnel_error || null;
+  const tunnelMode = cfg.tunnel_mode === 'named' ? 'named' : 'quick';
+  hasSavedTunnelToken = Boolean(cfg.tunnel_has_token);
+  if (document.activeElement !== els.inputTunnelHostname && !selectedTunnelModeDirty()) {
+    selectedTunnelMode = tunnelMode;
+  }
+  if (
+    els.inputTunnelHostname &&
+    document.activeElement !== els.inputTunnelHostname &&
+    els.inputTunnelHostname.value !== (cfg.tunnel_hostname || '') &&
+    !els.inputTunnelHostname.dataset.dirty
+  ) {
+    els.inputTunnelHostname.value = cfg.tunnel_hostname || '';
+  }
+
   els.toggleTunnel.checked = tunnelOn;
+  els.tunnelActiveBox.classList.remove('is-reconnecting', 'is-error');
+  if (els.tunnelStateChip) {
+    els.tunnelStateChip.className = 'chip hidden';
+    els.tunnelStateChip.textContent = '';
+  }
+
   if (tunnelOn) {
     els.tunnelActiveBox.classList.remove('hidden');
     if (tunnelStatus === 'active' && cfg.tunnel_url) {
       els.tunnelSubtitle.textContent = dict.tunnelOnSub;
       els.tunnelUrlText.textContent = cfg.tunnel_url;
+      if (tunnelMode === 'named' && els.tunnelStateChip) {
+        els.tunnelStateChip.className = 'chip chip-accent';
+        els.tunnelStateChip.textContent = dict.tunnelFixedChip;
+      }
+      els.btnCopyTunnel.classList.remove('hidden');
       els.btnCopyTunnel.textContent = dict.copyUrlBtn;
       els.btnCopyTunnel.dataset.mode = 'copy';
+      els.btnCopyTunnel.disabled = false;
+    } else if (tunnelStatus === 'reconnecting') {
+      els.tunnelActiveBox.classList.add('is-reconnecting');
+      els.tunnelSubtitle.textContent = dict.tunnelReconnectingSub;
+      els.tunnelUrlText.textContent = dict.tunnelReconnectingBox;
+      if (els.tunnelStateChip) {
+        els.tunnelStateChip.className = 'chip chip-warn';
+        els.tunnelStateChip.textContent = `● ${dict.tunnelReconnectingChip}`;
+      }
+      els.btnCopyTunnel.classList.remove('hidden');
+      els.btnCopyTunnel.textContent = dict.tunnelRetryNowBtn;
+      els.btnCopyTunnel.dataset.mode = 'retry';
       els.btnCopyTunnel.disabled = false;
     } else if (tunnelStatus === 'downloading') {
       els.tunnelSubtitle.textContent = dict.tunnelDownloadingSub;
       els.tunnelUrlText.textContent = dict.tunnelDownloading;
+      els.btnCopyTunnel.classList.remove('hidden');
       els.btnCopyTunnel.textContent = dict.copyUrlBtn;
       els.btnCopyTunnel.dataset.mode = 'copy';
       els.btnCopyTunnel.disabled = true;
     } else if (tunnelStatus === 'error') {
+      els.tunnelActiveBox.classList.add('is-error');
       els.tunnelSubtitle.textContent = dict.tunnelErrorSub;
-      els.tunnelUrlText.textContent =
-        tunnelError === 'download_failed' ? dict.tunnelErrorDownload : dict.tunnelErrorProcess;
+      if (tunnelError === 'download_failed') {
+        els.tunnelUrlText.textContent = dict.tunnelErrorDownload;
+      } else if (tunnelError === 'named_config_incomplete') {
+        els.tunnelUrlText.textContent = dict.tunnelErrorNamedIncomplete;
+      } else if (tunnelError === 'invalid_tunnel_token') {
+        els.tunnelUrlText.textContent = dict.tunnelErrorInvalidToken;
+      } else {
+        els.tunnelUrlText.textContent = dict.tunnelErrorProcess;
+      }
+      els.btnCopyTunnel.classList.remove('hidden');
       els.btnCopyTunnel.textContent = dict.tunnelRetryBtn;
       els.btnCopyTunnel.dataset.mode = 'retry';
       els.btnCopyTunnel.disabled = false;
     } else {
       els.tunnelSubtitle.textContent = dict.tunnelStartingSub;
       els.tunnelUrlText.textContent = dict.tunnelGenerating;
+      els.btnCopyTunnel.classList.remove('hidden');
       els.btnCopyTunnel.textContent = dict.copyUrlBtn;
       els.btnCopyTunnel.dataset.mode = 'copy';
       els.btnCopyTunnel.disabled = true;
@@ -578,6 +745,16 @@ function renderStatusAndConfig(status, cfg) {
     els.tunnelSubtitle.textContent = dict.tunnelOffSub;
     els.tunnelActiveBox.classList.add('hidden');
   }
+  syncAutostartReminder();
+  syncNamedTunnelFormUi();
+}
+
+function selectedTunnelModeDirty() {
+  return Boolean(
+    els.btnTunnelModeNamed?.dataset.dirty === '1' ||
+    els.inputTunnelHostname?.dataset.dirty === '1' ||
+    (els.inputTunnelToken && els.inputTunnelToken.value.trim().length > 0),
+  );
 }
 
 async function refreshStatusAndConfig() {
@@ -606,12 +783,19 @@ async function refreshStatusAndConfig() {
 }
 
 async function initAutostartToggle() {
-  if (!invoke) return;
+  if (!invoke) {
+    autostartEnabled = false;
+    syncAutostartReminder();
+    return;
+  }
   try {
-    els.toggleAutostart.checked = Boolean(await invoke('get_autostart'));
+    autostartEnabled = Boolean(await invoke('get_autostart'));
+    els.toggleAutostart.checked = autostartEnabled;
   } catch {
+    autostartEnabled = false;
     els.toggleAutostart.checked = false;
   }
+  syncAutostartReminder();
 }
 
 els.btnLangEn.addEventListener('click', () => setLanguage('en'));
@@ -637,10 +821,26 @@ els.btnBrowseNuvio.addEventListener('click', async () => {
 
 els.toggleAutostart.addEventListener('change', async () => {
   if (!invoke) return;
+  const next = els.toggleAutostart.checked;
   try {
-    await invoke('set_autostart', { enabled: els.toggleAutostart.checked });
+    await invoke('set_autostart', { enabled: next });
+    autostartEnabled = next;
   } catch {
-    els.toggleAutostart.checked = !els.toggleAutostart.checked;
+    els.toggleAutostart.checked = !next;
+  }
+  syncAutostartReminder();
+});
+
+els.btnEnableAutostartNow?.addEventListener('click', async () => {
+  if (!invoke) return;
+  els.btnEnableAutostartNow.disabled = true;
+  try {
+    await invoke('set_autostart', { enabled: true });
+    autostartEnabled = true;
+    els.toggleAutostart.checked = true;
+  } finally {
+    els.btnEnableAutostartNow.disabled = false;
+    syncAutostartReminder();
   }
 });
 
@@ -659,7 +859,7 @@ els.btnCopyTunnel.addEventListener('click', async () => {
   if (els.btnCopyTunnel.dataset.mode === 'retry') {
     els.btnCopyTunnel.disabled = true;
     try {
-      await companionApi('POST', '/api/v1/local/config', { tunnel_enabled: true });
+      await companionApi('POST', '/api/v1/tunnel', { enabled: true, retry: true });
       await refreshStatusAndConfig();
     } finally {
       els.btnCopyTunnel.disabled = false;
@@ -672,10 +872,125 @@ els.btnCopyTunnel.addEventListener('click', async () => {
     await navigator.clipboard.writeText(url);
     els.btnCopyTunnel.textContent = t().copiedBtn;
     setTimeout(() => {
-      els.btnCopyTunnel.textContent = t().copyUrlBtn;
+      if (els.btnCopyTunnel.dataset.mode === 'copy') {
+        els.btnCopyTunnel.textContent = t().copyUrlBtn;
+      }
     }, 1800);
   } catch {
     // ignore
+  }
+});
+
+els.btnTunnelModeQuick?.addEventListener('click', async () => {
+  selectedTunnelMode = 'quick';
+  if (els.btnTunnelModeNamed) els.btnTunnelModeNamed.dataset.dirty = '';
+  namedTunnelFeedbackState = null;
+  syncNamedTunnelFormUi();
+  if (lastConfig?.tunnel_mode === 'named') {
+    try {
+      const res = await companionApi('POST', '/api/v1/local/config', { tunnel_mode: 'quick' });
+      if (res?.error) {
+        namedTunnelFeedbackState = { kind: 'error', key: 'namedSaveError' };
+      } else {
+        namedTunnelFeedbackState = { kind: 'ok', key: 'namedSwitchedQuickOk' };
+        await refreshStatusAndConfig();
+      }
+    } catch {
+      namedTunnelFeedbackState = { kind: 'error', key: 'namedSaveError' };
+    }
+    syncNamedTunnelFormUi();
+  }
+});
+
+els.btnTunnelModeNamed?.addEventListener('click', () => {
+  selectedTunnelMode = 'named';
+  els.btnTunnelModeNamed.dataset.dirty = '1';
+  namedTunnelFeedbackState = null;
+  syncNamedTunnelFormUi();
+});
+
+els.inputTunnelHostname?.addEventListener('input', () => {
+  els.inputTunnelHostname.dataset.dirty = '1';
+  namedTunnelFeedbackState = null;
+  syncNamedTunnelFormUi();
+});
+
+els.inputTunnelToken?.addEventListener('input', () => {
+  namedTunnelFeedbackState = null;
+  syncNamedTunnelFormUi();
+});
+
+els.btnToggleTokenVis?.addEventListener('click', () => {
+  if (!els.inputTunnelToken || !els.inputTunnelToken.value.trim()) return;
+  els.inputTunnelToken.type = els.inputTunnelToken.type === 'password' ? 'text' : 'password';
+  syncNamedTunnelFormUi();
+});
+
+els.btnSaveNamedTunnel?.addEventListener('click', async () => {
+  const hostname = els.inputTunnelHostname?.value.trim() || '';
+  const token = els.inputTunnelToken?.value.trim() || '';
+  if (!hostname || (!token && !hasSavedTunnelToken)) {
+    namedTunnelFeedbackState = { kind: 'error', key: 'namedInvalidInput' };
+    syncNamedTunnelFormUi();
+    return;
+  }
+  els.btnSaveNamedTunnel.disabled = true;
+  try {
+    const payload = {
+      tunnel_mode: 'named',
+      tunnel_hostname: hostname,
+      ...(token ? { tunnel_token: token } : {}),
+    };
+    const res = await companionApi('POST', '/api/v1/local/config', payload);
+    if (res?.error) {
+      namedTunnelFeedbackState = { kind: 'error', key: 'namedInvalidInput' };
+    } else {
+      if (els.inputTunnelToken) {
+        els.inputTunnelToken.value = '';
+        els.inputTunnelToken.type = 'password';
+      }
+      if (els.inputTunnelHostname) els.inputTunnelHostname.dataset.dirty = '';
+      if (els.btnTunnelModeNamed) els.btnTunnelModeNamed.dataset.dirty = '';
+      namedTunnelFeedbackState = { kind: 'ok', key: 'namedSavedOk' };
+      await refreshStatusAndConfig();
+    }
+  } catch {
+    namedTunnelFeedbackState = { kind: 'error', key: 'namedSaveError' };
+  } finally {
+    els.btnSaveNamedTunnel.disabled = false;
+    syncNamedTunnelFormUi();
+  }
+});
+
+els.btnClearNamedTunnel?.addEventListener('click', async () => {
+  els.btnClearNamedTunnel.disabled = true;
+  try {
+    const res = await companionApi('POST', '/api/v1/local/config', {
+      tunnel_mode: 'quick',
+      tunnel_hostname: null,
+      tunnel_token: null,
+    });
+    if (res?.error) {
+      namedTunnelFeedbackState = { kind: 'error', key: 'namedSaveError' };
+    } else {
+      selectedTunnelMode = 'quick';
+      if (els.inputTunnelHostname) {
+        els.inputTunnelHostname.value = '';
+        els.inputTunnelHostname.dataset.dirty = '';
+      }
+      if (els.inputTunnelToken) {
+        els.inputTunnelToken.value = '';
+        els.inputTunnelToken.type = 'password';
+      }
+      if (els.btnTunnelModeNamed) els.btnTunnelModeNamed.dataset.dirty = '';
+      namedTunnelFeedbackState = { kind: 'ok', key: 'namedClearedOk' };
+      await refreshStatusAndConfig();
+    }
+  } catch {
+    namedTunnelFeedbackState = { kind: 'error', key: 'namedSaveError' };
+  } finally {
+    els.btnClearNamedTunnel.disabled = false;
+    syncNamedTunnelFormUi();
   }
 });
 

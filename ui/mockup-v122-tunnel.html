@@ -1,0 +1,1447 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nuvio DeskRemote v1.2.2 — Mockups Resiliência de Túnel</title>
+  <style>
+    :root {
+      --page-bg: #05070c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--page-bg);
+      color: #f8fafc;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      align-items: flex-start;
+    }
+
+    .board-row {
+      display: flex;
+      gap: 28px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    /* ==================== ANDROID FRAMES (360 x 800) ==================== */
+    .phone-frame {
+      width: 360px;
+      height: 800px;
+      border-radius: 0;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      font-family: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+    }
+
+    .phone-dark {
+      --bg-stage: #090b12;
+      --bg-glow-1: rgba(99, 102, 241, 0.20);
+      --bg-glow-2: rgba(34, 211, 238, 0.12);
+      --glass-bg: rgba(20, 24, 36, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --card-bg: #13161e;
+      --cell-bg: #191d28;
+      --input-bg: #11151f;
+      --border-subtle: rgba(255, 255, 255, 0.10);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --status-online: #34d399;
+      --status-warn: #fbbf24;
+      --status-error: #fca5a5;
+      --error-border: #f87171;
+      --cta-bg-top: rgba(255, 255, 255, 0.24);
+      --cta-bg-bottom: rgba(255, 255, 255, 0.14);
+      --cta-border: rgba(255, 255, 255, 0.34);
+      --cta-fg: #ffffff;
+      --dock-active-bg: rgba(255, 255, 255, 0.16);
+      --dock-active-border: rgba(255, 255, 255, 0.28);
+      --sys-nav-bg: #090b12;
+    }
+
+    .phone-light {
+      --bg-stage: #eef2f8;
+      --bg-glow-1: rgba(99, 102, 241, 0.13);
+      --bg-glow-2: rgba(14, 165, 233, 0.10);
+      --glass-bg: rgba(255, 255, 255, 0.84);
+      --glass-border: rgba(15, 23, 42, 0.14);
+      --card-bg: #ffffff;
+      --cell-bg: #f1f5fa;
+      --input-bg: #ffffff;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --status-online: #047857;
+      --status-warn: #92400e;
+      --status-error: #b91c1c;
+      --error-border: #b91c1c;
+      --cta-bg-top: rgba(15, 23, 42, 0.14);
+      --cta-bg-bottom: rgba(15, 23, 42, 0.08);
+      --cta-border: rgba(15, 23, 42, 0.26);
+      --cta-fg: #0f172a;
+      --dock-active-bg: rgba(15, 23, 42, 0.10);
+      --dock-active-border: rgba(15, 23, 42, 0.20);
+      --sys-nav-bg: #eef2f8;
+    }
+
+    .phone-frame {
+      background:
+        radial-gradient(circle at 18% 8%, var(--bg-glow-1), transparent 44%),
+        radial-gradient(circle at 86% 88%, var(--bg-glow-2), transparent 46%),
+        var(--bg-stage);
+      color: var(--text-primary);
+    }
+
+    .phone-status-bar {
+      height: 28px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .phone-top-bar {
+      margin: 4px 12px 8px;
+      padding: 8px 14px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .phone-top-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--status-error);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-online { background: var(--status-online); }
+    .dot-warn { background: var(--status-warn); }
+    .dot-error { background: var(--status-error); }
+
+    .phone-scroll {
+      flex: 1;
+      padding: 0 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .a-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .a-micro {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .a-summary-row {
+      min-height: 52px;
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .a-row-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .a-row-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a-row-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .a-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .a-badge-online { color: var(--status-online); }
+    .a-badge-error { color: var(--status-error); }
+
+    .a-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      padding: 0 2px;
+    }
+
+    .a-drawer-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .a-drawer-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .a-tunnel-block {
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .a-status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .a-headline-err {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--status-error);
+    }
+
+    .a-detail-err {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+
+    .a-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .a-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 48px;
+      border-radius: 12px;
+      background: var(--input-bg);
+      border: 1.5px solid var(--error-border);
+      color: var(--text-primary);
+      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      font-size: 12px;
+      padding: 0 12px;
+    }
+
+    .a-icon-hitbox {
+      width: 48px;
+      height: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .a-icon-visual {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .a-inline-error {
+      font-size: 11.5px;
+      line-height: 1.35;
+      font-weight: 600;
+      color: var(--status-error);
+    }
+
+    .a-btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .a-btn {
+      min-height: 48px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 12px;
+      white-space: nowrap;
+    }
+
+    .a-btn-primary {
+      flex: 1.35;
+      background: linear-gradient(180deg, var(--cta-bg-top), var(--cta-bg-bottom));
+      border: 1px solid var(--cta-border);
+      color: var(--cta-fg);
+    }
+
+    .a-btn-secondary {
+      flex: 1;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .a-wifi-compact {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .phone-dock-wrap {
+      padding: 6px 12px 10px;
+      background: var(--sys-nav-bg);
+      flex-shrink: 0;
+    }
+
+    .phone-dock {
+      height: 58px;
+      border-radius: 22px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 4px;
+      gap: 2px;
+    }
+
+    .dock-item {
+      min-height: 48px;
+      border: none;
+      border-radius: 16px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    .dock-item.active {
+      background: var(--dock-active-bg);
+      border: 1px solid var(--dock-active-border);
+      color: var(--text-primary);
+    }
+
+    /* ==================== COMPANION DESKTOP FRAMES (860 x 850) ==================== */
+    .desktop-frame {
+      width: 860px;
+      min-height: 830px;
+      overflow: hidden;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .desk-dark {
+      --bg-stage: #090b12;
+      --bg-glow-1: rgba(99, 102, 241, 0.22);
+      --bg-glow-2: rgba(34, 211, 238, 0.14);
+      --glass-bg: rgba(20, 24, 36, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --card-bg: #13161e;
+      --cell-bg: #191d28;
+      --input-bg: #11151f;
+      --border-subtle: rgba(255, 255, 255, 0.10);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #a5b4fc;
+      --accent-bg: rgba(129, 140, 248, 0.18);
+      --accent-border: rgba(129, 140, 248, 0.40);
+      --status-online: #34d399;
+      --status-online-bg: rgba(52, 211, 153, 0.14);
+      --status-online-border: rgba(52, 211, 153, 0.35);
+      --status-warn: #fbbf24;
+      --status-warn-bg: #252014;
+      --status-warn-border: rgba(251, 191, 36, 0.42);
+      --status-danger: #fca5a5;
+      --status-danger-bg: rgba(248, 113, 113, 0.14);
+      --status-danger-border: rgba(248, 113, 113, 0.38);
+      --cta-bg-top: rgba(255, 255, 255, 0.24);
+      --cta-bg-bottom: rgba(255, 255, 255, 0.14);
+      --cta-border: rgba(255, 255, 255, 0.34);
+      --cta-fg: #ffffff;
+      --seg-bg: #11151f;
+      --seg-active-bg: #242b3d;
+    }
+
+    .desk-light {
+      --bg-stage: #eef2f8;
+      --bg-glow-1: rgba(99, 102, 241, 0.14);
+      --bg-glow-2: rgba(14, 165, 233, 0.12);
+      --glass-bg: rgba(255, 255, 255, 0.84);
+      --glass-border: rgba(15, 23, 42, 0.14);
+      --card-bg: #ffffff;
+      --cell-bg: #f3f6fb;
+      --input-bg: #ffffff;
+      --border-subtle: rgba(15, 23, 42, 0.12);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --accent: #3730a3;
+      --accent-bg: #e0e7ff;
+      --accent-border: rgba(55, 48, 163, 0.32);
+      --status-online: #047857;
+      --status-online-bg: #d1fae5;
+      --status-online-border: rgba(4, 120, 87, 0.32);
+      --status-warn: #92400e;
+      --status-warn-bg: #fef3c7;
+      --status-warn-border: rgba(146, 64, 14, 0.34);
+      --status-danger: #b91c1c;
+      --status-danger-bg: #fee2e2;
+      --status-danger-border: rgba(185, 28, 28, 0.34);
+      --cta-bg-top: rgba(15, 23, 42, 0.14);
+      --cta-bg-bottom: rgba(15, 23, 42, 0.08);
+      --cta-border: rgba(15, 23, 42, 0.26);
+      --cta-fg: #0f172a;
+      --seg-bg: #e5ebf5;
+      --seg-active-bg: #ffffff;
+    }
+
+    .desktop-frame {
+      background:
+        radial-gradient(circle at 12% 8%, var(--bg-glow-1), transparent 42%),
+        radial-gradient(circle at 88% 90%, var(--bg-glow-2), transparent 44%),
+        var(--bg-stage);
+      color: var(--text-primary);
+    }
+
+    .d-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid var(--glass-border);
+    }
+
+    .d-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .d-brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, var(--cta-bg-top), var(--cta-bg-bottom));
+      border: 1px solid var(--cta-border);
+      color: var(--cta-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .d-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .d-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .d-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .d-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .d-chip-neutral {
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .d-chip-online {
+      background: var(--status-online-bg);
+      border: 1px solid var(--status-online-border);
+      color: var(--status-online);
+    }
+
+    .d-chip-warn {
+      background: var(--status-warn-bg);
+      border: 1px solid var(--status-warn-border);
+      color: var(--status-warn);
+    }
+
+    .d-chip-accent {
+      background: var(--accent-bg);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+    }
+
+    .d-main-grid {
+      display: grid;
+      grid-template-columns: 0.92fr 1.18fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .d-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .d-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .d-card-head h2 {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .d-cell {
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 13px;
+      padding: 10px 12px;
+    }
+
+    .d-pairing-body {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .d-qr {
+      width: 114px;
+      height: 114px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 8px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .d-pin-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .d-pin-val {
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 7px 10px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .d-progress {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--cell-bg);
+      overflow: hidden;
+    }
+
+    .d-progress-fill {
+      width: 78%;
+      height: 100%;
+      background: linear-gradient(90deg, #22d3ee, #818cf8);
+    }
+
+    .d-helper {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--text-secondary);
+    }
+
+    .d-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .d-device-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .d-row-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .d-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 50px;
+    }
+
+    .d-switch {
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      padding: 3px;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .d-switch-off {
+      background: var(--text-muted);
+      justify-content: flex-start;
+    }
+
+    .d-switch-on {
+      background: var(--status-warn);
+      justify-content: flex-end;
+    }
+
+    .d-switch-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+
+    .d-tunnel-reconnecting {
+      background: var(--cell-bg);
+      border: 1.5px solid var(--status-warn-border);
+      border-radius: 13px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .d-tunnel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .d-tunnel-msg {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .d-lan-note {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--status-warn);
+    }
+
+    .d-autostart-tip {
+      background: var(--status-warn-bg);
+      border: 1px solid var(--status-warn-border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .d-autostart-tip p {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: var(--status-warn);
+      font-weight: 600;
+    }
+
+    .d-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .d-btn-primary {
+      background: linear-gradient(180deg, var(--cta-bg-top), var(--cta-bg-bottom));
+      border: 1px solid var(--cta-border);
+      color: var(--cta-fg);
+    }
+
+    .d-btn-secondary {
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .d-btn-danger {
+      background: var(--status-danger-bg);
+      border: 1px solid var(--status-danger-border);
+      color: var(--status-danger);
+    }
+
+    .d-adv-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .d-adv-grid {
+      display: grid;
+      grid-template-columns: 0.92fr 1.18fr;
+      gap: 12px;
+      margin-top: 2px;
+    }
+
+    .d-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .d-row-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .d-named-box {
+      background: var(--cell-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 13px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .d-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 11px;
+      background: var(--seg-bg);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .d-seg-btn {
+      min-height: 34px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .d-seg-btn.active {
+      background: var(--seg-active-bg);
+      border-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .d-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .d-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .d-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .d-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 36px;
+      border-radius: 10px;
+      background: var(--input-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      font-size: 12px;
+      padding: 0 10px;
+    }
+
+    .d-actions-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="board-row">
+    <!-- ==================== ANDROID DARK ==================== -->
+    <section id="frame-android-dark" class="phone-frame phone-dark" aria-label="Android Ajustes Túnel Escuro">
+      <div class="phone-status-bar">
+        <span>14:32</span>
+        <span>5G • 84%</span>
+      </div>
+
+      <header class="phone-top-bar">
+        <span class="phone-top-title">Ajustes</span>
+        <span class="status-pill"><span class="dot dot-error"></span>Offline</span>
+      </header>
+
+      <main class="phone-scroll">
+        <section class="a-card">
+          <span class="a-micro">CONEXÕES</span>
+          <button type="button" class="a-summary-row">
+            <span class="a-row-copy">
+              <span class="a-row-title">Nuvio Player</span>
+              <span class="a-row-sub">Pôster, legendas e controle</span>
+            </span>
+            <span class="a-badge a-badge-online">Sincronizado</span>
+          </button>
+          <button type="button" class="a-summary-row">
+            <span class="a-row-copy">
+              <span class="a-row-title">Fora de casa (4G/5G)</span>
+              <span class="a-row-sub">Troca automática Wi-Fi / 4G</span>
+            </span>
+            <span class="a-badge a-badge-error">Erro</span>
+          </button>
+        </section>
+
+        <section class="a-card">
+          <div class="a-drawer-head">
+            <div class="a-row-copy">
+              <span class="a-drawer-title">Conexão avançada</span>
+              <span class="a-drawer-sub">IP local, túnel remoto e pareamento manual</span>
+            </div>
+            <span style="font-size:14px;color:var(--text-muted);" aria-hidden="true">▴</span>
+          </div>
+
+          <div class="a-wifi-compact">
+            <span>Wi-Fi local (LAN)</span>
+            <span style="font-family:ui-monospace,Consolas,monospace;">192.0.2.42:8787</span>
+          </div>
+
+          <div class="a-tunnel-block">
+            <span class="a-micro">ACESSO FORA DE CASA (TÚNEL)</span>
+            <div class="a-status-line">
+              <span class="dot dot-error"></span>
+              <span class="a-headline-err">Falha ao conectar fora de casa</span>
+            </div>
+            <p class="a-detail-err">
+              O link temporário do computador pode ter expirado ou mudado após reiniciar. Abra o Companion no PC e cole o novo endereço abaixo.
+            </p>
+
+            <div class="a-input-row">
+              <input
+                type="url"
+                class="a-input"
+                aria-label="Endereço remoto do túnel"
+                value="meu-pc.trycloudflare.com"
+                readonly
+              />
+              <button type="button" class="a-icon-hitbox" aria-label="Colar endereço remoto">
+                <span class="a-icon-visual" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                  </svg>
+                </span>
+              </button>
+            </div>
+
+            <p class="a-inline-error">
+              Endereço inválido. Use um link https:// válido (ex.: https://meu-pc.exemplo.com).
+            </p>
+
+            <div class="a-btn-row">
+              <button type="button" class="a-btn a-btn-primary">Salvar e conectar</button>
+              <button type="button" class="a-btn a-btn-secondary">Copiar link</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="phone-dock-wrap" aria-label="Navegação principal Escuro">
+        <div class="phone-dock">
+          <button type="button" class="dock-item"><span>Remote</span></button>
+          <button type="button" class="dock-item"><span>Trackpad</span></button>
+          <button type="button" class="dock-item"><span>Tela</span></button>
+          <button type="button" class="dock-item"><span>Apps</span></button>
+          <button type="button" class="dock-item active"><span>Ajustes</span></button>
+        </div>
+      </nav>
+    </section>
+
+    <!-- ==================== ANDROID LIGHT ==================== -->
+    <section id="frame-android-light" class="phone-frame phone-light" aria-label="Android Ajustes Túnel Claro">
+      <div class="phone-status-bar">
+        <span>14:32</span>
+        <span>5G • 84%</span>
+      </div>
+
+      <header class="phone-top-bar">
+        <span class="phone-top-title">Ajustes</span>
+        <span class="status-pill"><span class="dot dot-error"></span>Offline</span>
+      </header>
+
+      <main class="phone-scroll">
+        <section class="a-card">
+          <span class="a-micro">CONEXÕES</span>
+          <button type="button" class="a-summary-row">
+            <span class="a-row-copy">
+              <span class="a-row-title">Nuvio Player</span>
+              <span class="a-row-sub">Pôster, legendas e controle</span>
+            </span>
+            <span class="a-badge a-badge-online">Sincronizado</span>
+          </button>
+          <button type="button" class="a-summary-row">
+            <span class="a-row-copy">
+              <span class="a-row-title">Fora de casa (4G/5G)</span>
+              <span class="a-row-sub">Troca automática Wi-Fi / 4G</span>
+            </span>
+            <span class="a-badge a-badge-error">Erro</span>
+          </button>
+        </section>
+
+        <section class="a-card">
+          <div class="a-drawer-head">
+            <div class="a-row-copy">
+              <span class="a-drawer-title">Conexão avançada</span>
+              <span class="a-drawer-sub">IP local, túnel remoto e pareamento manual</span>
+            </div>
+            <span style="font-size:14px;color:var(--text-muted);" aria-hidden="true">▴</span>
+          </div>
+
+          <div class="a-wifi-compact">
+            <span>Wi-Fi local (LAN)</span>
+            <span style="font-family:ui-monospace,Consolas,monospace;">192.0.2.42:8787</span>
+          </div>
+
+          <div class="a-tunnel-block">
+            <span class="a-micro">ACESSO FORA DE CASA (TÚNEL)</span>
+            <div class="a-status-line">
+              <span class="dot dot-error"></span>
+              <span class="a-headline-err">Falha ao conectar fora de casa</span>
+            </div>
+            <p class="a-detail-err">
+              O link temporário do computador pode ter expirado ou mudado após reiniciar. Abra o Companion no PC e cole o novo endereço abaixo.
+            </p>
+
+            <div class="a-input-row">
+              <input
+                type="url"
+                class="a-input"
+                aria-label="Endereço remoto do túnel (tema claro)"
+                value="meu-pc.trycloudflare.com"
+                readonly
+              />
+              <button type="button" class="a-icon-hitbox" aria-label="Colar endereço remoto (tema claro)">
+                <span class="a-icon-visual" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                  </svg>
+                </span>
+              </button>
+            </div>
+
+            <p class="a-inline-error">
+              Endereço inválido. Use um link https:// válido (ex.: https://meu-pc.exemplo.com).
+            </p>
+
+            <div class="a-btn-row">
+              <button type="button" class="a-btn a-btn-primary">Salvar e conectar</button>
+              <button type="button" class="a-btn a-btn-secondary">Copiar link</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="phone-dock-wrap" aria-label="Navegação principal Claro">
+        <div class="phone-dock">
+          <button type="button" class="dock-item"><span>Remote</span></button>
+          <button type="button" class="dock-item"><span>Trackpad</span></button>
+          <button type="button" class="dock-item"><span>Tela</span></button>
+          <button type="button" class="dock-item"><span>Apps</span></button>
+          <button type="button" class="dock-item active"><span>Ajustes</span></button>
+        </div>
+      </nav>
+    </section>
+  </div>
+
+  <!-- ==================== COMPANION DARK ==================== -->
+  <section id="frame-companion-dark" class="desktop-frame desk-dark" aria-label="Desktop Companion Túnel Escuro">
+    <header class="d-header">
+      <div class="d-brand">
+        <div class="d-brand-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+          </svg>
+        </div>
+        <div>
+          <div class="d-title">Nuvio DeskRemote Companion <span class="d-chip d-chip-neutral" style="margin-left:6px;">v1.2.2</span></div>
+          <div class="d-sub">Controle HTPC + Trackpad + Tela na rede local</div>
+        </div>
+      </div>
+      <div class="d-header-right">
+        <span class="d-chip d-chip-online"><span class="dot dot-online"></span>Servidor Ativo</span>
+        <span class="d-chip d-chip-online"><span class="dot dot-online"></span>Ponte Nuvio OK</span>
+      </div>
+    </header>
+
+    <div class="d-main-grid">
+      <section class="d-card">
+        <div class="d-card-head">
+          <h2>PAREAMENTO RÁPIDO (QR + PIN)</h2>
+          <span class="d-chip d-chip-neutral">QR pronto</span>
+        </div>
+        <div class="d-pairing-body">
+          <div class="d-qr" aria-hidden="true">
+            <svg viewBox="0 0 21 21" width="96" height="96" fill="#0f172a">
+              <rect x="0" y="0" width="7" height="7" /><rect x="1" y="1" width="5" height="5" fill="#fff" /><rect x="2" y="2" width="3" height="3" />
+              <rect x="14" y="0" width="7" height="7" /><rect x="15" y="1" width="5" height="5" fill="#fff" /><rect x="16" y="2" width="3" height="3" />
+              <rect x="0" y="14" width="7" height="7" /><rect x="1" y="15" width="5" height="5" fill="#fff" /><rect x="2" y="16" width="3" height="3" />
+              <rect x="9" y="2" width="2" height="2" /><rect x="10" y="6" width="2" height="3" /><rect x="8" y="10" width="3" height="2" />
+              <rect x="13" y="10" width="2" height="3" /><rect x="17" y="11" width="3" height="2" /><rect x="9" y="15" width="3" height="3" />
+              <rect x="14" y="16" width="2" height="4" /><rect x="18" y="15" width="2" height="3" />
+            </svg>
+          </div>
+          <div class="d-pin-col">
+            <span class="d-label">PIN DE 6 DÍGITOS (LAN)</span>
+            <div class="d-pin-val">482 917</div>
+            <div class="d-progress"><div class="d-progress-fill"></div></div>
+            <span class="d-helper">Expira em 01:42 (120s)</span>
+          </div>
+        </div>
+        <p class="d-helper">Escaneie o QR Code no app Android ou digite este PIN no mesmo Wi-Fi.</p>
+        <button type="button" class="d-btn d-btn-secondary">↻ Gerar novo código (120s)</button>
+      </section>
+
+      <section class="d-card">
+        <div class="d-card-head">
+          <h2>DISPOSITIVOS &amp; CONTROLES</h2>
+          <span class="d-chip d-chip-neutral">1 celular</span>
+        </div>
+        <div class="d-stack">
+          <div class="d-cell d-device-row">
+            <div>
+              <div class="d-row-title">Celular Sala (Android)</div>
+              <div class="d-helper">Último acesso: recentemente</div>
+            </div>
+            <button type="button" class="d-btn d-btn-danger">Revogar</button>
+          </div>
+
+          <div class="d-cell d-toggle-row">
+            <div>
+              <div class="d-row-title">Iniciar com o Windows</div>
+              <div class="d-helper">Executa silenciosamente na bandeja ao entrar no Windows</div>
+            </div>
+            <span class="d-switch d-switch-off" aria-hidden="true"><span class="d-switch-thumb"></span></span>
+          </div>
+
+          <div class="d-cell d-toggle-row">
+            <div>
+              <div class="d-row-title">Acesso Remoto (fora de casa)</div>
+              <div class="d-helper" style="color:var(--status-warn);font-weight:600;">Reconectando • Restabelecendo túnel Cloudflare…</div>
+            </div>
+            <span class="d-switch d-switch-on" aria-hidden="true"><span class="d-switch-thumb"></span></span>
+          </div>
+
+          <div class="d-tunnel-reconnecting">
+            <div class="d-tunnel-top">
+              <span class="d-chip d-chip-warn"><span class="dot dot-warn"></span>Reconectando</span>
+              <button type="button" class="d-btn d-btn-primary">Tentar agora</button>
+            </div>
+            <div class="d-tunnel-msg">Conexão perdida. Reconectando automaticamente…</div>
+            <p class="d-lan-note">
+              Segurança: PIN de 6 dígitos e novo pareamento continuam restritos à rede local (LAN_ONLY).
+            </p>
+          </div>
+
+          <div class="d-autostart-tip">
+            <p>Dica: ative "Iniciar com o Windows" para o acesso remoto voltar automaticamente após reiniciar.</p>
+            <button type="button" class="d-btn d-btn-secondary">Ativar agora</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="d-card">
+      <div class="d-adv-head">
+        <div>
+          <div class="d-row-title">Avançado</div>
+          <div class="d-helper">IP local, portas 8787/47321, endereço fixo (Túnel Nomeado) e diagnóstico</div>
+        </div>
+        <span style="font-size:14px;color:var(--text-secondary);" aria-hidden="true">▴</span>
+      </div>
+
+      <div class="d-adv-grid">
+        <div class="d-stack">
+          <div class="d-cell d-status-row">
+            <div class="d-row-left"><span class="dot dot-online"></span><span class="d-row-title">Servidor Companion</span></div>
+            <span class="d-chip d-chip-online">Ativo • Porta 8787</span>
+          </div>
+          <div class="d-cell d-status-row">
+            <div class="d-row-left"><span class="dot dot-online"></span><span class="d-row-title">Ponte Nuvio HTPC</span></div>
+            <span class="d-chip d-chip-online">Conectada • Porta 47321</span>
+          </div>
+          <div class="d-cell d-status-row">
+            <div class="d-row-left"><span class="d-row-title">IP Wi-Fi: 192.0.2.42</span></div>
+            <span class="d-chip d-chip-neutral">Rede Local</span>
+          </div>
+          <div class="d-cell d-status-row">
+            <div>
+              <div class="d-label" style="color:var(--status-online);">CAMINHO DO NUVIO HTPC</div>
+              <div class="d-helper" style="font-family:ui-monospace,Consolas,monospace;">C:\Program Files\Nuvio\Nuvio.exe</div>
+            </div>
+            <button type="button" class="d-btn d-btn-secondary">Procurar…</button>
+          </div>
+        </div>
+
+        <div class="d-named-box">
+          <div class="d-card-head">
+            <span class="d-label">ENDEREÇO FIXO (TÚNEL NOMEADO)</span>
+            <span class="d-chip d-chip-accent">Fixo</span>
+          </div>
+
+          <div class="d-seg" role="group" aria-label="Modo do túnel (escuro)">
+            <button type="button" class="d-seg-btn">Quick (1 clique)</button>
+            <button type="button" class="d-seg-btn active">Endereço fixo</button>
+          </div>
+
+          <div class="d-field">
+            <label class="d-label" for="host-dark">Endereço fixo (Hostname)</label>
+            <input id="host-dark" type="url" class="d-input" value="https://nuvio-sala.exemplo.com" readonly />
+          </div>
+
+          <div class="d-field">
+            <label class="d-label" for="tok-dark">Token do Túnel Cloudflare</label>
+            <div class="d-input-row">
+              <input id="tok-dark" type="password" class="d-input" value="eyJhIjoiZXhhbXBsZSI9999999999" readonly />
+              <button type="button" class="d-btn d-btn-secondary">Mostrar</button>
+            </div>
+            <span class="d-helper">Armazenado localmente no PC; nunca exibido nos logs.</span>
+          </div>
+
+          <div class="d-actions-row">
+            <button type="button" class="d-btn d-btn-primary" style="flex:1.4;">Salvar endereço fixo</button>
+            <button type="button" class="d-btn d-btn-secondary" style="flex:0.7;">Limpar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ==================== COMPANION LIGHT ==================== -->
+  <section id="frame-companion-light" class="desktop-frame desk-light" aria-label="Desktop Companion Túnel Claro">
+    <header class="d-header">
+      <div class="d-brand">
+        <div class="d-brand-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" />
+          </svg>
+        </div>
+        <div>
+          <div class="d-title">Nuvio DeskRemote Companion <span class="d-chip d-chip-neutral" style="margin-left:6px;">v1.2.2</span></div>
+          <div class="d-sub">Controle HTPC + Trackpad + Tela na rede local</div>
+        </div>
+      </div>
+      <div class="d-header-right">
+        <span class="d-chip d-chip-online"><span class="dot dot-online"></span>Servidor Ativo</span>
+        <span class="d-chip d-chip-online"><span class="dot dot-online"></span>Ponte Nuvio OK</span>
+      </div>
+    </header>
+
+    <div class="d-main-grid">
+      <section class="d-card">
+        <div class="d-card-head">
+          <h2>PAREAMENTO RÁPIDO (QR + PIN)</h2>
+          <span class="d-chip d-chip-neutral">QR pronto</span>
+        </div>
+        <div class="d-pairing-body">
+          <div class="d-qr" aria-hidden="true" style="border:1px solid var(--border-subtle);">
+            <svg viewBox="0 0 21 21" width="96" height="96" fill="#0f172a">
+              <rect x="0" y="0" width="7" height="7" /><rect x="1" y="1" width="5" height="5" fill="#fff" /><rect x="2" y="2" width="3" height="3" />
+              <rect x="14" y="0" width="7" height="7" /><rect x="15" y="1" width="5" height="5" fill="#fff" /><rect x="16" y="2" width="3" height="3" />
+              <rect x="0" y="14" width="7" height="7" /><rect x="1" y="15" width="5" height="5" fill="#fff" /><rect x="2" y="16" width="3" height="3" />
+              <rect x="9" y="2" width="2" height="2" /><rect x="10" y="6" width="2" height="3" /><rect x="8" y="10" width="3" height="2" />
+              <rect x="13" y="10" width="2" height="3" /><rect x="17" y="11" width="3" height="2" /><rect x="9" y="15" width="3" height="3" />
+              <rect x="14" y="16" width="2" height="4" /><rect x="18" y="15" width="2" height="3" />
+            </svg>
+          </div>
+          <div class="d-pin-col">
+            <span class="d-label">PIN DE 6 DÍGITOS (LAN)</span>
+            <div class="d-pin-val">482 917</div>
+            <div class="d-progress"><div class="d-progress-fill"></div></div>
+            <span class="d-helper">Expira em 01:42 (120s)</span>
+          </div>
+        </div>
+        <p class="d-helper">Escaneie o QR Code no app Android ou digite este PIN no mesmo Wi-Fi.</p>
+        <button type="button" class="d-btn d-btn-secondary">↻ Gerar novo código (120s)</button>
+      </section>
+
+      <section class="d-card">
+        <div class="d-card-head">
+          <h2>DISPOSITIVOS &amp; CONTROLES</h2>
+          <span class="d-chip d-chip-neutral">1 celular</span>
+        </div>
+        <div class="d-stack">
+          <div class="d-cell d-device-row">
+            <div>
+              <div class="d-row-title">Celular Sala (Android)</div>
+              <div class="d-helper">Último acesso: recentemente</div>
+            </div>
+            <button type="button" class="d-btn d-btn-danger">Revogar</button>
+          </div>
+
+          <div class="d-cell d-toggle-row">
+            <div>
+              <div class="d-row-title">Iniciar com o Windows</div>
+              <div class="d-helper">Executa silenciosamente na bandeja ao entrar no Windows</div>
+            </div>
+            <span class="d-switch d-switch-off" aria-hidden="true"><span class="d-switch-thumb"></span></span>
+          </div>
+
+          <div class="d-cell d-toggle-row">
+            <div>
+              <div class="d-row-title">Acesso Remoto (fora de casa)</div>
+              <div class="d-helper" style="color:var(--status-warn);font-weight:600;">Reconectando • Restabelecendo túnel Cloudflare…</div>
+            </div>
+            <span class="d-switch d-switch-on" aria-hidden="true"><span class="d-switch-thumb"></span></span>
+          </div>
+
+          <div class="d-tunnel-reconnecting">
+            <div class="d-tunnel-top">
+              <span class="d-chip d-chip-warn"><span class="dot dot-warn"></span>Reconectando</span>
+              <button type="button" class="d-btn d-btn-primary">Tentar agora</button>
+            </div>
+            <div class="d-tunnel-msg">Conexão perdida. Reconectando automaticamente…</div>
+            <p class="d-lan-note">
+              Segurança: PIN de 6 dígitos e novo pareamento continuam restritos à rede local (LAN_ONLY).
+            </p>
+          </div>
+
+          <div class="d-autostart-tip">
+            <p>Dica: ative "Iniciar com o Windows" para o acesso remoto voltar automaticamente após reiniciar.</p>
+            <button type="button" class="d-btn d-btn-secondary">Ativar agora</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="d-card">
+      <div class="d-adv-head">
+        <div>
+          <div class="d-row-title">Avançado</div>
+          <div class="d-helper">IP local, portas 8787/47321, endereço fixo (Túnel Nomeado) e diagnóstico</div>
+        </div>
+        <span style="font-size:14px;color:var(--text-secondary);" aria-hidden="true">▴</span>
+      </div>
+
+      <div class="d-adv-grid">
+        <div class="d-stack">
+          <div class="d-cell d-status-row">
+            <div class="d-row-left"><span class="dot dot-online"></span><span class="d-row-title">Servidor Companion</span></div>
+            <span class="d-chip d-chip-online">Ativo • Porta 8787</span>
+          </div>
+          <div class="d-cell d-status-row">
+            <div class="d-row-left"><span class="dot dot-online"></span><span class="d-row-title">Ponte Nuvio HTPC</span></div>
+            <span class="d-chip d-chip-online">Conectada • Porta 47321</span>
+          </div>
+          <div class="d-cell d-status-row">
+            <div class="d-row-left"><span class="d-row-title">IP Wi-Fi: 192.0.2.42</span></div>
+            <span class="d-chip d-chip-neutral">Rede Local</span>
+          </div>
+          <div class="d-cell d-status-row">
+            <div>
+              <div class="d-label" style="color:var(--status-online);">CAMINHO DO NUVIO HTPC</div>
+              <div class="d-helper" style="font-family:ui-monospace,Consolas,monospace;">C:\Program Files\Nuvio\Nuvio.exe</div>
+            </div>
+            <button type="button" class="d-btn d-btn-secondary">Procurar…</button>
+          </div>
+        </div>
+
+        <div class="d-named-box">
+          <div class="d-card-head">
+            <span class="d-label">ENDEREÇO FIXO (TÚNEL NOMEADO)</span>
+            <span class="d-chip d-chip-accent">Fixo</span>
+          </div>
+
+          <div class="d-seg" role="group" aria-label="Modo do túnel (claro)">
+            <button type="button" class="d-seg-btn">Quick (1 clique)</button>
+            <button type="button" class="d-seg-btn active">Endereço fixo</button>
+          </div>
+
+          <div class="d-field">
+            <label class="d-label" for="host-light">Endereço fixo (Hostname)</label>
+            <input id="host-light" type="url" class="d-input" value="https://nuvio-sala.exemplo.com" readonly />
+          </div>
+
+          <div class="d-field">
+            <label class="d-label" for="tok-light">Token do Túnel Cloudflare</label>
+            <div class="d-input-row">
+              <input id="tok-light" type="password" class="d-input" value="eyJhIjoiZXhhbXBsZSI9999999999" readonly />
+              <button type="button" class="d-btn d-btn-secondary">Mostrar</button>
+            </div>
+            <span class="d-helper">Armazenado localmente no PC; nunca exibido nos logs.</span>
+          </div>
+
+          <div class="d-actions-row">
+            <button type="button" class="d-btn d-btn-primary" style="flex:1.4;">Salvar endereço fixo</button>
+            <button type="button" class="d-btn d-btn-secondary" style="flex:0.7;">Limpar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+</body>
+</html>

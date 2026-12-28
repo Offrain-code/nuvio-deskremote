@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -70,6 +69,7 @@ import com.nuvio.remote.connection.QrPairKind
 import com.nuvio.remote.connection.QrPairParser
 import com.nuvio.remote.connection.QrPairPayload
 import com.nuvio.remote.connection.ScreenProfile
+import com.nuvio.remote.connection.TunnelUrlValidation
 import com.nuvio.remote.data.AppPrefs
 import com.nuvio.remote.discovery.PcService
 import com.nuvio.remote.pairing.PairResult
@@ -118,6 +118,11 @@ fun SettingsScreen(
     tunnelError: String? = null,
     isTunnelActive: Boolean = false,
     onConnect: (host: String, port: Int) -> Unit,
+    onConnectRemoteTunnel: (url: String) -> TunnelUrlValidation = { url ->
+        val validation = EndpointUrlResolver.validateTunnelUrl(url)
+        if (validation is TunnelUrlValidation.Valid) onConnect(validation.normalizedUrl, 443)
+        validation
+    },
     onDisconnect: () -> Unit = {},
     appLanguage: AppLanguage,
     onAppLanguageChange: (AppLanguage) -> Unit,
@@ -305,8 +310,11 @@ fun SettingsScreen(
                     if (target.isNotEmpty()) onConnect(target, 8787)
                 },
                 onRefreshDiscovery = onRefreshDiscovery,
-                onConnectRemote = { url ->
-                    onConnect(url, 443)
+                onConnectRemote = { rawUrl ->
+                    saveAndConnectRemoteTunnel(rawUrl, settingsPrefs, pairing, onProfilesChanged) {
+                        savedProfiles = pairing.savedProfiles()
+                        onConnectRemoteTunnel(it)
+                    }
                 },
                 onOpenQrScanner = { qrScanTarget = "pc" },
                 onOpenBridgeQrScanner = { qrScanTarget = "bridge" },
@@ -715,10 +723,14 @@ private fun resolveTunnelBadge(
     lang: ResolvedLanguage,
 ): Pair<String, Color> = when {
     isTunnelActive && connState is ConnState.Connected -> l10n(lang, "Active", "Ativo") to scheme.statusOnlineOnCell
-    hasTunnel -> l10n(lang, "Automatic", "Automático") to scheme.statusOnlineOnCell
+    isTunnelActive && connState is ConnState.Connecting ->
+        l10n(lang, "Reconnecting", "Reconectando") to scheme.statusWarning
+    isTunnelActive && connState is ConnState.Failed -> l10n(lang, "Error", "Erro") to scheme.statusErrorOnCell
+    tunnelStatus == "reconnecting" -> l10n(lang, "Reconnecting", "Reconectando") to scheme.statusWarning
     tunnelStatus == "error" -> l10n(lang, "Error", "Erro") to scheme.statusErrorOnCell
     tunnelStatus == "downloading" || tunnelStatus == "starting" ->
         l10n(lang, "Starting", "Iniciando") to scheme.statusWarning
+    hasTunnel -> l10n(lang, "Automatic", "Automático") to scheme.statusOnlineOnCell
     else -> l10n(lang, "Off", "Desligado") to scheme.textMuted
 }
 
@@ -1138,7 +1150,7 @@ private fun AdvancedConnectionDrawer(
     activeProfileId: String?,
     onConnectHost: () -> Unit,
     onRefreshDiscovery: () -> Unit,
-    onConnectRemote: (String) -> Unit,
+    onConnectRemote: (String) -> TunnelUrlValidation,
     onOpenQrScanner: () -> Unit,
     onOpenBridgeQrScanner: () -> Unit,
     onOpenPinDialog: () -> Unit,
@@ -1568,205 +1580,20 @@ private fun NuvioBridgePairingBody(
     }
 }
 
-@Composable
-private fun RemoteAccessSectionBody(
-    tunnelUrl: String?,
-    tunnelStatus: String,
-    tunnelError: String?,
-    connState: ConnState,
-    isTunnelActive: Boolean,
-    onConnectRemote: (String) -> Unit,
-) {
-    val context = LocalContext.current
-    val hapticsEnabled = LocalHapticsEnabled.current
-    val scheme = LocalNuvioColors.current
-    var copiedNotice by remember(tunnelUrl) { mutableStateOf(false) }
-    val hasTunnel = !tunnelUrl.isNullOrBlank()
-    val visual = resolveRemoteAccessVisualState(
-        scheme = scheme,
-        hasTunnel = hasTunnel,
-        tunnelStatus = tunnelStatus,
-        tunnelError = tunnelError,
-        connState = connState,
-        isTunnelActive = isTunnelActive,
-        copiedNotice = copiedNotice,
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        NuvioText(
-            text = l10n("REMOTE ACCESS (TUNNEL)", "ACESSO FORA DE CASA (TÚNEL)"),
-            style = NuvioTypography.SectionMicroTitle,
-            color = scheme.textMuted,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(visual.dotColor),
-            )
-            NuvioText(
-                text = visual.headline,
-                style = NuvioTypography.KeyLabelCompact,
-                color = visual.headlineColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        NuvioText(
-            text = visual.detail,
-            style = NuvioTypography.KeyShortcutBadge,
-            color = visual.detailColor,
-        )
-        if (hasTunnel) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SettingsButton(
-                    label = visual.connectLabel,
-                    highlighted = true,
-                    onClick = {
-                        if (hapticsEnabled) Haptics.action(context)
-                        tunnelUrl?.let(onConnectRemote)
-                    },
-                    modifier = Modifier.weight(1.25f),
-                )
-                SettingsButton(
-                    label = l10n("Copy link", "Copiar link"),
-                    highlighted = false,
-                    onClick = {
-                        val mgr = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        mgr?.setPrimaryClip(ClipData.newPlainText("Nuvio DeskRemote", tunnelUrl))
-                        if (hapticsEnabled) Haptics.action(context)
-                        copiedNotice = true
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+private fun saveAndConnectRemoteTunnel(
+    rawUrl: String,
+    prefs: AppPrefs,
+    pairing: PairingManager,
+    onProfilesChanged: () -> Unit,
+    connect: (String) -> TunnelUrlValidation,
+): TunnelUrlValidation {
+    val validation = EndpointUrlResolver.validateTunnelUrl(rawUrl)
+    if (validation is TunnelUrlValidation.Valid) {
+        val normalized = validation.normalizedUrl
+        prefs.savedTunnelUrl = normalized
+        pairing.updateActiveProfileMeta(tunnelUrl = normalized)
+        onProfilesChanged()
+        return connect(normalized)
     }
-}
-
-@Composable
-private fun remoteAccessHeadline(hasTunnel: Boolean, tunnelStatus: String): String = when {
-    hasTunnel -> l10n("Ready for mobile data (4G/5G)", "Pronto para usar no 4G/5G")
-    tunnelStatus == "downloading" -> l10n(
-        "Downloading remote tunnel module on PC…",
-        "Baixando módulo de acesso remoto no computador…",
-    )
-    tunnelStatus == "starting" -> l10n(
-        "Starting remote tunnel on PC…",
-        "Iniciando túnel remoto no computador…",
-    )
-    tunnelStatus == "error" -> l10n(
-        "Remote tunnel failed on PC",
-        "Falha no túnel remoto do computador",
-    )
-    else -> l10n("Remote tunnel off or waiting for PC", "Aguardando endereço remoto do computador")
-}
-
-@Composable
-private fun remoteAccessDetail(
-    copiedNotice: Boolean,
-    hasTunnel: Boolean,
-    tunnelStatus: String,
-    tunnelError: String?,
-): String = when {
-    copiedNotice -> l10n(
-        "Remote URL copied to clipboard.",
-        "Endereço remoto copiado para a área de transferência.",
-    )
-    hasTunnel -> l10n(
-        "When leaving home Wi-Fi, the app keeps a secure connection through your PC's remote tunnel URL.",
-        "Quando sair do Wi-Fi de casa, o aplicativo mantém a conexão segura pelo endereço remoto do computador.",
-    )
-    tunnelStatus == "error" && tunnelError == "download_failed" -> l10n(
-        "The PC could not download cloudflared. Check internet on the PC and click Retry in the Companion.",
-        "O computador não conseguiu baixar o cloudflared. Verifique a internet e clique em Tentar novamente.",
-    )
-    tunnelStatus == "error" -> l10n(
-        "Could not start the remote tunnel on the PC. Open the Companion and click Retry.",
-        "Não foi possível iniciar o túnel remoto no PC. Abra o Companion e clique em Tentar novamente.",
-    )
-    tunnelStatus == "downloading" || tunnelStatus == "starting" -> l10n(
-        "Keep the Companion open while the remote address is being prepared.",
-        "Aguarde alguns segundos enquanto o Companion prepara o endereço remoto.",
-    )
-    else -> l10n(
-        "Optional: enable Remote Tunnel in the Companion on home Wi-Fi to sync access away.",
-        "Opcional: ative o Acesso Remoto no Companion no Wi-Fi de casa para sincronizar.",
-    )
-}
-
-private data class RemoteAccessVisualState(
-    val dotColor: Color,
-    val headlineColor: Color,
-    val detailColor: Color,
-    val headline: String,
-    val detail: String,
-    val connectLabel: String,
-)
-
-private fun resolveRemoteAccessDotColor(
-    scheme: com.nuvio.remote.ui.theme.NuvioColorScheme,
-    hasTunnel: Boolean,
-    tunnelStatus: String,
-    connState: ConnState,
-    isTunnelActive: Boolean,
-): Color = when {
-    isTunnelActive && connState is ConnState.Connected -> scheme.statusOnlineOnCell
-    isTunnelActive && connState is ConnState.Connecting -> scheme.statusWarning
-    isTunnelActive && connState is ConnState.Failed -> scheme.statusErrorOnCell
-    hasTunnel -> scheme.statusOnlineOnCell
-    tunnelStatus == "error" -> scheme.statusErrorOnCell
-    tunnelStatus == "downloading" || tunnelStatus == "starting" -> scheme.statusWarning
-    else -> scheme.textMuted
-}
-
-@Composable
-private fun resolveRemoteAccessVisualState(
-    scheme: com.nuvio.remote.ui.theme.NuvioColorScheme,
-    hasTunnel: Boolean,
-    tunnelStatus: String,
-    tunnelError: String?,
-    connState: ConnState,
-    isTunnelActive: Boolean,
-    copiedNotice: Boolean,
-): RemoteAccessVisualState {
-    val dotColor = resolveRemoteAccessDotColor(scheme, hasTunnel, tunnelStatus, connState, isTunnelActive)
-    val failed = isTunnelActive && connState is ConnState.Failed
-    val connecting = isTunnelActive && connState is ConnState.Connecting
-    val headline = when {
-        isTunnelActive && connState is ConnState.Connected -> l10n(
-            "Connected via remote tunnel",
-            "Conectado fora de casa",
-        )
-        connecting -> l10n("Connecting via remote tunnel…", "Conectando fora de casa…")
-        failed -> l10n("Remote connection failed", "Falha ao conectar fora de casa")
-        else -> remoteAccessHeadline(hasTunnel, tunnelStatus)
-    }
-    val detail = if (failed) {
-        l10n(
-            "Could not reach your PC through the saved tunnel. Check if Remote Access is enabled on the PC.",
-            "Não foi possível alcançar o PC pelo túnel salvo. Verifique se o Acesso Remoto está ativo no PC.",
-        )
-    } else {
-        remoteAccessDetail(copiedNotice, hasTunnel, tunnelStatus, tunnelError)
-    }
-    val headlineColor = if (hasTunnel || tunnelStatus == "error" || failed) dotColor else scheme.textSecondary
-    val detailColor = when {
-        failed -> scheme.statusErrorOnCell
-        copiedNotice -> scheme.statusOnlineOnCell
-        else -> scheme.textMuted
-    }
-    val connectLabel = if (connecting) {
-        l10n("Connecting…", "Conectando…")
-    } else {
-        l10n("Connect remote", "Conectar remoto")
-    }
-    return RemoteAccessVisualState(dotColor, headlineColor, detailColor, headline, detail, connectLabel)
+    return validation
 }

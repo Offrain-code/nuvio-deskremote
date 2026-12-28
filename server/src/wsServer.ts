@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import * as ws from 'ws';
-import { Config, resolveIceServersAsync, saveUserConfig } from './config';
+import { Config, normalizePublicTunnelHostname, resolveIceServersAsync, saveUserConfig, type TunnelMode } from './config';
 import { error, info, warn } from './logger';
 import { ClientMessage, ServerMessage, parseClientMessage, ScreenName } from './protocol';
 import { ScreenStateMachine } from './state';
@@ -111,6 +111,7 @@ const MAX_WS_PAYLOAD_BYTES = 1024 * 1024; // 1 MiB
 const MAX_UNAUTHED_WS_CONNECTIONS = 16;
 const MAX_TYPE_TEXT_CHARS = 8192;
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // 50 MiB (LAN_ONLY)
+const TUNNEL_CLIENT_ACTIVE_WINDOW_MS = 25_000;
 
 interface SocketWithMeta extends ws.WebSocket {
   _id?: string;
@@ -119,6 +120,7 @@ interface SocketWithMeta extends ws.WebSocket {
   _isAlive?: boolean;
   _isTunnel?: boolean;
   _authed?: boolean;
+  _lastActivityAt?: number;
   _wantsScreen?: boolean;
   _wantsPrivateAudio?: boolean;
   _mjpegInFlight?: boolean;
@@ -534,7 +536,7 @@ export class CompanionServer {
     done: (res: boolean, code?: number, message?: string) => void,
   ): void {
     const req = info.req;
-    const fromTunnel = isRequestFromTunnel(req);
+    const fromTunnel = isRequestFromTunnel(req, this.configuredTunnelHostname());
     if (fromTunnel) {
       if (!this.tunnelEnabled) {
         done(false, 403, 'Tunnel disabled');
@@ -636,7 +638,7 @@ export class CompanionServer {
 
   private handleHttpRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
     const rawSocketAddr = (req.socket.remoteAddress ?? '').trim();
-    const fromTunnel = isRequestFromTunnel(req);
+    const fromTunnel = isRequestFromTunnel(req, this.configuredTunnelHostname());
     const remote = resolveEffectiveRemote(req, this.tunnelEnabled);
     const isLan = !fromTunnel && isPrivateOrLoopback(remote) && isPrivateOrLoopback(rawSocketAddr);
 
@@ -752,21 +754,22 @@ export class CompanionServer {
         return;
       }
       readJsonBody(req, res, 4096, (parsedRaw) => {
-        const parsed = parsedRaw as { enabled?: boolean };
+        const parsed = parsedRaw as { enabled?: boolean; retry?: boolean };
         const enabled = Boolean(parsed.enabled);
-        this.setTunnelEnabled(enabled);
+        const retry = Boolean(parsed.retry);
+        if (enabled && retry && this.tunnel) {
+          this.tunnelEnabled = true;
+          this.tunnel.retryNow();
+        } else {
+          this.setTunnelEnabled(enabled);
+        }
         try {
           saveUserConfig({ tunnel: { enabled } });
         } catch (err) {
           warn(`config: failed to save tunnel.enabled: ${(err as Error).message}`);
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          tunnel_enabled: this.tunnelEnabled,
-          tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
-          tunnel_error: this.tunnel?.getError() ?? null,
-          tunnel_url: this.tunnel?.getUrl() ?? null,
-        }));
+        res.end(JSON.stringify(this.buildTunnelStatusResponse()));
       });
       return;
     }
@@ -809,17 +812,24 @@ export class CompanionServer {
         res.end(JSON.stringify({
           nuvio_exe_path: this.cfg.nuvioExePath,
           detected_nuvio_exe_path: this.injector.resolveNuvioExePath(),
-          tunnel_enabled: this.tunnelEnabled,
-          tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
-          tunnel_error: this.tunnel?.getError() ?? null,
-          tunnel_url: this.tunnel?.getUrl() ?? null,
+          ...this.buildTunnelStatusResponse(),
         }));
         return;
       }
       if (req.method === 'POST' && req.url === '/api/v1/local/config') {
         readJsonBody(req, res, 8192, (parsedRaw) => {
-          const parsed = parsedRaw as { nuvio_exe_path?: string | null; tunnel_enabled?: boolean };
-          const patch: { nuvioExePath?: string | null; tunnel?: { enabled?: boolean } } = {};
+          const parsed = parsedRaw as {
+            nuvio_exe_path?: string | null;
+            tunnel_enabled?: boolean;
+            tunnel_mode?: TunnelMode;
+            tunnel_hostname?: string | null;
+            tunnel_token?: string | null;
+            tunnel_retry?: boolean;
+          };
+          const patch: {
+            nuvioExePath?: string | null;
+            tunnel?: { enabled?: boolean; mode?: TunnelMode; hostname?: string | null; token?: string | null };
+          } = {};
           if (parsed.nuvio_exe_path !== undefined) {
             const check = validateNuvioExePath(parsed.nuvio_exe_path);
             if (!check.ok) {
@@ -827,23 +837,113 @@ export class CompanionServer {
               res.end(JSON.stringify({ error: 'INVALID_NUVIO_PATH', message: check.error }));
               return;
             }
-            this.cfg.nuvioExePath = check.normalized;
+            patch.nuvioExePath = check.normalized;
+          }
+
+          const hasTunnelField =
+            typeof parsed.tunnel_enabled === 'boolean' ||
+            parsed.tunnel_mode !== undefined ||
+            parsed.tunnel_hostname !== undefined ||
+            parsed.tunnel_token !== undefined ||
+            parsed.tunnel_retry === true;
+
+          let tunnelConfigChanged = false;
+          if (hasTunnelField) {
+            const currentMode: TunnelMode = this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick';
+            let nextMode: TunnelMode = currentMode;
+            if (parsed.tunnel_mode !== undefined) {
+              if (parsed.tunnel_mode !== 'quick' && parsed.tunnel_mode !== 'named') {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'INVALID_NAMED_TUNNEL_CONFIG', message: 'tunnel_mode must be "quick" or "named".' }));
+                return;
+              }
+              nextMode = parsed.tunnel_mode;
+            }
+
+            let nextHostname: string | null = this.cfg.tunnel?.hostname ?? null;
+            if (parsed.tunnel_hostname !== undefined) {
+              if (parsed.tunnel_hostname === null || parsed.tunnel_hostname.trim() === '') {
+                nextHostname = null;
+              } else {
+                const normalized = normalizePublicTunnelHostname(parsed.tunnel_hostname);
+                if (!normalized) {
+                  res.writeHead(400, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({
+                    error: 'INVALID_NAMED_TUNNEL_CONFIG',
+                    message: 'Invalid tunnel hostname. Use a public https:// FQDN (no IP, localhost, .local, port, or path).',
+                  }));
+                  return;
+                }
+                nextHostname = normalized;
+              }
+            }
+
+            let nextToken: string | null = this.cfg.tunnel?.token ?? null;
+            if (parsed.tunnel_token !== undefined) {
+              if (parsed.tunnel_token === null || String(parsed.tunnel_token).trim() === '') {
+                nextToken = null;
+              } else {
+                nextToken = String(parsed.tunnel_token).trim();
+              }
+            }
+
+            if (nextMode === 'named' && (!nextHostname || !nextToken)) {
+              res.writeHead(400, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({
+                error: 'INVALID_NAMED_TUNNEL_CONFIG',
+                message: 'Named tunnel requires both a valid public https:// hostname and a Cloudflare tunnel token.',
+              }));
+              return;
+            }
+
+            tunnelConfigChanged =
+              nextMode !== currentMode ||
+              nextHostname !== (this.cfg.tunnel?.hostname ?? null) ||
+              nextToken !== (this.cfg.tunnel?.token ?? null);
+
+            const nextEnabled = typeof parsed.tunnel_enabled === 'boolean'
+              ? parsed.tunnel_enabled
+              : this.tunnelEnabled;
+
+            patch.tunnel = {
+              enabled: nextEnabled,
+              ...(parsed.tunnel_mode !== undefined ? { mode: nextMode } : {}),
+              ...(parsed.tunnel_hostname !== undefined ? { hostname: nextHostname } : {}),
+              ...(parsed.tunnel_token !== undefined ? { token: nextToken } : {}),
+            };
+
+            if (!this.cfg.tunnel) {
+              this.cfg.tunnel = { enabled: nextEnabled, mode: nextMode, hostname: nextHostname, token: nextToken };
+            } else {
+              this.cfg.tunnel.enabled = nextEnabled;
+              this.cfg.tunnel.mode = nextMode;
+              this.cfg.tunnel.hostname = nextHostname;
+              this.cfg.tunnel.token = nextToken;
+            }
+          }
+
+          if (patch.nuvioExePath !== undefined) {
+            this.cfg.nuvioExePath = patch.nuvioExePath;
             this.injector.setNuvioExePath(this.cfg.nuvioExePath);
-            patch.nuvioExePath = this.cfg.nuvioExePath;
           }
-          if (typeof parsed.tunnel_enabled === 'boolean') {
-            this.setTunnelEnabled(parsed.tunnel_enabled);
-            patch.tunnel = { enabled: parsed.tunnel_enabled };
+
+          if (patch.tunnel) {
+            const wantEnabled = patch.tunnel.enabled ?? this.tunnelEnabled;
+            if (!wantEnabled) {
+              this.setTunnelEnabled(false);
+            } else if (parsed.tunnel_retry === true || tunnelConfigChanged) {
+              this.restartTunnelManager();
+            } else {
+              this.setTunnelEnabled(true);
+            }
           }
+
           saveUserConfig(patch);
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
             nuvio_exe_path: this.cfg.nuvioExePath,
             detected_nuvio_exe_path: this.injector.resolveNuvioExePath(),
-            tunnel_enabled: this.tunnelEnabled,
-            tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
-            tunnel_error: this.tunnel?.getError() ?? null,
-            tunnel_url: this.tunnel?.getUrl() ?? null,
+            ...this.buildTunnelStatusResponse(),
           }));
         });
         return;
@@ -1030,7 +1130,7 @@ export class CompanionServer {
     }
 
     if (req.method === 'POST' && req.url === '/api/v1/pc/upload') {
-      if (isRequestFromTunnel(req) || !isPrivateOrLoopback(remote)) {
+      if (isRequestFromTunnel(req, this.configuredTunnelHostname()) || !isPrivateOrLoopback(remote)) {
         res.writeHead(403, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'LAN_ONLY', message: 'File upload is restricted to local Wi-Fi (LAN_ONLY).' }));
         return;
@@ -1140,31 +1240,91 @@ export class CompanionServer {
     }
   }
 
-  /** Enables or disables Cloudflare Quick Tunnel on demand (disabled by default). */
+  private configuredTunnelHostname(): string | null {
+    return this.cfg.tunnel?.hostname ?? null;
+  }
+
+  private hasActiveTunnelClient(): boolean {
+    const now = Date.now();
+    for (const s of this.sockets) {
+      if (
+        s.readyState === ws.WebSocket.OPEN &&
+        s._authed &&
+        s._isTunnel &&
+        typeof s._lastActivityAt === 'number' &&
+        now - s._lastActivityAt <= TUNNEL_CLIENT_ACTIVE_WINDOW_MS
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private buildTunnelStatusResponse() {
+    const mode: TunnelMode = this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick';
+    return {
+      tunnel_enabled: this.tunnelEnabled,
+      tunnel_status: this.tunnel ? this.tunnel.getStatus() : 'off',
+      tunnel_error: this.tunnel?.getError() ?? null,
+      tunnel_url: this.tunnel?.getUrl() ?? null,
+      tunnel_mode: mode,
+      tunnel_hostname: this.cfg.tunnel?.hostname ?? null,
+      tunnel_has_token: Boolean(this.cfg.tunnel?.token && this.cfg.tunnel.token.trim().length > 0),
+    };
+  }
+
+  private createTunnelManager(): TunnelManager {
+    const mode: TunnelMode = this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick';
+    return new TunnelManager(
+      this.cfg.port,
+      (snap) => {
+        if (snap.url) {
+          info(`tunnel: active remote URL = ${snap.url}`);
+        }
+        this.broadcastAuthed({
+          type: 'tunnel',
+          url: snap.url ?? '',
+          status: snap.status,
+          error: snap.error,
+          mode: snap.mode,
+        });
+      },
+      {
+        mode,
+        hostname: this.cfg.tunnel?.hostname ?? null,
+        token: this.cfg.tunnel?.token ?? null,
+        expectedServerId: getServerId(),
+        hasActiveTunnelClient: () => this.hasActiveTunnelClient(),
+      },
+    );
+  }
+
+  private restartTunnelManager(): void {
+    this.tunnelEnabled = true;
+    if (this.tunnel) {
+      this.tunnel.stop();
+      this.tunnel = null;
+    }
+    this.tunnel = this.createTunnelManager();
+    this.tunnel.start();
+  }
+
+  /** Enables or disables Cloudflare Tunnel on demand (disabled by default). */
   setTunnelEnabled(enabled: boolean): void {
     this.tunnelEnabled = enabled;
     if (enabled) {
       if (!this.tunnel) {
-        this.tunnel = new TunnelManager(this.cfg.port, (snap) => {
-          if (snap.url) {
-            info(`tunnel: active remote URL = ${snap.url}`);
-          }
-          this.broadcastAuthed({
-            type: 'tunnel',
-            url: snap.url ?? '',
-            status: snap.status,
-            error: snap.error,
-          });
-        });
+        this.tunnel = this.createTunnelManager();
         this.tunnel.start();
       } else if (this.tunnel.getStatus() === 'error') {
-        this.tunnel.start();
+        this.tunnel.retryNow();
       }
     } else if (this.tunnel) {
       this.tunnel.stop();
       this.tunnel = null;
       info('tunnel: Remote Access disabled');
-      this.broadcastAuthed({ type: 'tunnel', url: '', status: 'off', error: null });
+      const mode: TunnelMode = this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick';
+      this.broadcastAuthed({ type: 'tunnel', url: '', status: 'off', error: null, mode });
     }
   }
 
@@ -1371,7 +1531,7 @@ export class CompanionServer {
 
   private onConnection(socket: SocketWithMeta, req: http.IncomingMessage): void {
     const rawSocketAddr = (req.socket.remoteAddress ?? '').trim();
-    const fromTunnel = isRequestFromTunnel(req);
+    const fromTunnel = isRequestFromTunnel(req, this.configuredTunnelHostname());
     const remoteAddr = resolveEffectiveRemote(req, this.tunnelEnabled);
     const isLan = !fromTunnel && isPrivateOrLoopback(remoteAddr) && isPrivateOrLoopback(rawSocketAddr);
 
@@ -1387,6 +1547,7 @@ export class CompanionServer {
     socket._isAlive = true;
     socket._isTunnel = !isLan;
     socket._authed = isAuthed;
+    socket._lastActivityAt = Date.now();
     socket._remoteAddr = remoteAddr || '?';
 
     if (!isAuthed) {
@@ -1414,6 +1575,7 @@ export class CompanionServer {
 
     socket.on('pong', () => {
       socket._isAlive = true;
+      socket._lastActivityAt = Date.now();
     });
 
     const cleanupSocket = () => {
@@ -1452,6 +1614,7 @@ export class CompanionServer {
 
     socket.on('message', (raw: ws.RawData, isBinary: boolean) => {
       socket._isAlive = true;
+      socket._lastActivityAt = Date.now();
       if (isBinary && Buffer.isBuffer(raw)) {
         if (!socket._authed) return;
         // Binary fast-path 0x02: [0x02, dx_hi, dx_lo, dy_hi, dy_lo] (relative mouse move without JSON.parse)
@@ -1542,6 +1705,7 @@ export class CompanionServer {
           tunnelUrl: this.tunnel?.getUrl() ?? null,
           tunnelStatus: this.tunnel ? this.tunnel.getStatus() : 'off',
           tunnelError: this.tunnel?.getError() ?? null,
+          tunnelMode: this.tunnel?.getMode() ?? (this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick'),
           iceServers,
         };
         this.reply(socket, msgOut);

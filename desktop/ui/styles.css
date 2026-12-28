@@ -356,6 +356,12 @@ body {
   color: var(--status-warn);
 }
 
+.chip-danger {
+  background: rgba(248, 113, 113, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: var(--status-danger);
+}
+
 .led {
   width: 8px;
   height: 8px;
@@ -705,6 +711,7 @@ body {
   color: var(--text-primary);
 }
 
+.auto-sync-fields,
 .named-tunnel-fields {
   display: flex;
   flex-direction: column;
@@ -763,10 +770,12 @@ body {
   color: var(--status-danger);
 }
 
+.auto-sync-actions,
 .named-tunnel-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .lan-only-note {

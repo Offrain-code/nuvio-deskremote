@@ -16,11 +16,17 @@ data class SavedPcProfile(
     val serverId: String = "",
     val token: String = "",
     val tunnelUrl: String = "",
+    val autoSyncEndpoint: String? = null,
+    val autoSyncId: String? = null,
+    val autoSyncKey: String? = null,
     val wakeMacs: List<String> = emptyList(),
     val wakeBroadcasts: List<String> = emptyList(),
     val lastConnectedAtMs: Long = 0L,
 ) {
     fun isPaired(): Boolean = token.startsWith("nuvio_sec_") && token.length >= 32
+
+    fun hasAutoSync(): Boolean =
+        !autoSyncEndpoint.isNullOrBlank() && !autoSyncId.isNullOrBlank() && !autoSyncKey.isNullOrBlank()
 }
 
 internal object SavedPcProfileCodec {
@@ -36,6 +42,11 @@ internal object SavedPcProfileCodec {
                     .put("serverId", p.serverId)
                     .put("token", p.token)
                     .put("tunnelUrl", p.tunnelUrl)
+                    .apply {
+                        if (!p.autoSyncEndpoint.isNullOrBlank()) put("autoSyncEndpoint", p.autoSyncEndpoint)
+                        if (!p.autoSyncId.isNullOrBlank()) put("autoSyncId", p.autoSyncId)
+                        if (!p.autoSyncKey.isNullOrBlank()) put("autoSyncKey", p.autoSyncKey)
+                    }
                     .put("wakeMacs", JSONArray(p.wakeMacs))
                     .put("wakeBroadcasts", JSONArray(p.wakeBroadcasts))
                     .put("lastConnectedAtMs", p.lastConnectedAtMs),
@@ -65,6 +76,9 @@ internal object SavedPcProfileCodec {
             serverId = obj.optString("serverId", "").trim(),
             token = obj.optString("token", "").trim(),
             tunnelUrl = obj.optString("tunnelUrl", "").trim(),
+            autoSyncEndpoint = obj.optString("autoSyncEndpoint", "").trim().ifEmpty { null },
+            autoSyncId = obj.optString("autoSyncId", "").trim().ifEmpty { null },
+            autoSyncKey = obj.optString("autoSyncKey", "").trim().ifEmpty { null },
             wakeMacs = jsonStringList(obj.optJSONArray("wakeMacs")),
             wakeBroadcasts = jsonStringList(obj.optJSONArray("wakeBroadcasts")),
             lastConnectedAtMs = obj.optLong("lastConnectedAtMs", 0L),
@@ -86,6 +100,9 @@ internal object SavedPcProfileCodec {
             serverId = incoming.serverId.ifBlank { current.serverId },
             token = incoming.token.ifBlank { current.token },
             tunnelUrl = incoming.tunnelUrl.ifBlank { current.tunnelUrl },
+            autoSyncEndpoint = incoming.autoSyncEndpoint ?: current.autoSyncEndpoint,
+            autoSyncId = incoming.autoSyncId ?: current.autoSyncId,
+            autoSyncKey = incoming.autoSyncKey ?: current.autoSyncKey,
             wakeMacs = incoming.wakeMacs.ifEmpty { current.wakeMacs },
             wakeBroadcasts = incoming.wakeBroadcasts.ifEmpty { current.wakeBroadcasts },
             lastConnectedAtMs = maxOf(current.lastConnectedAtMs, incoming.lastConnectedAtMs),

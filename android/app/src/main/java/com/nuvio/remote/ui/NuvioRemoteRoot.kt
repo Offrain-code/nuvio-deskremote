@@ -1080,6 +1080,8 @@ private fun NuvioRouteHost(
                 val tunnelStatus by conn.tunnelStatus.collectAsState()
                 val tunnelError by conn.tunnelError.collectAsState()
                 val tunnelActive by conn.isTunnelActive.collectAsState()
+                val autoSyncEnabled by conn.autoSyncEnabled.collectAsState()
+                val autoSyncState by conn.autoSyncState.collectAsState()
                 SettingsScreen(
                     pairing = pairing,
                     bridge = conn.bridge,
@@ -1090,6 +1092,9 @@ private fun NuvioRouteHost(
                     tunnelStatus = tunnelStatus,
                     tunnelError = tunnelError,
                     isTunnelActive = tunnelActive,
+                    autoSyncEnabled = autoSyncEnabled,
+                    autoSyncState = autoSyncState,
+                    onFetchAutoSync = { conn.fetchAutoSyncAndConnect() },
                     onConnect = onConnect,
                     onConnectRemoteTunnel = { url -> conn.applyManualTunnelUrlAndConnect(url) },
                     onDisconnect = { conn.disconnect() },

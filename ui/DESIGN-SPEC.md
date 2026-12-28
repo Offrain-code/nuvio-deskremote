@@ -376,6 +376,78 @@ Resolve a frustração fora de casa quando o túnel temporário cai ou muda de e
   - [`mockups/mockup-v122-companion-tunnel-dark.png`](mockups/mockup-v122-companion-tunnel-dark.png)
   - [`mockups/mockup-v122-companion-tunnel-light.png`](mockups/mockup-v122-companion-tunnel-light.png)
 
+### 5.24 Auto-Sync E2E de Link do Quick Tunnel (v1.3.0 — Opcional via Cloudflare Worker)
+
+Elimina a necessidade de colar manualmente a nova URL `*.trycloudflare.com` no celular quando o Quick Tunnel reinicia, permitindo que o usuário configure opcionalmente um endpoint próprio de **Cloudflare Worker** no Companion para publicar o link cifrado ponta a ponta (`AES-256-GCM`). O Android recebe a configuração automaticamente no payload `welcome` do PC (zero digitação de chaves no celular). Preserva 100% Liquid Glass v3.2 (zero Material 3; **zero vidro em inputs, cards, células e badges de conteúdo**).
+
+#### 5.24.1 Princípios de Hierarquia e Opcionalidade
+1. **Zero ruído quando desligado:** quando `URL do Worker` estiver vazia (padrão), o fluxo 1-clique do Quick Tunnel no card principal `DISPOSITIVOS & CONTROLES` permanece idêntico à v1.2.2, sem exibir o chip `Auto-Sync` nem banners extras.
+2. **Provisionamento zero-toque no Android:** o celular nunca exibe formulário de Worker ou chave de criptografia; quando o PC provisiona o Auto-Sync via `welcome`, o bloco `ACESSO FORA DE CASA (TÚNEL)` exibe apenas o chip discreto `Auto-Sync ativo` e assume a recuperação automática em caso de falha do link salvo.
+3. **Fallback manual preservado:** mesmo com Auto-Sync ativo, o campo manual de URL + `Colar` + `Salvar e conectar` continua acessível no Android para recuperação imediata se o Worker estiver indisponível.
+4. **Superfícies 100% opacas:** campos mono (`URL do Worker`, `Segredo de escrita`), barras de progresso, chips de status e ações dentro de cards/drawers usam superfícies 100% opacas (`contentCellSurface` / `--cell-bg` / `--input-bg`).
+
+#### 5.24.2 Desktop Companion — Drawer `Avançado` (`Quick (1 clique)`) + Card Principal (`desktop/ui/`)
+1. **Card principal (`tunnelActiveBox`):**
+   - Quando o Quick Tunnel está ativo e o Auto-Sync está salvo/sincronizado, exibe o chip discreto **`Auto-Sync`** (`chip-accent`) ao lado do chip `● Ativo`, acima da URL temporária e mantendo `Copiar URL` + nota `LAN_ONLY`.
+   - Quando o Auto-Sync está desativado, o chip `Auto-Sync` não é renderizado.
+2. **Drawer `Avançado` -> painel `TÚNEL REMOTO & AUTO-SYNC E2E` (modo `Quick (1 clique)` ativo):**
+   - **Cabeçalho:** título `TÚNEL REMOTO & AUTO-SYNC E2E` + chip de status à direita (`Desativado` neutro, `Sincronizando…` warning, `● Sincronizado às HH:MM` online ou `Erro na sincronização` danger).
+   - **Seletor segmentado (2 opções):** `Quick (1 clique)` (exibe o bloco opcional de Auto-Sync) vs. `Endereço fixo` (exibe os campos de Túnel Nomeado da §5.23.4).
+   - **Campos 100% opacos (`font-family: monospace`):**
+     - `URL do Worker` (`type="url"`, placeholder `https://nuvio-sync.exemplo.workers.dev`).
+     - `Segredo de escrita (opcional)` (`type="password"`, write-only, com botão `Mostrar` / `Ocultar` e nota `"Armazenado localmente no PC; nunca exibido nos logs."`).
+   - **Ações (em linha):** `Salvar` (`btn-translucent`), `Sincronizar agora` (`btn-secondary`) e `Limpar` (`btn-secondary`).
+3. **Estados no Companion:**
+   - **Desativado (padrão):** campos vazios, chip `Desativado` (`chip-neutral`), `Sincronizar agora` desabilitado, nenhum chip extra no card principal.
+   - **Sincronizando:** chip `Sincronizando…` (`chip-warn`), ações de envio temporariamente desabilitadas até resposta do Worker.
+   - **Salvo / Sincronizado:** chip `● Sincronizado às HH:MM` (`chip-online`, `tabular-nums`) no drawer + chip `Auto-Sync` (`chip-accent`) no `tunnelActiveBox` do card principal.
+   - **Erro inline:** texto de erro em `statusDanger` logo abaixo dos campos, cobrindo URL inválida (`https://` obrigatório), segredo recusado (`HTTP 401`) ou falha de rede/sem internet, preservando os valores digitados e mantendo `Salvar` / `Sincronizar agora` acessíveis.
+
+#### 5.24.3 Android — `Ajustes -> Conexão avançada -> ACESSO FORA DE CASA (TÚNEL)` (`RemoteAccessSection.kt`)
+1. **Cabeçalho do bloco:** micro-título `ACESSO FORA DE CASA (TÚNEL)` à esquerda + chip discreto **`Auto-Sync ativo`** (`accent` sobre superfície opaca) à direita, exibido somente quando o perfil do PC recebeu credenciais de Auto-Sync no `welcome`.
+2. **Estados do Auto-Sync no Android:**
+   - **Provisionado (idle / conectado):** exibe apenas o chip `Auto-Sync ativo` junto ao estado normal do túnel (`Pronto para usar no 4G/5G` ou `Conectado fora de casa`).
+   - **Buscando link novo (`fetching`):** disparado automaticamente quando o link salvo falha fora de casa. Badge em `CONEXÕES` muda para `Atualizando…` (`statusWarning`); o bloco exibe ícone de carregamento + headline `Buscando link novo…` (`statusWarning`), explicação curta e barra de progresso fina (`4dp`, estática quando `reducedMotion` ativo).
+   - **Sucesso (`updated`):** exibe confirmação `Link atualizado automaticamente` (`statusOnlineOnCell`), atualiza o campo de URL com o novo link e reconecta automaticamente.
+   - **Falha (`failed`):** exibe erro honesto em `statusErrorOnCell` (`Não foi possível buscar o novo link automaticamente`) e mantém o botão **`Buscar agora`** (`minHeight = 48.dp`, `highlighted = false`) ao lado de **`Salvar e conectar`** (`minHeight = 48.dp`, `highlighted = true`) e do campo manual + botão `Colar` (`48×48.dp`).
+
+#### 5.24.4 Tabela de Copy Oficial (EN + PT-BR)
+
+| Chave / Elemento | EN | PT-BR |
+| :--- | :--- | :--- |
+| Companion main card chip | `Auto-Sync` | `Auto-Sync` |
+| Companion Advanced heading (Quick) | `REMOTE TUNNEL & E2E AUTO-SYNC` | `TÚNEL REMOTO & AUTO-SYNC E2E` |
+| Companion helper copy | `Optional: publish the temporary link with end-to-end encryption (AES-256-GCM) to your Cloudflare Worker.` | `Opcional: publique o link temporário cifrado ponta a ponta (AES-256-GCM) no seu Cloudflare Worker.` |
+| Companion status `off` | `Disabled` | `Desativado` |
+| Companion status `syncing` | `Syncing…` | `Sincronizando…` |
+| Companion status `synced` | `Synced at HH:MM` | `Sincronizado às HH:MM` |
+| Companion status `error` | `Sync error` | `Erro na sincronização` |
+| Companion Worker URL label | `Worker URL` | `URL do Worker` |
+| Companion Worker URL placeholder | `https://nuvio-sync.example.workers.dev` | `https://nuvio-sync.exemplo.workers.dev` |
+| Companion write secret label | `Write secret (optional)` | `Segredo de escrita (opcional)` |
+| Companion write secret toggle | `Show` / `Hide` | `Mostrar` / `Ocultar` |
+| Companion secret privacy note | `Stored locally on this PC; never shown in logs.` | `Armazenado localmente no PC; nunca exibido nos logs.` |
+| Companion actions | `Save` / `Sync now` / `Clear` | `Salvar` / `Sincronizar agora` / `Limpar` |
+| Companion error (invalid URL) | `Invalid Worker URL. Use a valid https:// address.` | `URL do Worker inválida. Use um endereço https:// válido.` |
+| Companion error (401 secret) | `Write secret rejected (401). Check the secret configured in your Worker.` | `Segredo de escrita recusado (401). Confira o segredo configurado no Worker.` |
+| Companion error (offline) | `Could not reach the Worker. Check your internet connection and try again.` | `Não foi possível acessar o Worker. Verifique sua conexão com a internet e tente novamente.` |
+| Android chip (provisioned) | `Auto-Sync on` | `Auto-Sync ativo` |
+| Android Connections badge `fetching` | `Updating…` | `Atualizando…` |
+| Android headline `fetching` | `Fetching new link…` | `Buscando link novo…` |
+| Android detail `fetching` | `The saved link did not respond. Automatically fetching the new encrypted address from your PC.` | `O link salvo não respondeu. Buscando automaticamente o novo endereço cifrado do computador.` |
+| Android helper note | `Keys synced from PC. You can also paste a link manually above.` | `Chaves sincronizadas pelo PC. Você também pode colar um link manualmente acima.` |
+| Android success feedback | `Link updated automatically` | `Link atualizado automaticamente` |
+| Android error headline | `Could not fetch a new link automatically` | `Não foi possível buscar o novo link automaticamente` |
+| Android secondary CTA | `Fetch now` | `Buscar agora` |
+
+#### 5.24.5 Mockups Auditados (`v1.3.0`)
+- Desktop Companion — Quick Tunnel ativo com chip `Auto-Sync` + drawer `Avançado` expandido (`Sincronizado às 14:32`):
+  - [`mockups/mockup-v130-companion-autosync-dark.png`](mockups/mockup-v130-companion-autosync-dark.png)
+  - [`mockups/mockup-v130-companion-autosync-light.png`](mockups/mockup-v130-companion-autosync-light.png)
+- Android `ACESSO FORA DE CASA (TÚNEL)` — Chip `Auto-Sync ativo` + estado `Buscando link novo…` + `Buscar agora` ao lado da recuperação manual:
+  - [`mockups/mockup-v130-android-autosync-dark.png`](mockups/mockup-v130-android-autosync-dark.png)
+  - [`mockups/mockup-v130-android-autosync-light.png`](mockups/mockup-v130-android-autosync-light.png)
+
 ---
 
 ## 6. Matriz de Verificação Rápida para Implementação

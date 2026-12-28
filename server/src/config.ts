@@ -14,6 +14,14 @@ export interface TunnelConfig {
   token?: string | null;
 }
 
+export interface AutoSyncConfig {
+  enabled: boolean;
+  workerUrl: string | null;
+  writeSecret: string | null;
+  syncId: string | null;
+  syncKey: string | null;
+}
+
 const RESERVED_LOCAL_SUFFIXES = ['.local', '.lan', '.internal', '.home.arpa', '.localhost'];
 
 /**
@@ -268,6 +276,8 @@ export interface Config {
   auth: { mode: 'open' };
   /** Cloudflare Tunnel for off-LAN access (disabled by default; Quick or Named mode). */
   tunnel: TunnelConfig;
+  /** Optional E2E encrypted Quick Tunnel URL Auto-Sync via self-hosted Cloudflare Worker. */
+  autoSync?: AutoSyncConfig;
   screen: {
     encoder: 'auto' | 'h264_mf' | 'libx264';
     bitrateKbps: number;
@@ -331,6 +341,13 @@ const defaults: Config = {
     hostname: null,
     token: null,
   },
+  autoSync: {
+    enabled: false,
+    workerUrl: null,
+    writeSecret: null,
+    syncId: null,
+    syncKey: null,
+  },
   screen: {
     encoder: 'auto',
     bitrateKbps: 4000,
@@ -363,6 +380,11 @@ export function loadConfig(dir: string): Config {
     ...userOverrides,
     auth: { ...defaults.auth, ...(localOverrides.auth ?? {}), ...(userOverrides.auth ?? {}) },
     tunnel: { ...defaults.tunnel, ...(localOverrides.tunnel ?? {}), ...(userOverrides.tunnel ?? {}) },
+    autoSync: {
+      ...(defaults.autoSync as AutoSyncConfig),
+      ...(localOverrides.autoSync ?? {}),
+      ...(userOverrides.autoSync ?? {}),
+    },
     screen: { ...defaults.screen, ...(localOverrides.screen ?? {}), ...(userOverrides.screen ?? {}) },
   };
 
@@ -386,6 +408,41 @@ export function loadConfig(dir: string): Config {
     }
   }
 
+  const autoSync = cfg.autoSync ?? {
+    enabled: false,
+    workerUrl: null,
+    writeSecret: null,
+    syncId: null,
+    syncKey: null,
+  };
+  autoSync.workerUrl = autoSync.workerUrl ? normalizePublicTunnelHostname(autoSync.workerUrl) : null;
+  autoSync.writeSecret = typeof autoSync.writeSecret === 'string' && autoSync.writeSecret.trim().length > 0
+    ? autoSync.writeSecret.trim()
+    : null;
+  autoSync.syncId = typeof autoSync.syncId === 'string' && /^[a-f0-9]{32,64}$/.test(autoSync.syncId.trim())
+    ? autoSync.syncId.trim()
+    : null;
+  autoSync.syncKey = typeof autoSync.syncKey === 'string' && autoSync.syncKey.trim().length > 0
+    ? autoSync.syncKey.trim()
+    : null;
+
+  const envAutoSyncUrl = (process.env.NUVIO_AUTOSYNC_URL ?? '').trim();
+  if (envAutoSyncUrl.length > 0) {
+    const normalizedEnvUrl = normalizePublicTunnelHostname(envAutoSyncUrl);
+    if (normalizedEnvUrl) {
+      autoSync.workerUrl = normalizedEnvUrl;
+      autoSync.enabled = true;
+    } else {
+      warn('config: ignoring invalid NUVIO_AUTOSYNC_URL override');
+    }
+  }
+  const envAutoSyncSecret = (process.env.NUVIO_AUTOSYNC_SECRET ?? '').trim();
+  if (envAutoSyncSecret.length > 0) {
+    autoSync.writeSecret = envAutoSyncSecret;
+  }
+  autoSync.enabled = Boolean(autoSync.enabled && autoSync.workerUrl);
+  cfg.autoSync = autoSync;
+
   if (cfg.nuvioLogPath === null) cfg.nuvioLogPath = defaultLogPath();
   return cfg;
 }
@@ -394,6 +451,13 @@ export function loadConfig(dir: string): Config {
 export function saveUserConfig(patch: {
   nuvioExePath?: string | null;
   tunnel?: { enabled?: boolean; mode?: TunnelMode; hostname?: string | null; token?: string | null };
+  autoSync?: {
+    enabled?: boolean;
+    workerUrl?: string | null;
+    writeSecret?: string | null;
+    syncId?: string | null;
+    syncKey?: string | null;
+  };
 }): void {
   const dir = userConfigDir();
   if (!fs.existsSync(dir)) {
@@ -420,10 +484,40 @@ export function saveUserConfig(patch: {
       token: nextToken,
     };
   }
+  let nextAutoSync: AutoSyncConfig | undefined;
+  if (patch.autoSync !== undefined) {
+    const currentAutoSync: AutoSyncConfig = current.autoSync ?? {
+      enabled: false,
+      workerUrl: null,
+      writeSecret: null,
+      syncId: null,
+      syncKey: null,
+    };
+    const nextWorkerUrl = patch.autoSync.workerUrl === undefined
+      ? (currentAutoSync.workerUrl ? normalizePublicTunnelHostname(currentAutoSync.workerUrl) : null)
+      : (patch.autoSync.workerUrl ? normalizePublicTunnelHostname(patch.autoSync.workerUrl) : null);
+    const nextWriteSecret = patch.autoSync.writeSecret === undefined
+      ? (typeof currentAutoSync.writeSecret === 'string' && currentAutoSync.writeSecret.trim() ? currentAutoSync.writeSecret.trim() : null)
+      : (typeof patch.autoSync.writeSecret === 'string' && patch.autoSync.writeSecret.trim() ? patch.autoSync.writeSecret.trim() : null);
+    const nextSyncId = patch.autoSync.syncId === undefined
+      ? (typeof currentAutoSync.syncId === 'string' && /^[a-f0-9]{32,64}$/.test(currentAutoSync.syncId.trim()) ? currentAutoSync.syncId.trim() : null)
+      : (typeof patch.autoSync.syncId === 'string' && /^[a-f0-9]{32,64}$/.test(patch.autoSync.syncId.trim()) ? patch.autoSync.syncId.trim() : null);
+    const nextSyncKey = patch.autoSync.syncKey === undefined
+      ? (typeof currentAutoSync.syncKey === 'string' && currentAutoSync.syncKey.trim() ? currentAutoSync.syncKey.trim() : null)
+      : (typeof patch.autoSync.syncKey === 'string' && patch.autoSync.syncKey.trim() ? patch.autoSync.syncKey.trim() : null);
+    nextAutoSync = {
+      enabled: Boolean(patch.autoSync.enabled ?? currentAutoSync.enabled ?? false) && Boolean(nextWorkerUrl),
+      workerUrl: nextWorkerUrl,
+      writeSecret: nextWriteSecret,
+      syncId: nextSyncId,
+      syncKey: nextSyncKey,
+    };
+  }
   const next: Partial<Config> = {
     ...current,
     ...(patch.nuvioExePath !== undefined ? { nuvioExePath: patch.nuvioExePath } : {}),
     ...(nextTunnel !== undefined ? { tunnel: nextTunnel } : {}),
+    ...(nextAutoSync !== undefined ? { autoSync: nextAutoSync } : {}),
   };
   fs.writeFileSync(file, JSON.stringify(next, null, 2), 'utf8');
 }

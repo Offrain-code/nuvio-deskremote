@@ -3,6 +3,12 @@ package com.nuvio.remote.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.remote.connection.AutoSyncUiState
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.TunnelUrlValidation
@@ -45,6 +52,7 @@ import com.nuvio.remote.ui.components.NuvioText
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioColorScheme
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
@@ -57,11 +65,15 @@ internal fun RemoteAccessSectionBody(
     tunnelError: String?,
     connState: ConnState,
     isTunnelActive: Boolean,
+    autoSyncEnabled: Boolean = false,
+    autoSyncState: AutoSyncUiState = AutoSyncUiState.Idle,
+    onFetchAutoSync: () -> Unit = {},
     onConnectRemote: (String) -> TunnelUrlValidation,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
+    val reducedMotion = LocalReducedMotion.current
     var copiedNotice by remember(tunnelUrl) { mutableStateOf(false) }
     var remoteUrlInput by remember { mutableStateOf(tunnelUrl.orEmpty()) }
     var isEditingRemoteUrl by remember { mutableStateOf(false) }
@@ -91,14 +103,12 @@ internal fun RemoteAccessSectionBody(
         isTunnelActive = isTunnelActive,
         copiedNotice = copiedNotice,
         isEditedOrNew = isEditedOrNew,
+        autoSyncState = autoSyncState,
     )
+    val showFetchNowButton = shouldShowAutoSyncFetchButton(autoSyncEnabled, autoSyncState, isTunnelActive, connState)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        NuvioText(
-            text = l10n("REMOTE ACCESS (TUNNEL)", "ACESSO FORA DE CASA (TÚNEL)"),
-            style = NuvioTypography.SectionMicroTitle,
-            color = scheme.textMuted,
-        )
+        RemoteAccessHeaderRow(autoSyncEnabled = autoSyncEnabled, scheme = scheme)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -123,6 +133,13 @@ internal fun RemoteAccessSectionBody(
             color = visual.detailColor,
             maxLines = 3,
         )
+        if (autoSyncState is AutoSyncUiState.Fetching) {
+            AutoSyncProgressBar(
+                accentColor = scheme.statusWarning,
+                trackColor = scheme.contentCellSurface,
+                reducedMotion = reducedMotion,
+            )
+        }
         RemoteUrlInputRow(
             value = remoteUrlInput,
             hasError = inlineValidationError != null,
@@ -141,6 +158,16 @@ internal fun RemoteAccessSectionBody(
                 }
             },
         )
+        if (autoSyncEnabled) {
+            NuvioText(
+                text = l10n(
+                    "Keys synced from PC. You can also paste a link manually above.",
+                    "Chaves sincronizadas pelo PC. Você também pode colar um link manualmente acima.",
+                ),
+                style = NuvioTypography.KeyShortcutBadge,
+                color = scheme.textMuted,
+            )
+        }
         inlineValidationError?.let { error ->
             NuvioText(
                 text = remoteValidationErrorMessage(error),
@@ -153,6 +180,12 @@ internal fun RemoteAccessSectionBody(
             hasSavedTunnel = hasTunnel,
             hasDraftText = remoteUrlInput.isNotBlank(),
             copiedNotice = copiedNotice,
+            showFetchNow = showFetchNowButton,
+            isFetchingAutoSync = autoSyncState is AutoSyncUiState.Fetching,
+            onFetchAutoSync = {
+                if (hapticsEnabled) Haptics.action(context)
+                onFetchAutoSync()
+            },
             onPrimaryClick = {
                 val validation = EndpointUrlResolver.validateTunnelUrl(remoteUrlInput)
                 if (validation is TunnelUrlValidation.Valid) {
@@ -266,12 +299,98 @@ private fun RemoteUrlInputRow(value: String, hasError: Boolean, onValueChange: (
     }
 }
 
+private fun shouldShowAutoSyncFetchButton(
+    autoSyncEnabled: Boolean,
+    autoSyncState: AutoSyncUiState,
+    isTunnelActive: Boolean,
+    connState: ConnState,
+): Boolean = autoSyncEnabled && (
+    autoSyncState is AutoSyncUiState.Failed ||
+        autoSyncState is AutoSyncUiState.Fetching ||
+        (isTunnelActive && connState is ConnState.Failed)
+    )
+
+@Composable
+private fun RemoteAccessHeaderRow(autoSyncEnabled: Boolean, scheme: NuvioColorScheme) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NuvioText(
+            text = l10n("REMOTE ACCESS (TUNNEL)", "ACESSO FORA DE CASA (TÚNEL)"),
+            style = NuvioTypography.SectionMicroTitle,
+            color = scheme.textMuted,
+        )
+        if (autoSyncEnabled) {
+            AutoSyncProvisionedChip(scheme = scheme)
+        }
+    }
+}
+
+@Composable
+private fun AutoSyncProvisionedChip(scheme: NuvioColorScheme) {
+    val shape = RoundedCornerShape(NuvioRadius.sm)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(scheme.contentCellSurface)
+            .border(1.dp, scheme.statusOnlineOnCell.copy(alpha = 0.45f), shape)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        NuvioText(
+            text = l10n("Auto-Sync on", "Auto-Sync ativo"),
+            style = NuvioTypography.KeyShortcutBadge,
+            color = scheme.statusOnlineOnCell,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun AutoSyncProgressBar(accentColor: Color, trackColor: Color, reducedMotion: Boolean) {
+    val fraction = if (reducedMotion) {
+        0.55f
+    } else {
+        val transition = rememberInfiniteTransition(label = "autoSyncProgress")
+        val animated by transition.animateFloat(
+            initialValue = 0.18f,
+            targetValue = 0.92f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "autoSyncProgressFraction",
+        )
+        animated
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(trackColor),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(accentColor),
+        )
+    }
+}
+
 @Composable
 private fun RemoteAccessActionsRow(
     primaryLabel: String,
     hasSavedTunnel: Boolean,
     hasDraftText: Boolean,
     copiedNotice: Boolean,
+    showFetchNow: Boolean,
+    isFetchingAutoSync: Boolean,
+    onFetchAutoSync: () -> Unit,
     onPrimaryClick: () -> Unit,
     onCopyClick: () -> Unit,
     onClearClick: () -> Unit,
@@ -289,7 +408,20 @@ private fun RemoteAccessActionsRow(
                 .weight(1.35f)
                 .defaultMinSize(minHeight = 48.dp),
         )
-        if (hasSavedTunnel) {
+        if (showFetchNow) {
+            SettingsButton(
+                label = if (isFetchingAutoSync) {
+                    l10n("Updating…", "Atualizando…")
+                } else {
+                    l10n("Fetch now", "Buscar agora")
+                },
+                highlighted = false,
+                onClick = { if (!isFetchingAutoSync) onFetchAutoSync() },
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 48.dp),
+            )
+        } else if (hasSavedTunnel) {
             SettingsButton(
                 label = if (copiedNotice) l10n("Copied", "Copiado") else l10n("Copy link", "Copiar link"),
                 highlighted = false,
@@ -399,7 +531,11 @@ private fun resolveRemoteAccessDotColor(
     tunnelStatus: String,
     connState: ConnState,
     isTunnelActive: Boolean,
+    autoSyncState: AutoSyncUiState,
 ): Color = when {
+    autoSyncState is AutoSyncUiState.Fetching -> scheme.statusWarning
+    autoSyncState is AutoSyncUiState.Failed -> scheme.statusErrorOnCell
+    autoSyncState is AutoSyncUiState.Updated -> scheme.statusOnlineOnCell
     isTunnelActive && connState is ConnState.Connected -> scheme.statusOnlineOnCell
     isTunnelActive && connState is ConnState.Connecting -> scheme.statusWarning
     isTunnelActive && connState is ConnState.Failed -> scheme.statusErrorOnCell
@@ -416,7 +552,20 @@ private fun resolveRemoteAccessHeadlineText(
     connState: ConnState,
     hasTunnel: Boolean,
     tunnelStatus: String,
+    autoSyncState: AutoSyncUiState,
 ): String = when {
+    autoSyncState is AutoSyncUiState.Fetching -> l10n(
+        "Fetching new link…",
+        "Buscando link novo…",
+    )
+    autoSyncState is AutoSyncUiState.Failed -> l10n(
+        "Could not fetch a new link automatically",
+        "Não foi possível buscar o novo link automaticamente",
+    )
+    autoSyncState is AutoSyncUiState.Updated -> l10n(
+        "Link updated automatically",
+        "Link atualizado automaticamente",
+    )
     isTunnelActive && connState is ConnState.Connected -> l10n(
         "Connected via remote tunnel",
         "Conectado fora de casa",
@@ -439,19 +588,39 @@ private fun resolveRemoteAccessDetailText(
     hasTunnel: Boolean,
     tunnelStatus: String,
     tunnelError: String?,
-): String = if (failed) {
-    l10n(
+    autoSyncState: AutoSyncUiState,
+): String = when {
+    autoSyncState is AutoSyncUiState.Fetching -> l10n(
+        "The saved link did not respond. Automatically fetching the new encrypted address from your PC.",
+        "O link salvo não respondeu. Buscando automaticamente o novo endereço cifrado do computador.",
+    )
+    autoSyncState is AutoSyncUiState.Failed -> l10n(
+        "Check your internet connection and tap Fetch now, or paste the new link manually below.",
+        "Verifique sua internet e toque em Buscar agora, ou cole o novo link manualmente abaixo.",
+    )
+    autoSyncState is AutoSyncUiState.Updated -> l10n(
+        "Reconnecting to your PC with the updated remote link.",
+        "Reconectando ao computador com o novo endereço remoto.",
+    )
+    failed -> l10n(
         "The PC's temporary link may have expired or changed after a restart. " +
             "Open Companion on your PC and paste the new address below.",
         "O link temporário do computador pode ter expirado ou mudado após reiniciar. " +
             "Abra o Companion no PC e cole o novo endereço abaixo.",
     )
-} else {
-    remoteAccessDetail(copiedNotice, hasTunnel, tunnelStatus, tunnelError)
+    else -> remoteAccessDetail(copiedNotice, hasTunnel, tunnelStatus, tunnelError)
 }
 
-private fun isRemoteStatusEmphasized(hasTunnel: Boolean, tunnelStatus: String, failed: Boolean): Boolean =
-    hasTunnel || failed || tunnelStatus == "error" || tunnelStatus == "reconnecting"
+private fun isRemoteStatusEmphasized(
+    hasTunnel: Boolean,
+    tunnelStatus: String,
+    failed: Boolean,
+    autoSyncState: AutoSyncUiState,
+): Boolean = hasTunnel ||
+    failed ||
+    tunnelStatus == "error" ||
+    tunnelStatus == "reconnecting" ||
+    autoSyncState !is AutoSyncUiState.Idle
 
 @Composable
 private fun resolveRemoteAccessVisualState(
@@ -463,20 +632,35 @@ private fun resolveRemoteAccessVisualState(
     isTunnelActive: Boolean,
     copiedNotice: Boolean,
     isEditedOrNew: Boolean,
+    autoSyncState: AutoSyncUiState,
 ): RemoteAccessVisualState {
-    val dotColor = resolveRemoteAccessDotColor(scheme, hasTunnel, tunnelStatus, connState, isTunnelActive)
+    val dotColor = resolveRemoteAccessDotColor(
+        scheme = scheme,
+        hasTunnel = hasTunnel,
+        tunnelStatus = tunnelStatus,
+        connState = connState,
+        isTunnelActive = isTunnelActive,
+        autoSyncState = autoSyncState,
+    )
     val failed = isTunnelActive && connState is ConnState.Failed
     val connecting = isTunnelActive && connState is ConnState.Connecting
-    val headline = resolveRemoteAccessHeadlineText(isTunnelActive, connState, hasTunnel, tunnelStatus)
-    val detail = resolveRemoteAccessDetailText(failed, copiedNotice, hasTunnel, tunnelStatus, tunnelError)
-    val headlineColor = if (isRemoteStatusEmphasized(hasTunnel, tunnelStatus, failed)) {
+    val headline = resolveRemoteAccessHeadlineText(isTunnelActive, connState, hasTunnel, tunnelStatus, autoSyncState)
+    val detail = resolveRemoteAccessDetailText(
+        failed = failed,
+        copiedNotice = copiedNotice,
+        hasTunnel = hasTunnel,
+        tunnelStatus = tunnelStatus,
+        tunnelError = tunnelError,
+        autoSyncState = autoSyncState,
+    )
+    val headlineColor = if (isRemoteStatusEmphasized(hasTunnel, tunnelStatus, failed, autoSyncState)) {
         dotColor
     } else {
         scheme.textSecondary
     }
     val detailColor = when {
-        failed -> scheme.statusErrorOnCell
-        copiedNotice -> scheme.statusOnlineOnCell
+        autoSyncState is AutoSyncUiState.Failed || failed -> scheme.statusErrorOnCell
+        autoSyncState is AutoSyncUiState.Updated || copiedNotice -> scheme.statusOnlineOnCell
         else -> scheme.textMuted
     }
     val connectLabel = when {

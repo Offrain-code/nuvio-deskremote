@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.nuvio.remote.connection.AutoSyncHooks
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.NuvioBridgeStatus
@@ -191,6 +192,10 @@ class MainActivity : ComponentActivity() {
             expectedServerIdProvider = { pairing.savedServerId },
             onServerHostnameDiscovered = { name -> pairing.updateActiveProfileMeta(hostname = name) },
             onSwitchedToLan = { lanHost -> pairing.savedHost = lanHost },
+            autoSyncHooks = AutoSyncHooks(
+                configProvider = { pairing.activeAutoSync },
+                onConfigUpdated = { config -> pairing.activeAutoSync = config },
+            ),
         )
         conn.setPreferredLanHost(appPrefs.savedLanHost)
         controller = ScreenStreamController(conn)

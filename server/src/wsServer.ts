@@ -6,7 +6,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { spawn } from 'child_process';
 import * as ws from 'ws';
-import { Config, normalizePublicTunnelHostname, resolveIceServersAsync, saveUserConfig, type TunnelMode } from './config';
+import { Config, normalizePublicTunnelHostname, resolveIceServersAsync, saveUserConfig, type AutoSyncConfig, type TunnelMode } from './config';
+import { AutoSyncManager, generateAutoSyncCredentials } from './autoSync';
 import { error, info, warn } from './logger';
 import { ClientMessage, ServerMessage, parseClientMessage, ScreenName } from './protocol';
 import { ScreenStateMachine } from './state';
@@ -149,6 +150,7 @@ export class CompanionServer {
   private bridge: NuvioBridge | null;
   private tunnel: TunnelManager | null = null;
   private tunnelEnabled = false;
+  private autoSync: AutoSyncManager;
   private sockets: Set<SocketWithMeta> = new Set();
   private servers: ws.WebSocketServer[] = [];
   private httpServers: http.Server[] = [];
@@ -171,6 +173,7 @@ export class CompanionServer {
     tokenStore?: TokenStore;
     pinManager?: PinManager;
     localIpcToken?: string;
+    autoSyncFetch?: typeof fetch;
   }) {
     this.cfg = deps.cfg;
     this.state = deps.state;
@@ -183,6 +186,9 @@ export class CompanionServer {
     this.castMuxer = deps.castMuxer ?? deps.castManager?.muxer ?? null;
     this.logtail = deps.logtail;
     this.bridge = deps.bridge ?? null;
+    this.autoSync = new AutoSyncManager(this.cfg.autoSync, {
+      ...(deps.autoSyncFetch ? { fetchImpl: deps.autoSyncFetch } : {}),
+    });
   }
 
   /** Starts WebSocket, UDP Discovery, optional Tunnel, and HTTP Pairing listeners; returns URLs for clients. */
@@ -774,6 +780,45 @@ export class CompanionServer {
       return;
     }
 
+    if (req.method === 'POST' && (req.url === '/api/v1/auto-sync/sync' || req.url === '/api/v1/local/auto-sync/sync')) {
+      if (!this.hasValidLocalIpcAccess(req, rawSocketAddr)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'LOOPBACK_ONLY', message: 'Auto-Sync trigger is restricted to the local Desktop Companion.' }));
+        return;
+      }
+      void (async () => {
+        if (!this.autoSync.isConfigured()) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            ok: false,
+            error: 'invalid_url',
+            ...this.buildAutoSyncStatusResponse(),
+          }));
+          return;
+        }
+        const tunnelUrl = this.tunnel?.getMode() === 'quick' && this.tunnel?.getStatus() === 'active'
+          ? this.tunnel.getUrl()
+          : null;
+        if (!tunnelUrl) {
+          res.writeHead(409, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            ok: false,
+            error: 'tunnel_not_active',
+            ...this.buildAutoSyncStatusResponse(),
+          }));
+          return;
+        }
+        const result = await this.autoSync.publish(tunnelUrl, getServerId(), { force: true });
+        res.writeHead(result.ok ? 200 : 502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          ok: result.ok,
+          error: result.error,
+          ...this.buildAutoSyncStatusResponse(),
+        }));
+      })();
+      return;
+    }
+
     // Local endpoints exclusively for the native desktop UI (STRICTLY loopback + local Host + IPC token)
     if (req.url?.startsWith('/api/v1/local/')) {
       if (!this.hasValidLocalIpcAccess(req, rawSocketAddr)) {
@@ -825,10 +870,20 @@ export class CompanionServer {
             tunnel_hostname?: string | null;
             tunnel_token?: string | null;
             tunnel_retry?: boolean;
+            auto_sync_worker_url?: string | null;
+            auto_sync_write_secret?: string | null;
+            auto_sync_clear?: boolean;
           };
           const patch: {
             nuvioExePath?: string | null;
             tunnel?: { enabled?: boolean; mode?: TunnelMode; hostname?: string | null; token?: string | null };
+            autoSync?: {
+              enabled?: boolean;
+              workerUrl?: string | null;
+              writeSecret?: string | null;
+              syncId?: string | null;
+              syncKey?: string | null;
+            };
           } = {};
           if (parsed.nuvio_exe_path !== undefined) {
             const check = validateNuvioExePath(parsed.nuvio_exe_path);
@@ -927,6 +982,83 @@ export class CompanionServer {
             this.injector.setNuvioExePath(this.cfg.nuvioExePath);
           }
 
+          let autoSyncChanged = false;
+          let autoSyncShouldDeleteRemote = false;
+          const hasAutoSyncField =
+            parsed.auto_sync_clear === true ||
+            parsed.auto_sync_worker_url !== undefined ||
+            parsed.auto_sync_write_secret !== undefined;
+
+          if (hasAutoSyncField) {
+            if (parsed.auto_sync_clear === true) {
+              autoSyncShouldDeleteRemote = this.autoSync.isConfigured();
+              const clearedCfg: AutoSyncConfig = {
+                enabled: false,
+                workerUrl: null,
+                writeSecret: null,
+                syncId: null,
+                syncKey: null,
+              };
+              patch.autoSync = clearedCfg;
+              this.cfg.autoSync = clearedCfg;
+              autoSyncChanged = true;
+            } else {
+              const currentAuto: AutoSyncConfig = this.cfg.autoSync ?? {
+                enabled: false,
+                workerUrl: null,
+                writeSecret: null,
+                syncId: null,
+                syncKey: null,
+              };
+              let nextWorkerUrl: string | null = currentAuto.workerUrl;
+              if (parsed.auto_sync_worker_url !== undefined) {
+                if (parsed.auto_sync_worker_url === null || String(parsed.auto_sync_worker_url).trim() === '') {
+                  nextWorkerUrl = null;
+                } else {
+                  const normalizedUrl = normalizePublicTunnelHostname(String(parsed.auto_sync_worker_url));
+                  if (!normalizedUrl) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({
+                      error: 'INVALID_AUTOSYNC_URL',
+                      message: 'Invalid Worker URL. Use a valid public https:// address.',
+                    }));
+                    return;
+                  }
+                  nextWorkerUrl = normalizedUrl;
+                }
+              }
+
+              let nextWriteSecret: string | null = currentAuto.writeSecret;
+              if (parsed.auto_sync_write_secret !== undefined) {
+                if (parsed.auto_sync_write_secret === null || String(parsed.auto_sync_write_secret).trim() === '') {
+                  nextWriteSecret = null;
+                } else {
+                  nextWriteSecret = String(parsed.auto_sync_write_secret).trim();
+                }
+              }
+
+              let nextSyncId = currentAuto.syncId;
+              let nextSyncKey = currentAuto.syncKey;
+              if (nextWorkerUrl && (!nextSyncId || !nextSyncKey)) {
+                const creds = generateAutoSyncCredentials();
+                nextSyncId = creds.syncId;
+                nextSyncKey = creds.syncKey;
+              }
+
+              const nextEnabled = Boolean(nextWorkerUrl && nextSyncId && nextSyncKey);
+              const nextAutoCfg: AutoSyncConfig = {
+                enabled: nextEnabled,
+                workerUrl: nextWorkerUrl,
+                writeSecret: nextWriteSecret,
+                syncId: nextSyncId,
+                syncKey: nextSyncKey,
+              };
+              patch.autoSync = nextAutoCfg;
+              this.cfg.autoSync = nextAutoCfg;
+              autoSyncChanged = true;
+            }
+          }
+
           if (patch.tunnel) {
             const wantEnabled = patch.tunnel.enabled ?? this.tunnelEnabled;
             if (!wantEnabled) {
@@ -939,6 +1071,24 @@ export class CompanionServer {
           }
 
           saveUserConfig(patch);
+
+          if (autoSyncChanged) {
+            if (autoSyncShouldDeleteRemote) {
+              void this.autoSync.clearRemote();
+            }
+            this.autoSync.updateConfig(this.cfg.autoSync);
+            this.broadcastAuthed({
+              type: 'auto_sync',
+              autoSync: this.autoSync.getWelcomePayload(),
+            });
+            const activeQuickUrl = this.tunnel?.getMode() === 'quick' && this.tunnel?.getStatus() === 'active'
+              ? this.tunnel.getUrl()
+              : null;
+            if (this.autoSync.isConfigured() && activeQuickUrl) {
+              void this.autoSync.publish(activeQuickUrl, getServerId());
+            }
+          }
+
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({
             nuvio_exe_path: this.cfg.nuvioExePath,
@@ -1260,6 +1410,19 @@ export class CompanionServer {
     return false;
   }
 
+  private buildAutoSyncStatusResponse() {
+    const snap = this.autoSync.getSnapshot();
+    const cfg = this.autoSync.getConfig();
+    return {
+      auto_sync_enabled: snap.enabled,
+      auto_sync_worker_url: cfg.workerUrl,
+      auto_sync_has_secret: Boolean(cfg.writeSecret),
+      auto_sync_status: snap.status,
+      auto_sync_last_synced_at: snap.lastSyncedAt,
+      auto_sync_error: snap.error,
+    };
+  }
+
   private buildTunnelStatusResponse() {
     const mode: TunnelMode = this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick';
     return {
@@ -1270,6 +1433,7 @@ export class CompanionServer {
       tunnel_mode: mode,
       tunnel_hostname: this.cfg.tunnel?.hostname ?? null,
       tunnel_has_token: Boolean(this.cfg.tunnel?.token && this.cfg.tunnel.token.trim().length > 0),
+      ...this.buildAutoSyncStatusResponse(),
     };
   }
 
@@ -1288,6 +1452,9 @@ export class CompanionServer {
           error: snap.error,
           mode: snap.mode,
         });
+        if (snap.status === 'active' && snap.mode === 'quick' && snap.url && this.autoSync.isConfigured()) {
+          void this.autoSync.publish(snap.url, getServerId());
+        }
       },
       {
         mode,
@@ -1706,6 +1873,7 @@ export class CompanionServer {
           tunnelStatus: this.tunnel ? this.tunnel.getStatus() : 'off',
           tunnelError: this.tunnel?.getError() ?? null,
           tunnelMode: this.tunnel?.getMode() ?? (this.cfg.tunnel?.mode === 'named' ? 'named' : 'quick'),
+          autoSync: this.autoSync.getWelcomePayload(),
           iceServers,
         };
         this.reply(socket, msgOut);

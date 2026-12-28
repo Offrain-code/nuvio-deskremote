@@ -41,7 +41,7 @@
             aria-label="Check for updates"
           >
             <span id="updateDot" class="led led-online hidden"></span>
-            <span id="headerVersionLabel">v1.2.2</span>
+            <span id="headerVersionLabel">v1.3.0</span>
           </button>
           <div class="lang-switcher" role="group" aria-label="Language">
             <button id="btnLangEn" type="button" class="lang-btn" data-lang="en">EN</button>
@@ -128,6 +128,7 @@
             <div id="tunnelActiveBox" class="opaque-cell tunnel-box hidden">
               <div class="tunnel-head-row">
                 <span id="tunnelStateChip" class="chip chip-online hidden">Fixed</span>
+                <span id="tunnelAutoSyncChip" class="chip chip-accent hidden" data-i18n="autoSyncChip">Auto-Sync</span>
                 <span id="tunnelUrlText" class="mono-ellipsis">Starting Cloudflare tunnel…</span>
                 <button id="btnCopyTunnel" class="btn-translucent btn-sm" data-i18n="copyUrlBtn">Copy URL</button>
               </div>
@@ -226,9 +227,10 @@
 
         <div class="opaque-cell named-tunnel-panel">
           <div class="card-head">
-            <span class="mini-label named-tunnel-heading" data-i18n="namedTunnelHeading">
-              FIXED ADDRESS (NAMED TUNNEL)
+            <span id="tunnelPanelHeading" class="mini-label named-tunnel-heading" data-i18n="autoSyncHeading">
+              REMOTE TUNNEL &amp; E2E AUTO-SYNC
             </span>
+            <span id="autoSyncStatusBadge" class="chip chip-neutral tabular-meta">Disabled</span>
             <span id="namedTunnelSavedBadge" class="chip chip-neutral hidden" data-i18n="namedTokenSavedChip">
               Token saved
             </span>
@@ -241,6 +243,68 @@
             <button id="btnTunnelModeNamed" type="button" class="seg-btn" data-i18n="modeNamedBtn">
               Fixed address
             </button>
+          </div>
+
+          <div id="autoSyncFields" class="auto-sync-fields">
+            <p class="helper-text" data-i18n="autoSyncHelperCopy">
+              Optional: publish the temporary link with end-to-end encryption (AES-256-GCM) to your Cloudflare Worker.
+            </p>
+
+            <div class="field-group">
+              <label for="inputAutoSyncUrl" class="field-label" data-i18n="autoSyncUrlLabel">
+                Worker URL
+              </label>
+              <input
+                id="inputAutoSyncUrl"
+                type="url"
+                class="opaque-input mono-input"
+                placeholder="https://nuvio-sync.example.workers.dev"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="inputAutoSyncSecret" class="field-label" data-i18n="autoSyncSecretLabel">
+                Write secret (optional)
+              </label>
+              <div class="token-input-row">
+                <input
+                  id="inputAutoSyncSecret"
+                  type="password"
+                  class="opaque-input mono-input"
+                  placeholder="Optional Bearer write secret"
+                  autocomplete="new-password"
+                  spellcheck="false"
+                />
+                <button
+                  id="btnToggleAutoSyncSecretVis"
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  disabled
+                  data-i18n="showBtn"
+                >
+                  Show
+                </button>
+              </div>
+              <p class="helper-text" data-i18n="autoSyncSecretPrivacyNote">
+                Stored locally on this PC; never shown in logs.
+              </p>
+            </div>
+
+            <p id="autoSyncFeedback" class="named-tunnel-feedback hidden" role="status"></p>
+
+            <div class="auto-sync-actions">
+              <button id="btnSaveAutoSync" type="button" class="btn-translucent btn-sm" data-i18n="saveBtn">
+                Save
+              </button>
+              <button id="btnSyncNowAutoSync" type="button" class="btn-secondary btn-sm" disabled data-i18n="syncNowBtn">
+                Sync now
+              </button>
+              <button id="btnClearAutoSync" type="button" class="btn-secondary btn-sm" data-i18n="clearBtn">
+                Clear
+              </button>
+            </div>
           </div>
 
           <div id="namedTunnelFields" class="named-tunnel-fields hidden">

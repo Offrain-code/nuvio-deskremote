@@ -398,6 +398,10 @@ export type TunnelStatus = 'off' | 'downloading' | 'starting' | 'reconnecting' |
 
 export type TunnelMode = 'quick' | 'named';
 
+export type AutoSyncWelcomePayload =
+  | { enabled: false }
+  | { enabled: true; endpoint: string; syncId: string; syncKey: string };
+
 export interface IceServerEntry {
   urls: string[];
   username?: string;
@@ -405,8 +409,9 @@ export interface IceServerEntry {
 }
 
 export type ServerMessage =
-  | { type: 'welcome'; server: string; version: string; hostname?: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; tunnelMode?: TunnelMode; pairedToken?: string; iceServers?: IceServerEntry[] }
+  | { type: 'welcome'; server: string; version: string; hostname?: string; state: StateSnapshot; capabilities: string[]; monitors?: MonitorInfo[]; tunnelUrl?: string | null; tunnelStatus?: TunnelStatus; tunnelError?: string | null; tunnelMode?: TunnelMode; autoSync?: AutoSyncWelcomePayload; pairedToken?: string; iceServers?: IceServerEntry[] }
   | { type: 'tunnel'; url: string; status?: TunnelStatus; error?: string | null; mode?: TunnelMode }
+  | { type: 'auto_sync'; autoSync: AutoSyncWelcomePayload }
   | { type: 'pong'; clientTs?: number }
   | { type: 'clipboard_data'; text: string }
   | { type: 'error'; code: string; message: string; reply_to?: string }

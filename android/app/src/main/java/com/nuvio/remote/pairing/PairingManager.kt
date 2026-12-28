@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.nuvio.remote.connection.AutoSyncConfig
 import com.nuvio.remote.connection.EndpointUrlResolver
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -175,6 +176,27 @@ class PairingManager(context: Context) {
         )
         persistProfiles(SavedPcProfileCodec.upsert(savedProfiles(), updatedProfile), current.id)
     }
+
+    var activeAutoSync: AutoSyncConfig?
+        get() {
+            val profile = activeProfile() ?: return null
+            val endpoint = profile.autoSyncEndpoint?.trim().orEmpty()
+            val syncId = profile.autoSyncId?.trim().orEmpty()
+            val syncKey = profile.autoSyncKey?.trim().orEmpty()
+            if (endpoint.isEmpty() || syncId.isEmpty() || syncKey.isEmpty()) return null
+            return AutoSyncConfig(endpoint = endpoint, syncId = syncId, syncKey = syncKey)
+        }
+        set(config) {
+            val current = activeProfile() ?: return
+            val updatedProfile = current.copy(
+                autoSyncEndpoint = config?.endpoint?.trim()?.ifEmpty { null },
+                autoSyncId = config?.syncId?.trim()?.ifEmpty { null },
+                autoSyncKey = config?.syncKey?.trim()?.ifEmpty { null },
+                lastConnectedAtMs = System.currentTimeMillis(),
+            )
+            val updatedList = savedProfiles().map { if (it.id == current.id) updatedProfile else it }
+            persistProfiles(updatedList, current.id)
+        }
 
     private fun persistProfiles(profiles: List<SavedPcProfile>, activeId: String?) {
         prefs.edit()

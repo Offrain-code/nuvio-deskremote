@@ -1,12 +1,12 @@
 {
   "en": [
-    "Self-Healing Remote Tunnel (< 1 min): active /health probing with server_id verification now detects zombie cloudflared processes after internet drops, switches cleanly to Reconnecting status, and restarts with progressive backoff while suppressing false positives whenever a remote phone is actively connected.",
-    "Optional Fixed Address (Cloudflare Named Tunnel): 1-click Quick Tunnel stays the default, while users with a custom domain can configure a fixed Named Tunnel inside the Companion Advanced drawer (write-only TUNNEL_TOKEN via process env, never exposed in logs/API) with full LAN_ONLY enforcement on PIN, pairing, and /apk.",
-    "Manual Remote URL Recovery on Android: Settings -> Advanced connection now provides a dedicated Remote Access URL field with quick Paste, custom HTTPS/WSS domain support, inline validation, saved PC profile persistence, honest Reconnecting badges, and clear guidance if a temporary link rotates."
+    "Optional E2E Auto-Sync for Quick Tunnels: host your own free Cloudflare Worker + KV (zero-dependency template in worker/) so your PC automatically publishes its rotated Quick Tunnel URL encrypted end-to-end with AES-256-GCM while 1-click Quick Tunnel remains the default when disabled.",
+    "Zero-Config Off-LAN Recovery on Android: paired phones receive Auto-Sync credentials automatically over the authenticated WebSocket, store them encrypted in the saved PC profile, and automatically fetch and reconnect to the new tunnel URL if your PC or router restarts while you are away.",
+    "Companion & Android Auto-Sync UI: subtle Auto-Sync status chip and Advanced drawer controls (Worker URL, write-only secret, Sync now, Clear) on Desktop, plus an Auto-Sync active chip, honest progress indicator, and Check now action alongside manual URL recovery in Android Settings."
   ],
   "pt-BR": [
-    "Túnel Remoto com Auto-Recuperação (< 1 min): verificação ativa de /health validando server_id detecta processos zumbis do cloudflared após queda de internet, exibe o estado Reconectando e reinicia com backoff progressivo, sem falsos positivos enquanto houver celular ativo no túnel.",
-    "Endereço Fixo Opcional (Túnel Nomeado Cloudflare): o Quick Tunnel de 1 clique continua como padrão, e quem tem domínio próprio pode configurar um Túnel Nomeado no drawer Avançado do Companion (TUNNEL_TOKEN write-only via variável de ambiente, nunca exposto em logs/API), mantendo PIN, pareamento e /apk estritamente em LAN_ONLY.",
-    "Recuperação Manual de Link Remoto no Android: Ajustes -> Conexão avançada agora traz campo dedicado para colar ou atualizar a URL remota com botão Colar, suporte a domínio próprio HTTPS/WSS, validação inline, salvamento no perfil do PC, status Reconectando honesto e aviso claro quando o link temporário muda."
+    "Auto-Sync E2E Opcional para Quick Tunnels: publique seu próprio Cloudflare Worker + KV gratuito (template sem dependências em worker/) para o PC publicar automaticamente o link rotacionado do Quick Tunnel cifrado de ponta a ponta em AES-256-GCM, mantendo o Quick Tunnel de 1 clique intacto quando desativado.",
+    "Recuperação Automática Fora de Casa no Android: celulares pareados recebem as credenciais do Auto-Sync automaticamente pelo WebSocket autenticado, salvam criptografadas no perfil do PC e buscam/reconectam sozinhos ao novo link do túnel se o PC ou a internet reiniciar fora de casa.",
+    "UI de Auto-Sync no Companion e no Android: chip discreto de status e seção em Avançado no Desktop (URL do Worker, segredo write-only, Sincronizar agora, Limpar), além do chip Auto-Sync ativo, indicador honesto de progresso e botão Buscar agora ao lado da recuperação manual nos Ajustes do Android."
   ]
 }

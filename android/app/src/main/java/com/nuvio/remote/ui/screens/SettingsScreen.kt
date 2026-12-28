@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.remote.connection.AutoSyncUiState
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.NuvioBridgeStateHolder
@@ -117,6 +118,9 @@ fun SettingsScreen(
     tunnelStatus: String = "off",
     tunnelError: String? = null,
     isTunnelActive: Boolean = false,
+    autoSyncEnabled: Boolean = false,
+    autoSyncState: AutoSyncUiState = AutoSyncUiState.Idle,
+    onFetchAutoSync: () -> Unit = {},
     onConnect: (host: String, port: Int) -> Unit,
     onConnectRemoteTunnel: (url: String) -> TunnelUrlValidation = { url ->
         val validation = EndpointUrlResolver.validateTunnelUrl(url)
@@ -208,6 +212,7 @@ fun SettingsScreen(
                 tunnelStatus = tunnelStatus,
                 connState = connState,
                 isTunnelActive = isTunnelActive,
+                autoSyncState = autoSyncState,
                 onLinkNuvio = { qrScanTarget = "bridge" },
                 onOpenAdvanced = { advancedExpanded = true },
             )
@@ -303,6 +308,9 @@ fun SettingsScreen(
                 tunnelError = tunnelError,
                 connState = connState,
                 isTunnelActive = isTunnelActive,
+                autoSyncEnabled = autoSyncEnabled,
+                autoSyncState = autoSyncState,
+                onFetchAutoSync = onFetchAutoSync,
                 savedProfiles = savedProfiles,
                 activeProfileId = activeProfileId,
                 onConnectHost = {
@@ -680,6 +688,7 @@ private fun ConnectionsOverviewCard(
     tunnelStatus: String,
     connState: ConnState,
     isTunnelActive: Boolean,
+    autoSyncState: AutoSyncUiState,
     onLinkNuvio: () -> Unit,
     onOpenAdvanced: () -> Unit,
 ) {
@@ -692,6 +701,7 @@ private fun ConnectionsOverviewCard(
         connState = connState,
         hasTunnel = !tunnelUrl.isNullOrBlank(),
         tunnelStatus = tunnelStatus,
+        autoSyncState = autoSyncState,
         scheme = scheme,
         lang = lang,
     )
@@ -719,9 +729,12 @@ private fun resolveTunnelBadge(
     connState: ConnState,
     hasTunnel: Boolean,
     tunnelStatus: String,
+    autoSyncState: AutoSyncUiState,
     scheme: com.nuvio.remote.ui.theme.NuvioColorScheme,
     lang: ResolvedLanguage,
 ): Pair<String, Color> = when {
+    autoSyncState is AutoSyncUiState.Fetching ->
+        l10n(lang, "Updating…", "Atualizando…") to scheme.statusWarning
     isTunnelActive && connState is ConnState.Connected -> l10n(lang, "Active", "Ativo") to scheme.statusOnlineOnCell
     isTunnelActive && connState is ConnState.Connecting ->
         l10n(lang, "Reconnecting", "Reconectando") to scheme.statusWarning
@@ -1146,6 +1159,9 @@ private fun AdvancedConnectionDrawer(
     tunnelError: String?,
     connState: ConnState,
     isTunnelActive: Boolean,
+    autoSyncEnabled: Boolean,
+    autoSyncState: AutoSyncUiState,
+    onFetchAutoSync: () -> Unit,
     savedProfiles: List<SavedPcProfile>,
     activeProfileId: String?,
     onConnectHost: () -> Unit,
@@ -1308,6 +1324,9 @@ private fun AdvancedConnectionDrawer(
                     tunnelError = tunnelError,
                     connState = connState,
                     isTunnelActive = isTunnelActive,
+                    autoSyncEnabled = autoSyncEnabled,
+                    autoSyncState = autoSyncState,
+                    onFetchAutoSync = onFetchAutoSync,
                     onConnectRemote = onConnectRemote,
                 )
 

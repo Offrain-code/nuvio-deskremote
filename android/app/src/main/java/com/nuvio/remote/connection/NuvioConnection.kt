@@ -45,6 +45,8 @@ internal const val HEARTBEAT_IDLE_LAN_MS = 2_500L
 internal const val HEARTBEAT_TUNNEL_MS = 5_000L
 internal const val FOREGROUND_PROBE_TIMEOUT_MS = 1_500L
 internal const val LAN_RETURN_PROBE_TIMEOUT_MS = 1_200L
+internal const val AUTO_SYNC_COOLDOWN_MS = 15_000L
+internal const val AUTO_SYNC_MANUAL_DEBOUNCE_MS = 2_000L
 
 internal fun shouldSampleFrameLuma(prevElapsedMs: Long, nowElapsedMs: Long): Boolean =
     prevElapsedMs <= 0L || nowElapsedMs - prevElapsedMs >= FRAME_LUMA_SAMPLE_INTERVAL_MS
@@ -85,6 +87,12 @@ sealed interface ConnState {
     data class Failed(val reason: String) : ConnState
 }
 
+data class AutoSyncHooks(
+    val configProvider: () -> AutoSyncConfig? = { null },
+    val onConfigUpdated: (AutoSyncConfig?) -> Unit = {},
+    val client: AutoSyncClient = AutoSyncClient(),
+)
+
 class NuvioConnection(
     private val authProvider: () -> String = { "" },
     private val onTunnelUrlDiscovered: (String) -> Unit = {},
@@ -93,6 +101,7 @@ class NuvioConnection(
     private val expectedServerIdProvider: () -> String? = { null },
     private val onServerHostnameDiscovered: (String) -> Unit = {},
     private val onSwitchedToLan: (String) -> Unit = {},
+    private val autoSyncHooks: AutoSyncHooks = AutoSyncHooks(),
 ) {
     private val client = OkHttpClient.Builder()
         .socketFactory(TcpNoDelaySocketFactory())
@@ -142,6 +151,8 @@ class NuvioConnection(
     private var heartbeatJob: Job? = null
     private var foregroundProbeJob: Job? = null
     private var lanReturnProbeJob: Job? = null
+    private var autoSyncJob: Job? = null
+    private val lastAutoSyncAttemptAtMs = AtomicLong(0L)
 
     @Volatile
     private var udpSocket: java.net.DatagramSocket? = null
@@ -280,6 +291,14 @@ class NuvioConnection(
     /** Optional error code reported by the Companion tunnel manager (e.g. download_failed). */
     private val _tunnelError = MutableStateFlow<String?>(null)
     val tunnelError: StateFlow<String?> = _tunnelError
+
+    /** E2E Auto-Sync fetch lifecycle exposed to Settings/RemoteAccessSection. */
+    private val _autoSyncState = MutableStateFlow<AutoSyncUiState>(AutoSyncUiState.Idle)
+    val autoSyncState: StateFlow<AutoSyncUiState> = _autoSyncState
+
+    /** Whether the active PC profile has E2E Auto-Sync provisioned. */
+    private val _autoSyncEnabled = MutableStateFlow(autoSyncHooks.configProvider() != null)
+    val autoSyncEnabled: StateFlow<Boolean> = _autoSyncEnabled
 
     /** Whether live PC audio playback is enabled during Screen Share. */
     private val _screenAudioEnabled = MutableStateFlow(initialScreenAudioEnabled)
@@ -754,6 +773,9 @@ class NuvioConnection(
                         "O link temporário do computador pode ter expirado ou mudado após reiniciar. " +
                             "Abra o Companion no PC e cole o novo endereço em Ajustes.",
                     )
+                    if (autoSyncHooks.configProvider() != null) {
+                        triggerAutoSyncFetch(manual = false)
+                    }
                 }
                 if (autoReconnect) {
                     scheduleReconnect()
@@ -890,6 +912,7 @@ class NuvioConnection(
         reconnectJob?.cancel()
         heartbeatJob?.cancel()
         foregroundProbeJob?.cancel()
+        autoSyncJob?.cancel()
         socketGen.incrementAndGet()
         stopAudioTrack()
         _privateListeningState.value = PrivateListeningState.IDLE
@@ -1356,9 +1379,63 @@ class NuvioConnection(
         }
     }
 
+    /** Manually fetches the latest encrypted Quick Tunnel URL from the provisioned Worker and reconnects. */
+    fun fetchAutoSyncAndConnect() {
+        triggerAutoSyncFetch(manual = true)
+    }
+
+    private fun triggerAutoSyncFetch(manual: Boolean) {
+        val config = autoSyncHooks.configProvider() ?: run {
+            _autoSyncEnabled.value = false
+            return
+        }
+        _autoSyncEnabled.value = true
+        if (autoSyncJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        val prev = lastAutoSyncAttemptAtMs.get()
+        val minInterval = if (manual) AUTO_SYNC_MANUAL_DEBOUNCE_MS else AUTO_SYNC_COOLDOWN_MS
+        if (prev > 0L && now - prev < minInterval) return
+        lastAutoSyncAttemptAtMs.set(now)
+        _autoSyncState.value = AutoSyncUiState.Fetching
+        autoSyncJob = scope.launch {
+            when (val result = autoSyncHooks.client.fetchLatestTunnel(config, expectedServerIdProvider())) {
+                is AutoSyncResult.Success -> {
+                    val newUrl = result.payload.tunnelUrl
+                    _tunnelUrl.value = newUrl
+                    _tunnelError.value = null
+                    _tunnelStatus.value = "active"
+                    _autoSyncState.value = AutoSyncUiState.Updated(newUrl)
+                    onTunnelUrlDiscovered(newUrl)
+                    connect(newUrl, 443)
+                }
+                is AutoSyncResult.Failure -> {
+                    _autoSyncState.value = AutoSyncUiState.Failed(result.reason)
+                }
+            }
+        }
+    }
+
+    private fun handleAutoSyncUpdate(autoSyncObj: JSONObject?) {
+        if (autoSyncObj == null) return
+        if (!autoSyncObj.has("enabled")) return
+        val enabled = autoSyncObj.optBoolean("enabled", false)
+        if (!enabled) {
+            _autoSyncEnabled.value = false
+            _autoSyncState.value = AutoSyncUiState.Idle
+            autoSyncHooks.onConfigUpdated(null)
+            return
+        }
+        val parsed = AutoSyncClient.parseAutoSyncConfig(autoSyncObj) ?: return
+        _autoSyncEnabled.value = true
+        autoSyncHooks.onConfigUpdated(parsed)
+    }
+
     private fun handleWelcomeMessage(host: String, obj: JSONObject) {
         _lastError.value = null
         _connState.value = ConnState.Connected(host, obj.optString("version", "?"))
+        if (_autoSyncState.value is AutoSyncUiState.Failed) {
+            _autoSyncState.value = AutoSyncUiState.Idle
+        }
         obj.optString("hostname", "").trim().takeIf { it.isNotEmpty() }?.let {
             onServerHostnameDiscovered(it)
         }
@@ -1368,6 +1445,7 @@ class NuvioConnection(
             rawError = obj.optString("tunnelError", ""),
             clearWhenEmpty = false,
         )
+        handleAutoSyncUpdate(obj.optJSONObject("autoSync"))
         obj.optJSONArray("iceServers")?.let { arr ->
             _iceServers.value = parseIceServers(arr)
         }
@@ -1404,6 +1482,7 @@ class NuvioConnection(
                     clearWhenEmpty = true,
                 )
             }
+            "auto_sync" -> handleAutoSyncUpdate(obj.optJSONObject("autoSync") ?: obj)
             "pong" -> {
                 lastPongReceivedAt = System.currentTimeMillis()
                 val echoedTs = obj.optLong("clientTs", 0L)

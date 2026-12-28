@@ -166,6 +166,29 @@ const I18N = {
     namedClearedOk: 'Fixed address cleared.',
     namedInvalidInput: 'Enter a valid public https:// hostname and token.',
     namedSaveError: 'Could not save fixed address configuration.',
+    autoSyncChip: 'Auto-Sync',
+    autoSyncHeading: 'REMOTE TUNNEL & E2E AUTO-SYNC',
+    autoSyncHelperCopy:
+      'Optional: publish the temporary link with end-to-end encryption (AES-256-GCM) to your Cloudflare Worker.',
+    autoSyncStatusOff: 'Disabled',
+    autoSyncStatusSyncing: 'Syncing…',
+    autoSyncStatusSynced: (hhmm) => `Synced at ${hhmm}`,
+    autoSyncStatusError: 'Sync error',
+    autoSyncUrlLabel: 'Worker URL',
+    autoSyncUrlPlaceholder: 'https://nuvio-sync.example.workers.dev',
+    autoSyncSecretLabel: 'Write secret (optional)',
+    autoSyncSecretPlaceholder: 'Optional Bearer write secret',
+    autoSyncSecretSavedPlaceholder: 'Secret saved — leave blank to keep it',
+    autoSyncSecretPrivacyNote: 'Stored locally on this PC; never shown in logs.',
+    saveBtn: 'Save',
+    syncNowBtn: 'Sync now',
+    autoSyncSavedOk: 'Auto-Sync settings saved.',
+    autoSyncClearedOk: 'Auto-Sync cleared.',
+    autoSyncErrInvalidUrl: 'Invalid Worker URL. Use a valid https:// address.',
+    autoSyncErrUnauthorized: 'Write secret rejected (401). Check the secret configured in your Worker.',
+    autoSyncErrOffline: 'Could not reach the Worker. Check your internet connection and try again.',
+    autoSyncErrHttp: 'Worker returned an error while syncing. Check your deployment and try again.',
+    autoSyncErrNoTunnel: 'Start the Quick Tunnel first to sync its URL.',
     locale: 'en-US',
   },
   'pt-BR': {
@@ -299,6 +322,29 @@ const I18N = {
     namedClearedOk: 'Configuração de endereço fixo removida.',
     namedInvalidInput: 'Informe um hostname https:// público válido e um token.',
     namedSaveError: 'Não foi possível salvar a configuração de endereço fixo.',
+    autoSyncChip: 'Auto-Sync',
+    autoSyncHeading: 'TÚNEL REMOTO & AUTO-SYNC E2E',
+    autoSyncHelperCopy:
+      'Opcional: publique o link temporário cifrado ponta a ponta (AES-256-GCM) no seu Cloudflare Worker.',
+    autoSyncStatusOff: 'Desativado',
+    autoSyncStatusSyncing: 'Sincronizando…',
+    autoSyncStatusSynced: (hhmm) => `Sincronizado às ${hhmm}`,
+    autoSyncStatusError: 'Erro na sincronização',
+    autoSyncUrlLabel: 'URL do Worker',
+    autoSyncUrlPlaceholder: 'https://nuvio-sync.exemplo.workers.dev',
+    autoSyncSecretLabel: 'Segredo de escrita (opcional)',
+    autoSyncSecretPlaceholder: 'Segredo Bearer opcional',
+    autoSyncSecretSavedPlaceholder: 'Segredo salvo — deixe em branco para manter',
+    autoSyncSecretPrivacyNote: 'Armazenado localmente no PC; nunca exibido nos logs.',
+    saveBtn: 'Salvar',
+    syncNowBtn: 'Sincronizar agora',
+    autoSyncSavedOk: 'Configuração de Auto-Sync salva.',
+    autoSyncClearedOk: 'Auto-Sync limpo.',
+    autoSyncErrInvalidUrl: 'URL do Worker inválida. Use um endereço https:// válido.',
+    autoSyncErrUnauthorized: 'Segredo de escrita recusado (401). Confira o segredo configurado no Worker.',
+    autoSyncErrOffline: 'Não foi possível acessar o Worker. Verifique sua conexão com a internet e tente novamente.',
+    autoSyncErrHttp: 'O Worker retornou erro ao sincronizar. Verifique seu deploy e tente novamente.',
+    autoSyncErrNoTunnel: 'Inicie o Quick Tunnel primeiro para sincronizar a URL.',
     locale: 'pt-BR',
   },
 };
@@ -355,10 +401,21 @@ const els = {
   tunnelSubtitle: document.getElementById('tunnelSubtitle'),
   tunnelActiveBox: document.getElementById('tunnelActiveBox'),
   tunnelStateChip: document.getElementById('tunnelStateChip'),
+  tunnelAutoSyncChip: document.getElementById('tunnelAutoSyncChip'),
   tunnelUrlText: document.getElementById('tunnelUrlText'),
   btnCopyTunnel: document.getElementById('btnCopyTunnel'),
   autostartReminder: document.getElementById('autostartReminder'),
   btnEnableAutostartNow: document.getElementById('btnEnableAutostartNow'),
+  tunnelPanelHeading: document.getElementById('tunnelPanelHeading'),
+  autoSyncStatusBadge: document.getElementById('autoSyncStatusBadge'),
+  autoSyncFields: document.getElementById('autoSyncFields'),
+  inputAutoSyncUrl: document.getElementById('inputAutoSyncUrl'),
+  inputAutoSyncSecret: document.getElementById('inputAutoSyncSecret'),
+  btnToggleAutoSyncSecretVis: document.getElementById('btnToggleAutoSyncSecretVis'),
+  autoSyncFeedback: document.getElementById('autoSyncFeedback'),
+  btnSaveAutoSync: document.getElementById('btnSaveAutoSync'),
+  btnSyncNowAutoSync: document.getElementById('btnSyncNowAutoSync'),
+  btnClearAutoSync: document.getElementById('btnClearAutoSync'),
   btnTunnelModeQuick: document.getElementById('btnTunnelModeQuick'),
   btnTunnelModeNamed: document.getElementById('btnTunnelModeNamed'),
   namedTunnelFields: document.getElementById('namedTunnelFields'),
@@ -400,7 +457,7 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '1.2.2';
+let installedVersion = '1.3.0';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
 let dismissedVersionThisSession = null;
@@ -412,6 +469,13 @@ let lastQrPayload = '';
 let pinSecondsLeft = 0;
 let selectedTunnelMode = 'quick';
 let hasSavedTunnelToken = false;
+let hasSavedAutoSyncSecret = false;
+let autoSyncEnabled = false;
+let autoSyncStatus = 'disabled'; // 'disabled' | 'syncing' | 'synced' | 'error'
+let autoSyncLastSyncedAt = null;
+let autoSyncError = null;
+let autoSyncBusy = false;
+let autoSyncFeedbackState = null; // { kind: 'ok' | 'error', key: string } | null
 let autostartEnabled = false;
 let namedTunnelFeedbackState = null; // { kind: 'ok' | 'error', key: string } | null
 
@@ -584,13 +648,98 @@ function syncAutostartReminder() {
   els.autostartReminder.classList.toggle('hidden', !showReminder);
 }
 
+function formatSyncTime(epochMs) {
+  if (!epochMs || !Number.isFinite(Number(epochMs))) return '';
+  const dt = new Date(Number(epochMs));
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function autoSyncErrorKey(code) {
+  if (code === 'invalid_url' || code === 'INVALID_AUTOSYNC_URL') return 'autoSyncErrInvalidUrl';
+  if (code === 'unauthorized') return 'autoSyncErrUnauthorized';
+  if (code === 'network_error') return 'autoSyncErrOffline';
+  if (code === 'tunnel_not_active') return 'autoSyncErrNoTunnel';
+  return 'autoSyncErrHttp';
+}
+
+function syncAutoSyncFormUi() {
+  const dict = t();
+  const isNamed = selectedTunnelMode === 'named';
+  if (els.tunnelPanelHeading) {
+    els.tunnelPanelHeading.textContent = isNamed ? dict.namedTunnelHeading : dict.autoSyncHeading;
+  }
+  els.autoSyncFields?.classList.toggle('hidden', isNamed);
+  if (els.autoSyncStatusBadge) {
+    els.autoSyncStatusBadge.classList.toggle('hidden', isNamed);
+    if (!isNamed) {
+      if (autoSyncBusy || autoSyncStatus === 'syncing') {
+        els.autoSyncStatusBadge.className = 'chip chip-warn tabular-meta';
+        els.autoSyncStatusBadge.textContent = dict.autoSyncStatusSyncing;
+      } else if (!autoSyncEnabled) {
+        els.autoSyncStatusBadge.className = 'chip chip-neutral tabular-meta';
+        els.autoSyncStatusBadge.textContent = dict.autoSyncStatusOff;
+      } else if (autoSyncStatus === 'error') {
+        els.autoSyncStatusBadge.className = 'chip chip-danger tabular-meta';
+        els.autoSyncStatusBadge.textContent = dict.autoSyncStatusError;
+      } else if (autoSyncLastSyncedAt) {
+        els.autoSyncStatusBadge.className = 'chip chip-online tabular-meta';
+        els.autoSyncStatusBadge.textContent = `● ${dict.autoSyncStatusSynced(formatSyncTime(autoSyncLastSyncedAt))}`;
+      } else {
+        els.autoSyncStatusBadge.className = 'chip chip-accent tabular-meta';
+        els.autoSyncStatusBadge.textContent = dict.autoSyncChip;
+      }
+    }
+  }
+  if (els.inputAutoSyncUrl) {
+    els.inputAutoSyncUrl.placeholder = dict.autoSyncUrlPlaceholder;
+  }
+  if (els.inputAutoSyncSecret) {
+    els.inputAutoSyncSecret.placeholder = hasSavedAutoSyncSecret
+      ? dict.autoSyncSecretSavedPlaceholder
+      : dict.autoSyncSecretPlaceholder;
+    const hasTyped = els.inputAutoSyncSecret.value.trim().length > 0;
+    if (els.btnToggleAutoSyncSecretVis) {
+      els.btnToggleAutoSyncSecretVis.disabled = !hasTyped;
+      if (!hasTyped) {
+        els.inputAutoSyncSecret.type = 'password';
+      }
+      els.btnToggleAutoSyncSecretVis.textContent =
+        els.inputAutoSyncSecret.type === 'text' ? dict.hideBtn : dict.showBtn;
+    }
+  }
+  if (els.btnSaveAutoSync) els.btnSaveAutoSync.disabled = autoSyncBusy;
+  if (els.btnSyncNowAutoSync) {
+    els.btnSyncNowAutoSync.disabled = autoSyncBusy || !autoSyncEnabled;
+  }
+  if (els.btnClearAutoSync) {
+    els.btnClearAutoSync.disabled = autoSyncBusy;
+  }
+  if (els.autoSyncFeedback) {
+    const activeErrKey = !autoSyncFeedbackState && autoSyncError ? autoSyncErrorKey(autoSyncError) : null;
+    if (!autoSyncFeedbackState && !activeErrKey) {
+      els.autoSyncFeedback.classList.add('hidden');
+      els.autoSyncFeedback.textContent = '';
+    } else if (autoSyncFeedbackState) {
+      els.autoSyncFeedback.className = `named-tunnel-feedback ${
+        autoSyncFeedbackState.kind === 'ok' ? 'is-ok' : 'is-error'
+      }`;
+      els.autoSyncFeedback.textContent = dict[autoSyncFeedbackState.key] || '';
+    } else {
+      els.autoSyncFeedback.className = 'named-tunnel-feedback is-error';
+      els.autoSyncFeedback.textContent = dict[activeErrKey] || '';
+    }
+  }
+}
+
 function syncNamedTunnelFormUi() {
   const dict = t();
   const isNamed = selectedTunnelMode === 'named';
   els.btnTunnelModeQuick?.classList.toggle('active', !isNamed);
   els.btnTunnelModeNamed?.classList.toggle('active', isNamed);
   els.namedTunnelFields?.classList.toggle('hidden', !isNamed);
-  els.namedTunnelSavedBadge?.classList.toggle('hidden', !hasSavedTunnelToken);
+  els.namedTunnelSavedBadge?.classList.toggle('hidden', !isNamed || !hasSavedTunnelToken);
   if (els.inputTunnelToken) {
     els.inputTunnelToken.placeholder = hasSavedTunnelToken
       ? dict.fixedTokenSavedPlaceholder
@@ -616,6 +765,7 @@ function syncNamedTunnelFormUi() {
       els.namedTunnelFeedback.textContent = dict[namedTunnelFeedbackState.key] || '';
     }
   }
+  syncAutoSyncFormUi();
 }
 
 function renderStatusAndConfig(status, cfg) {
@@ -666,6 +816,19 @@ function renderStatusAndConfig(status, cfg) {
   const tunnelError = cfg.tunnel_error || null;
   const tunnelMode = cfg.tunnel_mode === 'named' ? 'named' : 'quick';
   hasSavedTunnelToken = Boolean(cfg.tunnel_has_token);
+  autoSyncEnabled = Boolean(cfg.auto_sync_enabled);
+  hasSavedAutoSyncSecret = Boolean(cfg.auto_sync_has_secret);
+  autoSyncStatus = cfg.auto_sync_status || (autoSyncEnabled ? 'synced' : 'disabled');
+  autoSyncLastSyncedAt = cfg.auto_sync_last_synced_at || null;
+  autoSyncError = cfg.auto_sync_error || null;
+  if (
+    els.inputAutoSyncUrl &&
+    document.activeElement !== els.inputAutoSyncUrl &&
+    els.inputAutoSyncUrl.value !== (cfg.auto_sync_worker_url || '') &&
+    !els.inputAutoSyncUrl.dataset.dirty
+  ) {
+    els.inputAutoSyncUrl.value = cfg.auto_sync_worker_url || '';
+  }
   if (document.activeElement !== els.inputTunnelHostname && !selectedTunnelModeDirty()) {
     selectedTunnelMode = tunnelMode;
   }
@@ -684,6 +847,7 @@ function renderStatusAndConfig(status, cfg) {
     els.tunnelStateChip.className = 'chip hidden';
     els.tunnelStateChip.textContent = '';
   }
+  els.tunnelAutoSyncChip?.classList.add('hidden');
 
   if (tunnelOn) {
     els.tunnelActiveBox.classList.remove('hidden');
@@ -693,6 +857,8 @@ function renderStatusAndConfig(status, cfg) {
       if (tunnelMode === 'named' && els.tunnelStateChip) {
         els.tunnelStateChip.className = 'chip chip-accent';
         els.tunnelStateChip.textContent = dict.tunnelFixedChip;
+      } else if (tunnelMode === 'quick' && autoSyncEnabled && els.tunnelAutoSyncChip) {
+        els.tunnelAutoSyncChip.classList.remove('hidden');
       }
       els.btnCopyTunnel.classList.remove('hidden');
       els.btnCopyTunnel.textContent = dict.copyUrlBtn;
@@ -991,6 +1157,107 @@ els.btnClearNamedTunnel?.addEventListener('click', async () => {
   } finally {
     els.btnClearNamedTunnel.disabled = false;
     syncNamedTunnelFormUi();
+  }
+});
+
+els.inputAutoSyncUrl?.addEventListener('input', () => {
+  els.inputAutoSyncUrl.dataset.dirty = '1';
+  autoSyncFeedbackState = null;
+  syncAutoSyncFormUi();
+});
+
+els.inputAutoSyncSecret?.addEventListener('input', () => {
+  autoSyncFeedbackState = null;
+  syncAutoSyncFormUi();
+});
+
+els.btnToggleAutoSyncSecretVis?.addEventListener('click', () => {
+  if (!els.inputAutoSyncSecret || !els.inputAutoSyncSecret.value.trim()) return;
+  els.inputAutoSyncSecret.type = els.inputAutoSyncSecret.type === 'password' ? 'text' : 'password';
+  syncAutoSyncFormUi();
+});
+
+els.btnSaveAutoSync?.addEventListener('click', async () => {
+  const workerUrl = els.inputAutoSyncUrl?.value.trim() || '';
+  const writeSecret = els.inputAutoSyncSecret?.value.trim() || '';
+  if (!workerUrl) {
+    autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrInvalidUrl' };
+    syncAutoSyncFormUi();
+    return;
+  }
+  autoSyncBusy = true;
+  autoSyncFeedbackState = null;
+  syncAutoSyncFormUi();
+  try {
+    const payload = {
+      auto_sync_worker_url: workerUrl,
+      ...(writeSecret ? { auto_sync_write_secret: writeSecret } : {}),
+    };
+    const res = await companionApi('POST', '/api/v1/local/config', payload);
+    if (res?.error) {
+      autoSyncFeedbackState = { kind: 'error', key: autoSyncErrorKey(res.error) };
+    } else {
+      if (els.inputAutoSyncSecret) {
+        els.inputAutoSyncSecret.value = '';
+        els.inputAutoSyncSecret.type = 'password';
+      }
+      if (els.inputAutoSyncUrl) els.inputAutoSyncUrl.dataset.dirty = '';
+      autoSyncFeedbackState = { kind: 'ok', key: 'autoSyncSavedOk' };
+      await refreshStatusAndConfig();
+    }
+  } catch {
+    autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrOffline' };
+  } finally {
+    autoSyncBusy = false;
+    syncAutoSyncFormUi();
+  }
+});
+
+els.btnSyncNowAutoSync?.addEventListener('click', async () => {
+  autoSyncBusy = true;
+  autoSyncFeedbackState = null;
+  syncAutoSyncFormUi();
+  try {
+    const res = await companionApi('POST', '/api/v1/auto-sync/sync', {});
+    if (!res?.ok) {
+      autoSyncFeedbackState = { kind: 'error', key: autoSyncErrorKey(res?.error) };
+    }
+    await refreshStatusAndConfig();
+  } catch {
+    autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrOffline' };
+  } finally {
+    autoSyncBusy = false;
+    syncAutoSyncFormUi();
+  }
+});
+
+els.btnClearAutoSync?.addEventListener('click', async () => {
+  autoSyncBusy = true;
+  autoSyncFeedbackState = null;
+  syncAutoSyncFormUi();
+  try {
+    const res = await companionApi('POST', '/api/v1/local/config', {
+      auto_sync_clear: true,
+    });
+    if (res?.error) {
+      autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrHttp' };
+    } else {
+      if (els.inputAutoSyncUrl) {
+        els.inputAutoSyncUrl.value = '';
+        els.inputAutoSyncUrl.dataset.dirty = '';
+      }
+      if (els.inputAutoSyncSecret) {
+        els.inputAutoSyncSecret.value = '';
+        els.inputAutoSyncSecret.type = 'password';
+      }
+      autoSyncFeedbackState = { kind: 'ok', key: 'autoSyncClearedOk' };
+      await refreshStatusAndConfig();
+    }
+  } catch {
+    autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrOffline' };
+  } finally {
+    autoSyncBusy = false;
+    syncAutoSyncFormUi();
   }
 });
 

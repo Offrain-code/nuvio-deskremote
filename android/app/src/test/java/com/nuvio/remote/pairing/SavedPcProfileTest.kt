@@ -85,4 +85,34 @@ class SavedPcProfileTest {
         assertTrue(PairingManager.isFallbackProfileName("deadbeef", "192.0.2.10", "srv-deadbeef"))
         assertFalse(PairingManager.isFallbackProfileName("PC-SALA", "192.0.2.10", "srv-deadbeef"))
     }
+
+    @Test
+    fun `codec preserves autoSync fields and stays backwards compatible with legacy profiles`() {
+        val sampleToken = listOf("nuvio", "sec", "c".repeat(32)).joinToString("_")
+        val withAutoSync = SavedPcProfile(
+            id = "pc-sync",
+            name = "PC Quarto",
+            host = "192.0.2.20",
+            serverId = "srv-sync",
+            token = sampleToken,
+            autoSyncEndpoint = "https://nuvio-sync.example.workers.dev",
+            autoSyncId = "0123456789abcdef0123456789abcdef",
+            autoSyncKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        )
+        assertTrue(withAutoSync.hasAutoSync())
+        val decoded = SavedPcProfileCodec.decode(SavedPcProfileCodec.encode(listOf(withAutoSync)))
+        assertEquals(1, decoded.size)
+        assertTrue(decoded[0].hasAutoSync())
+        assertEquals("https://nuvio-sync.example.workers.dev", decoded[0].autoSyncEndpoint)
+        assertEquals("0123456789abcdef0123456789abcdef", decoded[0].autoSyncId)
+        assertEquals("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", decoded[0].autoSyncKey)
+
+        val legacyJson = """[{"id":"old-1","name":"PC Antigo","host":"192.0.2.5","token":"$sampleToken"}]"""
+        val legacyDecoded = SavedPcProfileCodec.decode(legacyJson)
+        assertEquals(1, legacyDecoded.size)
+        assertFalse(legacyDecoded[0].hasAutoSync())
+        assertNull(legacyDecoded[0].autoSyncEndpoint)
+        assertNull(legacyDecoded[0].autoSyncId)
+        assertNull(legacyDecoded[0].autoSyncKey)
+    }
 }

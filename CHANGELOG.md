@@ -2,6 +2,20 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.3.0] - 2026-12-28
+
+### Added
+- **Optional E2E Encrypted Quick Tunnel Auto-Sync (`worker/`, `server/src/autoSync.ts`, `server/src/config.ts`, `server/src/wsServer.ts`, `server/src/protocol.ts`):**
+  - Added a zero-dependency, self-hosted Cloudflare Worker + KV template (`worker/src/index.js`, `worker/wrangler.toml`, `worker/README.md`) exposing `GET/PUT/DELETE /v1/sync/:syncId` and `GET /health` with 7-day KV TTL, strict 4 KiB payload cap, `Cache-Control: no-store`, and constant-time Bearer `SYNC_WRITE_SECRET` authentication.
+  - Added `AutoSyncManager` in the Companion server to generate random `syncId` (128-bit hex) and `syncKey` (256-bit Base64) credentials on first setup, encrypt Quick Tunnel URL updates client-side with `AES-256-GCM` and AAD `nuvio-autosync-v1:<syncId>`, publish automatically whenever a Quick Tunnel comes online or rotates, and send zero-config provisioning to paired phones via `welcome.autoSync` and live `auto_sync` WebSocket events.
+  - Preserved 1-click Quick Tunnel as the default when Auto-Sync is not configured, with optional `NUVIO_AUTOSYNC_URL` / `NUVIO_AUTOSYNC_SECRET` environment overrides and write-only secret handling (never returned by `/api/v1/local/config` or logged).
+- **Zero-Config Android Auto-Sync Recovery (`AutoSyncClient.kt`, `SavedPcProfile.kt`, `PairingManager.kt`, `NuvioConnection.kt`, `RemoteAccessSection.kt`, `SettingsScreen.kt`):**
+  - Added HTTPS-only `AutoSyncClient` (redirects disabled, 8 KiB response cap, 8s timeout) to fetch and decrypt the latest Quick Tunnel URL with `AES-256-GCM`, validating AAD, public HTTPS target URL, and `serverId` match before persisting and reconnecting automatically after off-LAN drops (`15s` cooldown to avoid loops).
+  - Persisted provisioned Auto-Sync credentials inside the encrypted `SavedPcProfile` store with full backward compatibility for existing paired profiles.
+  - Added the `Auto-Sync active` chip, honest `Checking for new link…` / `Updating…` status with a `4dp` progress bar honoring `LocalReducedMotion`, and a manual `Check now` button alongside manual URL recovery in `Settings -> Advanced connection -> REMOTE ACCESS (TUNNEL)`.
+- **Desktop Companion Auto-Sync Controls (`desktop/ui/index.html`, `desktop/ui/styles.css`, `desktop/ui/app.js`, `ui/DESIGN-SPEC.md`):**
+  - Added a subtle `Auto-Sync` status chip in the main Remote Access card (hidden when disabled) and a collapsed **Auto-Sync (Encrypted)** configuration section in the **Advanced** drawer with Worker URL, write-only Write Secret, `Save`, `Sync now`, and `Clear` actions in EN and PT-BR (`DESIGN-SPEC.md §5.24`).
+
 ## [1.2.2] - 2026-12-28
 
 ### Added

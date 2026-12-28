@@ -1,12 +1,12 @@
 {
   "en": [
-    "Security & Network Hardening: per-packet HMAC-SHA256 authentication on UDP mouse port 8768 (0x12/0x13), pinned cloudflared 2026.12.2 official SHA-256 verification (fail-closed), strict HTTPS enforcement for external/tunnel hosts, and immediate request termination on oversized WebRTC cast offers.",
-    "Explicit Deep Link Pairing Confirmation: opening nuviodesk://pair links now opens a Liquid Glass confirmation dialog displaying the PC name and LAN IP:port before pairing across onboarding, main tabs, and Cinema Mode.",
-    "Reliability, Widgets & i18n Polish: Quick Settings Tile and Home Widgets now resolve saved profile ports and HTTPS tunnels via EndpointUrlResolver, non-blocking coroutine pointer loop with zero force-unwraps (!!) in Android sources, EN/PT-BR support with fixed accents on the /tv receiver, and unified UI labels."
+    "Self-Healing Remote Tunnel (< 1 min): active /health probing with server_id verification now detects zombie cloudflared processes after internet drops, switches cleanly to Reconnecting status, and restarts with progressive backoff while suppressing false positives whenever a remote phone is actively connected.",
+    "Optional Fixed Address (Cloudflare Named Tunnel): 1-click Quick Tunnel stays the default, while users with a custom domain can configure a fixed Named Tunnel inside the Companion Advanced drawer (write-only TUNNEL_TOKEN via process env, never exposed in logs/API) with full LAN_ONLY enforcement on PIN, pairing, and /apk.",
+    "Manual Remote URL Recovery on Android: Settings -> Advanced connection now provides a dedicated Remote Access URL field with quick Paste, custom HTTPS/WSS domain support, inline validation, saved PC profile persistence, honest Reconnecting badges, and clear guidance if a temporary link rotates."
   ],
   "pt-BR": [
-    "Reforço de Segurança e Rede: autenticação HMAC-SHA256 por pacote na porta UDP 8768 do mouse (0x12/0x13), verificação fail-closed por SHA-256 oficial do cloudflared 2026.12.2, exigência de HTTPS em túneis e domínios externos e corte imediato em ofertas WebRTC acima de 64 KiB.",
-    "Confirmação Explícita em Deep Links: links nuviodesk://pair agora exibem um diálogo Liquid Glass com nome do PC e IP:porta na LAN antes de parear, funcionando no onboarding, nas abas principais e no Modo Cinema.",
-    "Estabilidade, Widgets e i18n: Quick Tile e Widgets agora respeitam a porta do perfil e túneis HTTPS via EndpointUrlResolver, loop de ponteiro não bloqueante em coroutine com zero force-unwraps (!!) no código Android, página /tv com suporte EN/PT-BR e acentuação corrigida, e rótulos padronizados."
+    "Túnel Remoto com Auto-Recuperação (< 1 min): verificação ativa de /health validando server_id detecta processos zumbis do cloudflared após queda de internet, exibe o estado Reconectando e reinicia com backoff progressivo, sem falsos positivos enquanto houver celular ativo no túnel.",
+    "Endereço Fixo Opcional (Túnel Nomeado Cloudflare): o Quick Tunnel de 1 clique continua como padrão, e quem tem domínio próprio pode configurar um Túnel Nomeado no drawer Avançado do Companion (TUNNEL_TOKEN write-only via variável de ambiente, nunca exposto em logs/API), mantendo PIN, pareamento e /apk estritamente em LAN_ONLY.",
+    "Recuperação Manual de Link Remoto no Android: Ajustes -> Conexão avançada agora traz campo dedicado para colar ou atualizar a URL remota com botão Colar, suporte a domínio próprio HTTPS/WSS, validação inline, salvamento no perfil do PC, status Reconectando honesto e aviso claro quando o link temporário muda."
   ]
 }

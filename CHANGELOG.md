@@ -2,6 +2,25 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.2.2] - 2026-12-28
+
+### Added
+- **Optional Fixed Remote Address via Cloudflare Named Tunnel (`server/src/tunnel.ts`, `server/src/config.ts`, `server/src/wsServer.ts`, `desktop/ui/`):**
+  - Added support for Cloudflare Named Tunnels (`tunnel.mode = "named"`, `tunnel.hostname`, write-only `tunnel.token`, and `NUVIO_CF_TUNNEL_TOKEN` / `NUVIO_CF_TUNNEL_HOSTNAME` env overrides) while preserving 1-click Quick Tunnel as the default for users without a custom domain.
+  - Passed `TUNNEL_TOKEN` exclusively via process environment (never in CLI arguments, logs, `/health`, or API responses; `/api/v1/local/config` exposes only `tunnel_has_token: boolean`).
+  - Added a collapsed **Fixed address (Named Tunnel)** section inside the Companion **Advanced** drawer and a subtle reminder to enable **Start at login** when Remote Access is active.
+- **Manual Remote URL Recovery on Android (`RemoteAccessSection.kt`, `EndpointUrlResolver.kt`, `NuvioConnection.kt`, `SettingsScreen.kt`):**
+  - Added a dedicated opaque URL input with quick **Paste**, inline validation errors (EN/PT-BR), and **Save and connect** under `Settings -> Advanced connection -> REMOTE ACCESS (TUNNEL)`, persisted to `AppPrefs` and the active `SavedPcProfile`.
+  - Updated `EndpointUrlResolver` to accept both Quick Tunnel hosts and custom public HTTPS/WSS FQDNs while rejecting cleartext HTTP/WS, private/LAN IPs, `.local`, ports, paths, and userinfo (`buildLanHttpUrl` remains strictly `LAN_ONLY`).
+
+### Fixed
+- **Active Tunnel Health Check & Auto-Recovery (`server/src/tunnel.ts`, `server/src/wsServer.ts`, `server/src/protocol.ts`):**
+  - Added an active `/health` probe (`15s` interval, `8s` timeout, `3` consecutive failures `< 1 min`) verifying `server_id` match to detect zombie `cloudflared` processes after network drops, emit explicit `reconnecting` status to the Companion and Android app, and restart with progressive backoff (`2s -> 5s -> 10s -> 30s`).
+  - Suppressed HTTP probe restarts whenever an active remote WebSocket client has responded within the last `20s` to prevent false-positive disconnects during normal use.
+- **Honest Remote Tunnel Status & `LAN_ONLY` Defense-in-Depth (`server/src/serverUtils.ts`, `SettingsScreen.kt`, `NuvioConnection.kt`):**
+  - Extended `isRequestFromTunnel()` to recognize the configured Named Tunnel custom hostname alongside Cloudflare headers and `.trycloudflare.com`, keeping 6-digit PIN, `/pair`, and `/apk` strictly restricted to LAN.
+  - Added honest `Reconnecting` badge/status handling on Android and Desktop and clearer remote failure messaging explaining when a temporary Quick Tunnel link may have rotated.
+
 ## [1.2.1] - 2026-12-23
 
 ### Security

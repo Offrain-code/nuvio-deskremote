@@ -1,10 +1,10 @@
 {
   "en": [
-    "Quick Tunnel Stability Fix: health probes now resolve tunnel hostnames via public DNS (1.1.1.1 / 1.0.0.1) with a 25s startup grace period and DNS warm-up tolerance, preventing premature ENOTFOUND lookups from poisoning Windows negative DNS cache and killing live Quick Tunnels every ~45 seconds.",
-    "Backoff & Cloudflare 429 Protection: restart backoff now resets only after a verified /health 200 OK response (instead of when the URL banner is printed), and HTTP 429 rate-limit responses from cloudflared trigger a long cooldown (60s -> 120s -> 300s) instead of rapid retry loops."
+    "Remote Tunnel /health Fix: GET /health over an active tunnel now returns a minimal 200 OK ({ status, server_id }) without exposing LAN data, stopping the 403 LAN_ONLY loop that restarted live Quick Tunnels every ~55 seconds while keeping /apk and PIN pairing strictly LAN-only.",
+    "Auto-Sync Accuracy & Error Feedback: Quick Tunnel URLs are now published to the Worker only after the first verified /health 200 OK, Auto-Sync no longer shows as synced before publishing, and Sync now clearly reports when the Quick Tunnel is not active yet."
   ],
   "pt-BR": [
-    "Correção de Estabilidade do Quick Tunnel: as sondas de saúde agora resolvem o domínio do túnel via DNS público (1.1.1.1 / 1.0.0.1) com carência inicial de 25s e tolerância de propagação DNS, evitando que consultas prematuras envenenem o cache negativo do Windows e derrubem túneis vivos a cada ~45 segundos.",
-    "Proteção de Backoff e HTTP 429 da Cloudflare: o backoff de reinício agora só é zerado após um /health 200 OK confirmado (e não no banner inicial da URL), e respostas HTTP 429 do cloudflared acionam pausa longa (60s -> 120s -> 300s) em vez de loops rápidos de tentativa."
+    "Correção do /health no Túnel Remoto: GET /health via túnel ativo agora responde 200 OK mínimo ({ status, server_id }) sem expor dados locais, eliminando o loop de 403 LAN_ONLY que reiniciava o Quick Tunnel a cada ~55 segundos enquanto mantém /apk e pareamento por PIN estritamente em LAN.",
+    "Precisão e Feedback do Auto-Sync: a URL do Quick Tunnel agora só é publicada no Worker após o primeiro /health 200 OK confirmado, o Auto-Sync não inicia mais como sincronizado antes de publicar e o botão Sincronizar agora informa claramente quando o túnel ainda não está ativo."
   ]
 }

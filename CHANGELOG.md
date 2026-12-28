@@ -2,6 +2,17 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.3.2] - 2026-12-28
+
+### Fixed
+- **Remote Tunnel `/health` Probe Blocked by `LAN_ONLY` (`server/src/wsServer.ts`, `server/test/tunnel-resilience.test.js`):**
+  - Allowed minimal `GET /health` responses (`{ "status": "ok", "server_id": "..." }` with `Cache-Control: no-store`) over the active tunnel when `tunnelEnabled` is true, preventing the Companion's own health probe from receiving `HTTP 403 LAN_ONLY` and restarting live Quick Tunnels every ~55 seconds.
+  - Kept `/apk`, PIN pairing, `/api/v1/status`, and all other HTTP endpoints strictly `403 LAN_ONLY`, and kept `/health` via tunnel blocked with `403 LAN_ONLY` whenever Remote Access is disabled.
+- **Auto-Sync Startup State, Confirmed-Only Publishing & Error Feedback (`server/src/autoSync.ts`, `server/src/tunnel.ts`, `server/src/wsServer.ts`, `desktop/ui/app.js`, `server/test/auto-sync.test.js`):**
+  - Initialized `AutoSyncManager` as `disabled` instead of `synced` until a real publish succeeds.
+  - Deferred Quick Tunnel URL publishing to the Cloudflare Worker until the first `/health` `200 OK` confirmation (`onHealthConfirmed`), avoiding publishing unverified or dead links while keeping 1-click Quick Tunnel immediate.
+  - Parsed structured JSON error bodies from Tauri HTTP 409 responses in `desktop/ui/app.js` so clicking **Sync now** while the tunnel is offline or reconnecting displays *"Start the Quick Tunnel first to sync its URL."* instead of a generic Worker connection error.
+
 ## [1.3.1] - 2026-12-28
 
 ### Fixed

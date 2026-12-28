@@ -2,6 +2,14 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.3.1] - 2026-12-28
+
+### Fixed
+- **Quick Tunnel Restart Loop, Windows Negative DNS Cache & Cloudflare HTTP 429 Handling (`server/src/tunnel.ts`, `server/test/tunnel-resilience.test.js`):**
+  - Updated `defaultTunnelHealthProbe()` to resolve newly provisioned tunnel hostnames via public DNS (`1.1.1.1` / `1.0.0.1`, preserving TLS SNI and `Host` header, with OS fallback only if UDP 53 fails), preventing premature probes from poisoning the Windows negative DNS cache (`ENOTFOUND`).
+  - Increased initial Quick Tunnel health-check grace period from `10s` to `25s`, added DNS warm-up tolerance (`6` consecutive `dns_not_found` probes before initial `200 OK` confirmation, reverting to `3` consecutive failures `< 1 min` once verified), and logged explicit failure reasons in `server.log`.
+  - Stopped resetting `backoffIndex` when the `trycloudflare.com` banner appears (now reset only after a verified `/health` `200 OK` + `server_id` match) and added dedicated long backoff (`60s -> 120s -> 300s`) with `status: "reconnecting"` (`error: "rate_limited"`) when `cloudflared` reports HTTP `429`.
+
 ## [1.3.0] - 2026-12-28
 
 ### Added

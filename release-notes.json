@@ -1,12 +1,10 @@
 {
   "en": [
-    "Optional E2E Auto-Sync for Quick Tunnels: host your own free Cloudflare Worker + KV (zero-dependency template in worker/) so your PC automatically publishes its rotated Quick Tunnel URL encrypted end-to-end with AES-256-GCM while 1-click Quick Tunnel remains the default when disabled.",
-    "Zero-Config Off-LAN Recovery on Android: paired phones receive Auto-Sync credentials automatically over the authenticated WebSocket, store them encrypted in the saved PC profile, and automatically fetch and reconnect to the new tunnel URL if your PC or router restarts while you are away.",
-    "Companion & Android Auto-Sync UI: subtle Auto-Sync status chip and Advanced drawer controls (Worker URL, write-only secret, Sync now, Clear) on Desktop, plus an Auto-Sync active chip, honest progress indicator, and Check now action alongside manual URL recovery in Android Settings."
+    "Quick Tunnel Stability Fix: health probes now resolve tunnel hostnames via public DNS (1.1.1.1 / 1.0.0.1) with a 25s startup grace period and DNS warm-up tolerance, preventing premature ENOTFOUND lookups from poisoning Windows negative DNS cache and killing live Quick Tunnels every ~45 seconds.",
+    "Backoff & Cloudflare 429 Protection: restart backoff now resets only after a verified /health 200 OK response (instead of when the URL banner is printed), and HTTP 429 rate-limit responses from cloudflared trigger a long cooldown (60s -> 120s -> 300s) instead of rapid retry loops."
   ],
   "pt-BR": [
-    "Auto-Sync E2E Opcional para Quick Tunnels: publique seu próprio Cloudflare Worker + KV gratuito (template sem dependências em worker/) para o PC publicar automaticamente o link rotacionado do Quick Tunnel cifrado de ponta a ponta em AES-256-GCM, mantendo o Quick Tunnel de 1 clique intacto quando desativado.",
-    "Recuperação Automática Fora de Casa no Android: celulares pareados recebem as credenciais do Auto-Sync automaticamente pelo WebSocket autenticado, salvam criptografadas no perfil do PC e buscam/reconectam sozinhos ao novo link do túnel se o PC ou a internet reiniciar fora de casa.",
-    "UI de Auto-Sync no Companion e no Android: chip discreto de status e seção em Avançado no Desktop (URL do Worker, segredo write-only, Sincronizar agora, Limpar), além do chip Auto-Sync ativo, indicador honesto de progresso e botão Buscar agora ao lado da recuperação manual nos Ajustes do Android."
+    "Correção de Estabilidade do Quick Tunnel: as sondas de saúde agora resolvem o domínio do túnel via DNS público (1.1.1.1 / 1.0.0.1) com carência inicial de 25s e tolerância de propagação DNS, evitando que consultas prematuras envenenem o cache negativo do Windows e derrubem túneis vivos a cada ~45 segundos.",
+    "Proteção de Backoff e HTTP 429 da Cloudflare: o backoff de reinício agora só é zerado após um /health 200 OK confirmado (e não no banner inicial da URL), e respostas HTTP 429 do cloudflared acionam pausa longa (60s -> 120s -> 300s) em vez de loops rápidos de tentativa."
   ]
 }

@@ -115,7 +115,7 @@ export class AutoSyncManager {
 
   constructor(config: AutoSyncConfig | undefined, options: AutoSyncManagerOptions = {}) {
     this.config = this.cloneNormalized(config);
-    this.status = this.isConfigured() ? 'synced' : 'disabled';
+    this.status = 'disabled';
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = Math.max(100, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
     this.now = options.now ?? Date.now;

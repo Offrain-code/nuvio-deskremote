@@ -514,3 +514,136 @@ test('TunnelManager backs off with rateLimitBackoffMs and emits rate_limited err
     tm.stop();
   }
 });
+
+test('CompanionServer exposes minimal GET /health via tunnel only when enabled, keeping /apk and /api/v1/status LAN_ONLY', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nuvio-tunnel-health-'));
+  const port = 20787 + Math.floor(Math.random() * 400);
+  const tokenStore = new TokenStore(tmpDir);
+  const srv = new CompanionServer({
+    cfg: {
+      port,
+      loopback: false,
+      nuvioExePath: null,
+      nuvioLogPath: null,
+      apkPath: null,
+      nuvioWindowTitle: 'Nuvio HTPC',
+      playerEnterMarkers: [],
+      playerExitMarkers: [],
+      auth: { mode: 'open' },
+      tunnel: {
+        enabled: false,
+        mode: 'quick',
+        hostname: null,
+        token: null,
+      },
+      screen: { encoder: 'libx264', bitrateKbps: 2500, gopSeconds: 2, portRangeBegin: 60000, portRangeEnd: 60100 },
+    },
+    state: new ScreenStateMachine(),
+    injector: {
+      resolveNuvioExePath: () => null,
+      setNuvioExePath: () => undefined,
+      releaseHeldMouseButtons: () => undefined,
+      getBind: () => ({ GetSystemMetrics: () => 1920 }),
+      handleWindowAction: async () => ({ ok: false, code: 'NUVIO_NOT_FOUND', message: 'not found' }),
+    },
+    screen: {
+      setStatusCb: () => undefined,
+      setFrameCb: () => undefined,
+      setAudioCb: () => undefined,
+      isRunning: () => false,
+      stopIfOwner: () => false,
+      stop: () => false,
+      cursorNorm: () => ({ nx: 0.5, ny: 0.5, visible: false }),
+      activeMonitor: () => 1,
+    },
+    logtail: null,
+    tokenStore,
+    localIpcToken: 'ipc_health_test_token_123456',
+  });
+
+  srv.start();
+  await wait(120);
+
+  const tunnelHeaders = {
+    Host: 'demo-health.trycloudflare.com',
+    'cf-connecting-ip': '203.0.113.42',
+    'cf-ray': 'abc123-GRU',
+  };
+
+  try {
+    // 1. tunnelEnabled=false -> GET /health via tunnel MUST return 403 LAN_ONLY
+    const healthDisabled = await httpJson(port, 'GET', '/health', tunnelHeaders);
+    assert.equal(healthDisabled.status, 403);
+    assert.equal(healthDisabled.json.error, 'LAN_ONLY');
+
+    // 2. Enable tunnel flag directly (avoiding spawning real cloudflared)
+    srv.tunnelEnabled = true;
+
+    const healthEnabled = await httpJson(port, 'GET', '/health', tunnelHeaders);
+    assert.equal(healthEnabled.status, 200);
+    assert.equal(healthEnabled.json.status, 'ok');
+    assert.equal(typeof healthEnabled.json.server_id, 'string');
+    assert.deepEqual(Object.keys(healthEnabled.json).sort(), ['server_id', 'status']);
+    assert.equal('ip' in healthEnabled.json, false);
+    assert.equal('hostname' in healthEnabled.json, false);
+    assert.equal('tunnel_url' in healthEnabled.json, false);
+
+    // 3. /apk and /api/v1/status via tunnel MUST remain 403 LAN_ONLY even when tunnelEnabled=true
+    const apkViaTunnel = await httpJson(port, 'GET', '/apk', tunnelHeaders);
+    assert.equal(apkViaTunnel.status, 403);
+    assert.equal(apkViaTunnel.json.error, 'LAN_ONLY');
+
+    const statusViaTunnel = await httpJson(port, 'GET', '/api/v1/status', tunnelHeaders);
+    assert.equal(statusViaTunnel.status, 403);
+    assert.equal(statusViaTunnel.json.error, 'LAN_ONLY');
+  } finally {
+    srv.stop();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('TunnelManager invokes onHealthConfirmed once per confirmed spawn and never before /health passes', async () => {
+  const spawns = [];
+  const confirmed = [];
+  let probeCalls = 0;
+
+  const tm = new TunnelManager(
+    8787,
+    () => {},
+    {
+      mode: 'quick',
+      expectedServerId: 'srv-test',
+      resolveExeFn: () => 'fake-cloudflared',
+      spawnFn: () => {
+        const proc = createFakeChildProcess();
+        spawns.push(proc);
+        return proc;
+      },
+      onHealthConfirmed: (url) => confirmed.push(url),
+      probeFn: async () => {
+        probeCalls += 1;
+        if (probeCalls === 1) return { ok: false, reason: 'dns_not_found' };
+        return { ok: true, serverId: 'srv-test' };
+      },
+      hasActiveTunnelClient: () => false,
+      healthGraceMs: 15,
+      healthIntervalMs: 20,
+      healthMaxFailures: 3,
+      dnsWarmupMaxFailures: 6,
+    },
+  );
+
+  try {
+    tm.start();
+    await wait(10);
+    spawns[0].stderr.emit('data', Buffer.from('https://confirm-once.trycloudflare.com\n'));
+    assert.equal(confirmed.length, 0, 'must not confirm on banner alone');
+    assert.equal(tm.isHealthConfirmed(), false);
+
+    await wait(110);
+    assert.equal(tm.isHealthConfirmed(), true);
+    assert.deepEqual(confirmed, ['https://confirm-once.trycloudflare.com']);
+  } finally {
+    tm.stop();
+  }
+});

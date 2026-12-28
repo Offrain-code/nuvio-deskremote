@@ -648,8 +648,14 @@ export class CompanionServer {
     const remote = resolveEffectiveRemote(req, this.tunnelEnabled);
     const isLan = !fromTunnel && isPrivateOrLoopback(remote) && isPrivateOrLoopback(rawSocketAddr);
 
-    // SECURITY: APK download and PIN pairing are NEVER exposed over the internet/tunnel — LAN Wi-Fi only!
+    // SECURITY: Over the tunnel, expose ONLY the minimal /health readiness check while tunnel is enabled.
+    // All other HTTP endpoints (APK download, PIN pairing, /api/v1/*, /api/v1/status) remain strictly LAN_ONLY.
     if (!isLan) {
+      if (fromTunnel && this.tunnelEnabled && req.method === 'GET' && req.url === '/health') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ status: 'ok', server_id: getServerId() }));
+        return;
+      }
       res.writeHead(403, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'LAN_ONLY', message: 'APK download and PIN pairing are allowed on the local network (LAN) only.' }));
       return;
@@ -1081,7 +1087,9 @@ export class CompanionServer {
               type: 'auto_sync',
               autoSync: this.autoSync.getWelcomePayload(),
             });
-            const activeQuickUrl = this.tunnel?.getMode() === 'quick' && this.tunnel?.getStatus() === 'active'
+            const activeQuickUrl = this.tunnel?.getMode() === 'quick'
+              && this.tunnel?.getStatus() === 'active'
+              && this.tunnel?.isHealthConfirmed()
               ? this.tunnel.getUrl()
               : null;
             if (this.autoSync.isConfigured() && activeQuickUrl) {
@@ -1452,7 +1460,13 @@ export class CompanionServer {
           error: snap.error,
           mode: snap.mode,
         });
-        if (snap.status === 'active' && snap.mode === 'quick' && snap.url && this.autoSync.isConfigured()) {
+        if (
+          snap.status === 'active' &&
+          snap.mode === 'quick' &&
+          snap.url &&
+          this.autoSync.isConfigured() &&
+          this.tunnel?.isHealthConfirmed()
+        ) {
           void this.autoSync.publish(snap.url, getServerId());
         }
       },
@@ -1462,6 +1476,11 @@ export class CompanionServer {
         token: this.cfg.tunnel?.token ?? null,
         expectedServerId: getServerId(),
         hasActiveTunnelClient: () => this.hasActiveTunnelClient(),
+        onHealthConfirmed: (confirmedUrl) => {
+          if (mode === 'quick' && this.autoSync.isConfigured()) {
+            void this.autoSync.publish(confirmedUrl, getServerId());
+          }
+        },
       },
     );
   }

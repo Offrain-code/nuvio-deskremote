@@ -201,6 +201,11 @@ test('AutoSyncManager publishes encrypted envelope, deduplicates URL, handles 40
     },
   );
 
+  // Must NOT start as 'synced' before an actual publish completes
+  assert.notEqual(manager.getSnapshot().status, 'synced');
+  assert.equal(manager.getSnapshot().status, 'disabled');
+  assert.equal(manager.getSnapshot().enabled, true);
+
   // Publish succeeds
   const r1 = await manager.publish('https://demo-a.trycloudflare.com', 'srv-abc');
   assert.equal(r1.ok, true);

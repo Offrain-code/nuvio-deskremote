@@ -457,7 +457,7 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '1.3.1';
+let installedVersion = '1.3.2';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
 let dismissedVersionThisSession = null;
@@ -664,6 +664,17 @@ function autoSyncErrorKey(code) {
   return 'autoSyncErrHttp';
 }
 
+function parseCompanionApiError(err) {
+  const msg = String(err?.message || err || '');
+  const match = msg.match(/Companion returned HTTP \d+:\s*(\{[\s\S]*\})/);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 function syncAutoSyncFormUi() {
   const dict = t();
   const isNamed = selectedTunnelMode === 'named';
@@ -818,7 +829,7 @@ function renderStatusAndConfig(status, cfg) {
   hasSavedTunnelToken = Boolean(cfg.tunnel_has_token);
   autoSyncEnabled = Boolean(cfg.auto_sync_enabled);
   hasSavedAutoSyncSecret = Boolean(cfg.auto_sync_has_secret);
-  autoSyncStatus = cfg.auto_sync_status || (autoSyncEnabled ? 'synced' : 'disabled');
+  autoSyncStatus = cfg.auto_sync_status || 'disabled';
   autoSyncLastSyncedAt = cfg.auto_sync_last_synced_at || null;
   autoSyncError = cfg.auto_sync_error || null;
   if (
@@ -1205,8 +1216,12 @@ els.btnSaveAutoSync?.addEventListener('click', async () => {
       autoSyncFeedbackState = { kind: 'ok', key: 'autoSyncSavedOk' };
       await refreshStatusAndConfig();
     }
-  } catch {
-    autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrOffline' };
+  } catch (err) {
+    const parsed = parseCompanionApiError(err);
+    autoSyncFeedbackState = {
+      kind: 'error',
+      key: parsed?.error ? autoSyncErrorKey(parsed.error) : 'autoSyncErrOffline',
+    };
   } finally {
     autoSyncBusy = false;
     syncAutoSyncFormUi();
@@ -1223,8 +1238,12 @@ els.btnSyncNowAutoSync?.addEventListener('click', async () => {
       autoSyncFeedbackState = { kind: 'error', key: autoSyncErrorKey(res?.error) };
     }
     await refreshStatusAndConfig();
-  } catch {
-    autoSyncFeedbackState = { kind: 'error', key: 'autoSyncErrOffline' };
+  } catch (err) {
+    const parsed = parseCompanionApiError(err);
+    autoSyncFeedbackState = {
+      kind: 'error',
+      key: parsed?.error ? autoSyncErrorKey(parsed.error) : 'autoSyncErrOffline',
+    };
   } finally {
     autoSyncBusy = false;
     syncAutoSyncFormUi();

@@ -30,6 +30,7 @@ export interface TunnelManagerOptions {
   token?: string | null;
   expectedServerId?: string | null;
   hasActiveTunnelClient?: () => boolean;
+  onHealthConfirmed?: (url: string) => void;
   probeFn?: (url: string, timeoutMs: number) => Promise<TunnelProbeResult>;
   spawnFn?: (exe: string, args: string[], options: SpawnOptions) => ChildProcess;
   resolveExeFn?: () => string | null;
@@ -304,6 +305,7 @@ export class TunnelManager {
   private readonly token: string | null;
   private readonly expectedServerId: string | null;
   private readonly hasActiveTunnelClient?: () => boolean;
+  private readonly onHealthConfirmed?: (url: string) => void;
   private readonly probeFn: (url: string, timeoutMs: number) => Promise<TunnelProbeResult>;
   private readonly spawnFn: (exe: string, args: string[], options: SpawnOptions) => ChildProcess;
   private readonly resolveExeFn?: () => string | null;
@@ -332,6 +334,7 @@ export class TunnelManager {
       ? options.expectedServerId.trim()
       : null;
     this.hasActiveTunnelClient = options.hasActiveTunnelClient;
+    this.onHealthConfirmed = options.onHealthConfirmed;
     this.probeFn = options.probeFn ?? defaultTunnelHealthProbe;
     this.spawnFn = options.spawnFn ?? spawn;
     this.resolveExeFn = options.resolveExeFn;
@@ -365,6 +368,10 @@ export class TunnelManager {
 
   public getError(): string | null {
     return this.errorCode;
+  }
+
+  public isHealthConfirmed(): boolean {
+    return this.probeConfirmedForProc;
   }
 
   public getSnapshot(): TunnelSnapshot {
@@ -554,6 +561,7 @@ export class TunnelManager {
     if (this.stopped || gen !== this.generation || !this.proc) return;
 
     if (healthy) {
+      const firstConfirmationForProc = !this.probeConfirmedForProc;
       this.healthFailures = 0;
       this.probeConfirmedForProc = true;
       this.backoffIndex = 0;
@@ -562,6 +570,9 @@ export class TunnelManager {
         this.hasBeenActive = true;
         info(`tunnel: Remote Tunnel active: ${probeUrl}`);
         this.emitState('active', probeUrl, null);
+      }
+      if (firstConfirmationForProc) {
+        this.onHealthConfirmed?.(probeUrl);
       }
       this.scheduleHealthCheck(gen, this.healthIntervalMs);
       return;

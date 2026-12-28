@@ -364,3 +364,153 @@ test('CompanionServer enforces LAN_ONLY on custom tunnel host and protects tunne
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('TunnelManager tolerates dns_not_found during quick tunnel warm-up, then enforces healthMaxFailures after confirmation', async () => {
+  const spawns = [];
+  let probeCalls = 0;
+
+  const tm = new TunnelManager(
+    8787,
+    () => {},
+    {
+      mode: 'quick',
+      expectedServerId: 'srv-test',
+      resolveExeFn: () => 'fake-cloudflared',
+      spawnFn: () => {
+        const proc = createFakeChildProcess();
+        spawns.push(proc);
+        return proc;
+      },
+      probeFn: async () => {
+        probeCalls += 1;
+        // First 3 probes fail with dns_not_found (warm-up) -> must NOT kill
+        if (probeCalls <= 3) return { ok: false, reason: 'dns_not_found' };
+        // 4th probe succeeds -> confirms tunnel for this proc
+        if (probeCalls === 4) return { ok: true, serverId: 'srv-test' };
+        // Subsequent probes fail with dns_not_found -> now healthMaxFailures (3) applies
+        return { ok: false, reason: 'dns_not_found' };
+      },
+      hasActiveTunnelClient: () => false,
+      healthGraceMs: 15,
+      healthIntervalMs: 20,
+      healthMaxFailures: 3,
+      dnsWarmupMaxFailures: 6,
+      backoffMs: [30, 60, 120],
+    },
+  );
+
+  try {
+    tm.start();
+    await wait(10);
+    spawns[0].stderr.emit('data', Buffer.from('https://dns-warmup.trycloudflare.com\n'));
+
+    // After 4 probes (~110ms), process must still be alive and active
+    await wait(115);
+    assert.ok(probeCalls >= 4, `expected >= 4 probes, got ${probeCalls}`);
+    assert.equal(spawns[0].killed, false, 'process must survive 3 dns_not_found failures during warm-up');
+    assert.equal(spawns.length, 1);
+    assert.equal(tm.getStatus(), 'active');
+
+    // Now 3 more consecutive failures after confirmation must kill and respawn
+    await wait(140);
+    assert.equal(spawns[0].killed, true, 'process must be killed after healthMaxFailures post-confirmation');
+    assert.ok(spawns.length >= 2, `expected respawn after post-confirmation failures, got ${spawns.length}`);
+  } finally {
+    tm.stop();
+  }
+});
+
+test('TunnelManager does not reset backoffIndex when quick tunnel URL banner appears before /health succeeds', async () => {
+  const spawns = [];
+  const spawnTimes = [];
+
+  const tm = new TunnelManager(
+    8787,
+    () => {},
+    {
+      mode: 'quick',
+      expectedServerId: 'srv-test',
+      resolveExeFn: () => 'fake-cloudflared',
+      spawnFn: () => {
+        const proc = createFakeChildProcess();
+        spawns.push(proc);
+        spawnTimes.push(Date.now());
+        // Emit banner immediately so old bug would reset backoffIndex back to 0 every spawn
+        setImmediate(() => {
+          proc.stderr.emit('data', Buffer.from(`https://loop-${spawns.length}.trycloudflare.com\n`));
+        });
+        return proc;
+      },
+      probeFn: async () => ({ ok: false, reason: 'http_502' }),
+      hasActiveTunnelClient: () => false,
+      healthGraceMs: 10,
+      healthIntervalMs: 15,
+      healthMaxFailures: 1,
+      backoffMs: [35, 110, 220],
+    },
+  );
+
+  try {
+    tm.start();
+    // Wait for 3 spawns: spawn0 -> (probe + 35ms) -> spawn1 -> (probe + 110ms) -> spawn2
+    const deadline = Date.now() + 800;
+    while (spawns.length < 3 && Date.now() < deadline) {
+      await wait(10);
+    }
+    assert.ok(spawns.length >= 3, `expected at least 3 spawns, got ${spawns.length}`);
+    const gap1 = spawnTimes[1] - spawnTimes[0];
+    const gap2 = spawnTimes[2] - spawnTimes[1];
+    assert.ok(
+      gap2 >= gap1 + 40,
+      `expected progressive backoff without reset on URL banner (gap1=${gap1}ms, gap2=${gap2}ms)`,
+    );
+  } finally {
+    tm.stop();
+  }
+});
+
+test('TunnelManager backs off with rateLimitBackoffMs and emits rate_limited error on HTTP 429', async () => {
+  const spawns = [];
+  const snapshots = [];
+
+  const tm = new TunnelManager(
+    8787,
+    (snap) => snapshots.push({ ...snap }),
+    {
+      mode: 'quick',
+      expectedServerId: 'srv-test',
+      resolveExeFn: () => 'fake-cloudflared',
+      spawnFn: () => {
+        const proc = createFakeChildProcess();
+        spawns.push(proc);
+        return proc;
+      },
+      backoffMs: [20, 40],
+      rateLimitBackoffMs: [180, 360],
+    },
+  );
+
+  try {
+    tm.start();
+    await wait(10);
+    assert.equal(spawns.length, 1);
+
+    spawns[0].stderr.emit('data', Buffer.from('ERR quick tunnel provisioning failed with status 429\n'));
+    spawns[0].emit('close', 1);
+
+    await wait(60);
+    assert.equal(spawns.length, 1, 'must not restart immediately after 429 rate limit');
+    assert.equal(tm.getStatus(), 'reconnecting');
+    assert.equal(tm.getError(), 'rate_limited');
+    assert.ok(
+      snapshots.some((s) => s.status === 'reconnecting' && s.error === 'rate_limited'),
+      `expected reconnecting/rate_limited snapshot, got ${JSON.stringify(snapshots)}`,
+    );
+
+    // After rateLimitBackoffMs[0] (180ms), should attempt respawn
+    await wait(170);
+    assert.equal(spawns.length, 2, 'should respawn after rate limit backoff elapses');
+  } finally {
+    tm.stop();
+  }
+});

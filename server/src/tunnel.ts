@@ -1,8 +1,10 @@
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import crypto from 'node:crypto';
+import dns from 'node:dns';
 import fs from 'node:fs';
 import https from 'node:https';
 import type { ClientRequest } from 'node:http';
+import type { LookupFunction } from 'node:net';
 import path from 'node:path';
 import { normalizePublicTunnelHostname, userConfigDir, type TunnelMode } from './config';
 import { info, warn } from './logger';
@@ -19,6 +21,7 @@ export interface TunnelSnapshot {
 export interface TunnelProbeResult {
   ok: boolean;
   serverId?: string | null;
+  reason?: string;
 }
 
 export interface TunnelManagerOptions {
@@ -34,18 +37,73 @@ export interface TunnelManagerOptions {
   healthIntervalMs?: number;
   healthTimeoutMs?: number;
   healthMaxFailures?: number;
+  dnsWarmupMaxFailures?: number;
   namedReadyFallbackMs?: number;
   backoffMs?: number[];
+  rateLimitBackoffMs?: number[];
 }
 
-const DEFAULT_HEALTH_GRACE_MS = 10_000;
+const DEFAULT_HEALTH_GRACE_MS = 25_000;
 const DEFAULT_HEALTH_INTERVAL_MS = 15_000;
 const DEFAULT_HEALTH_TIMEOUT_MS = 8_000;
 const DEFAULT_HEALTH_MAX_FAILURES = 3;
+const DEFAULT_DNS_WARMUP_MAX_FAILURES = 6;
 const DEFAULT_NAMED_READY_FALLBACK_MS = 3_000;
 const DEFAULT_BACKOFF_MS = [2_000, 5_000, 10_000, 30_000];
+const DEFAULT_RATE_LIMIT_BACKOFF_MS = [60_000, 120_000, 300_000];
 const MAX_PROBE_RESPONSE_BYTES = 64 * 1024;
 const INVALID_TOKEN_PATTERN = /failed to parse token|provided tunnel token is not valid|invalid\s+tunnel\s+token|unauthorized|authentication failed|could not find.*token|token.*invalid/i;
+const RATE_LIMIT_PATTERN = /status\s+429|too many requests|rate\s*limit/i;
+
+const publicDnsResolver = new dns.Resolver({ timeout: 2_500, tries: 1 });
+try {
+  publicDnsResolver.setServers(['1.1.1.1', '1.0.0.1']);
+} catch {
+  // Fallback to OS resolver if setting custom DNS servers fails in a restricted runtime.
+}
+
+function isDnsNotFoundCode(code: string | undefined): boolean {
+  return code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === 'ENODATA';
+}
+
+function resolveWithPublicDns(
+  hostname: string,
+  options: dns.LookupOptions,
+  callback: (err: NodeJS.ErrnoException | null, address: string | dns.LookupAddress[], family?: number) => void,
+): void {
+  const finish = (addresses: string[], family: 4 | 6) => {
+    if (options.all) {
+      callback(
+        null,
+        addresses.map((address) => ({ address, family })),
+      );
+      return;
+    }
+    callback(null, addresses[0], family);
+  };
+
+  publicDnsResolver.resolve4(hostname, (err4, addrs4) => {
+    if (!err4 && Array.isArray(addrs4) && addrs4.length > 0) {
+      finish(addrs4, 4);
+      return;
+    }
+    publicDnsResolver.resolve6(hostname, (err6, addrs6) => {
+      if (!err6 && Array.isArray(addrs6) && addrs6.length > 0) {
+        finish(addrs6, 6);
+        return;
+      }
+      // If both public DNS queries returned authoritative not-found/no-data, avoid poisoning OS negative cache.
+      if (isDnsNotFoundCode(err4?.code) && isDnsNotFoundCode(err6?.code)) {
+        callback(err4 ?? err6 ?? Object.assign(new Error(`ENOTFOUND ${hostname}`), { code: 'ENOTFOUND' }), '');
+        return;
+      }
+      // Fallback to OS resolver only when UDP 53 to public resolvers failed (e.g., firewall/timeout).
+      dns.lookup(hostname, options, (osErr, address, family) => {
+        callback(osErr, address, family);
+      });
+    });
+  });
+}
 
 export function defaultTunnelHealthProbe(baseUrl: string, timeoutMs: number): Promise<TunnelProbeResult> {
   return new Promise((resolve) => {
@@ -60,25 +118,34 @@ export function defaultTunnelHealthProbe(baseUrl: string, timeoutMs: number): Pr
     try {
       target = new URL('/health', baseUrl);
       if (target.protocol !== 'https:') {
-        finish({ ok: false });
+        finish({ ok: false, reason: 'invalid_url' });
         return;
       }
     } catch {
-      finish({ ok: false });
+      finish({ ok: false, reason: 'invalid_url' });
       return;
     }
 
     const req = https.get(
-      target.toString(),
       {
-        headers: { 'User-Agent': 'NuvioDeskRemote-HealthProbe', Accept: 'application/json' },
+        protocol: target.protocol,
+        hostname: target.hostname,
+        port: target.port || 443,
+        path: `${target.pathname}${target.search}`,
+        servername: target.hostname,
+        headers: {
+          Host: target.hostname,
+          'User-Agent': 'NuvioDeskRemote-HealthProbe',
+          Accept: 'application/json',
+        },
+        lookup: resolveWithPublicDns as unknown as LookupFunction,
         timeout: timeoutMs,
       },
       (res) => {
         const statusCode = res.statusCode ?? 0;
         if (statusCode !== 200) {
           res.resume();
-          finish({ ok: false });
+          finish({ ok: false, reason: `http_${statusCode}` });
           return;
         }
         const chunks: Buffer[] = [];
@@ -87,7 +154,7 @@ export function defaultTunnelHealthProbe(baseUrl: string, timeoutMs: number): Pr
           total += chunk.length;
           if (total > MAX_PROBE_RESPONSE_BYTES) {
             res.destroy();
-            finish({ ok: false });
+            finish({ ok: false, reason: 'invalid_payload' });
             return;
           }
           chunks.push(chunk);
@@ -99,20 +166,34 @@ export function defaultTunnelHealthProbe(baseUrl: string, timeoutMs: number): Pr
               server_id?: unknown;
             };
             const serverId = typeof parsed.server_id === 'string' ? parsed.server_id : null;
-            finish({ ok: parsed.status === 'ok', serverId });
+            finish(
+              parsed.status === 'ok'
+                ? { ok: true, serverId }
+                : { ok: false, serverId, reason: 'invalid_payload' },
+            );
           } catch {
-            finish({ ok: false });
+            finish({ ok: false, reason: 'invalid_payload' });
           }
         });
-        res.on('error', () => finish({ ok: false }));
+        res.on('error', () => finish({ ok: false, reason: 'network_error' }));
       },
     );
 
     req.on('timeout', () => {
       req.destroy();
-      finish({ ok: false });
+      finish({ ok: false, reason: 'timeout' });
     });
-    req.on('error', () => finish({ ok: false }));
+    req.on('error', (err: NodeJS.ErrnoException) => {
+      if (isDnsNotFoundCode(err?.code)) {
+        finish({ ok: false, reason: 'dns_not_found' });
+        return;
+      }
+      if (err?.code === 'ETIMEDOUT' || err?.code === 'ESOCKETTIMEDOUT') {
+        finish({ ok: false, reason: 'timeout' });
+        return;
+      }
+      finish({ ok: false, reason: 'network_error' });
+    });
   });
 }
 
@@ -206,6 +287,8 @@ export class TunnelManager {
   private stopped = false;
   private hasBeenActive = false;
   private invalidTokenDetected = false;
+  private probeConfirmedForProc = false;
+  private rateLimitedForProc = false;
   private generation = 0;
   private restartTimer: NodeJS.Timeout | null = null;
   private healthTimer: NodeJS.Timeout | null = null;
@@ -213,6 +296,7 @@ export class TunnelManager {
   private probeInFlight = false;
   private healthFailures = 0;
   private backoffIndex = 0;
+  private rateLimitBackoffIndex = 0;
   private readonly port: number;
   private readonly onUpdateCallback: (snapshot: TunnelSnapshot) => void;
   private readonly mode: TunnelMode;
@@ -227,8 +311,10 @@ export class TunnelManager {
   private readonly healthIntervalMs: number;
   private readonly healthTimeoutMs: number;
   private readonly healthMaxFailures: number;
+  private readonly dnsWarmupMaxFailures: number;
   private readonly namedReadyFallbackMs: number;
   private readonly backoffMs: number[];
+  private readonly rateLimitBackoffMs: number[];
 
   constructor(
     port: number,
@@ -253,8 +339,12 @@ export class TunnelManager {
     this.healthIntervalMs = Math.max(20, options.healthIntervalMs ?? DEFAULT_HEALTH_INTERVAL_MS);
     this.healthTimeoutMs = Math.max(50, options.healthTimeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS);
     this.healthMaxFailures = Math.max(1, options.healthMaxFailures ?? DEFAULT_HEALTH_MAX_FAILURES);
+    this.dnsWarmupMaxFailures = Math.max(1, options.dnsWarmupMaxFailures ?? DEFAULT_DNS_WARMUP_MAX_FAILURES);
     this.namedReadyFallbackMs = Math.max(10, options.namedReadyFallbackMs ?? DEFAULT_NAMED_READY_FALLBACK_MS);
     this.backoffMs = options.backoffMs && options.backoffMs.length > 0 ? [...options.backoffMs] : [...DEFAULT_BACKOFF_MS];
+    this.rateLimitBackoffMs = options.rateLimitBackoffMs && options.rateLimitBackoffMs.length > 0
+      ? [...options.rateLimitBackoffMs]
+      : [...DEFAULT_RATE_LIMIT_BACKOFF_MS];
   }
 
   public getMode(): TunnelMode {
@@ -312,6 +402,7 @@ export class TunnelManager {
 
   public retryNow(): void {
     this.backoffIndex = 0;
+    this.rateLimitBackoffIndex = 0;
     this.healthFailures = 0;
     this.invalidTokenDetected = false;
     this.start();
@@ -322,8 +413,11 @@ export class TunnelManager {
     this.stopped = true;
     this.hasBeenActive = false;
     this.invalidTokenDetected = false;
+    this.probeConfirmedForProc = false;
+    this.rateLimitedForProc = false;
     this.healthFailures = 0;
     this.backoffIndex = 0;
+    this.rateLimitBackoffIndex = 0;
     this.probeInFlight = false;
     this.url = null;
     this.status = 'off';
@@ -370,7 +464,19 @@ export class TunnelManager {
     return delay;
   }
 
-  private scheduleRestart(gen: number, reason: string, emitReconnecting: boolean): void {
+  private nextRateLimitBackoffDelay(): number {
+    const idx = Math.min(this.rateLimitBackoffIndex, this.rateLimitBackoffMs.length - 1);
+    const delay = this.rateLimitBackoffMs[idx];
+    this.rateLimitBackoffIndex = Math.min(this.rateLimitBackoffIndex + 1, this.rateLimitBackoffMs.length - 1);
+    return delay;
+  }
+
+  private scheduleRestart(
+    gen: number,
+    reason: string,
+    emitReconnecting: boolean,
+    opts?: { delayMs?: number; errorCode?: string | null },
+  ): void {
     if (this.stopped || gen !== this.generation || this.invalidTokenDetected) return;
     if (this.healthTimer) {
       clearTimeout(this.healthTimer);
@@ -384,11 +490,12 @@ export class TunnelManager {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
     }
-    const delay = this.nextBackoffDelay();
+    const delay = opts?.delayMs ?? this.nextBackoffDelay();
+    const errorCode = opts?.errorCode ?? null;
     if (emitReconnecting) {
-      this.emitState('reconnecting', this.mode === 'named' ? this.fixedUrl : null, null);
+      this.emitState('reconnecting', this.mode === 'named' ? this.fixedUrl : null, errorCode);
     } else {
-      this.emitState('starting', null, null);
+      this.emitState('starting', null, errorCode);
     }
     warn(`tunnel: ${reason}; restarting in ${delay}ms`);
     this.restartTimer = setTimeout(() => {
@@ -425,11 +532,21 @@ export class TunnelManager {
 
     this.probeInFlight = true;
     let healthy = false;
+    let reason = 'probe_failed';
     try {
       const res = await this.probeFn(probeUrl, this.healthTimeoutMs);
-      healthy = Boolean(res?.ok) && (!this.expectedServerId || res?.serverId === this.expectedServerId);
+      if (!res?.ok) {
+        healthy = false;
+        reason = res?.reason || 'probe_failed';
+      } else if (this.expectedServerId && res?.serverId !== this.expectedServerId) {
+        healthy = false;
+        reason = 'server_id_mismatch';
+      } else {
+        healthy = true;
+      }
     } catch {
       healthy = false;
+      reason = 'probe_error';
     } finally {
       this.probeInFlight = false;
     }
@@ -438,9 +555,11 @@ export class TunnelManager {
 
     if (healthy) {
       this.healthFailures = 0;
+      this.probeConfirmedForProc = true;
+      this.backoffIndex = 0;
+      this.rateLimitBackoffIndex = 0;
       if (this.status !== 'active' || this.url !== probeUrl) {
         this.hasBeenActive = true;
-        this.backoffIndex = 0;
         info(`tunnel: Remote Tunnel active: ${probeUrl}`);
         this.emitState('active', probeUrl, null);
       }
@@ -448,9 +567,12 @@ export class TunnelManager {
       return;
     }
 
+    const maxFailures = !this.probeConfirmedForProc && reason === 'dns_not_found'
+      ? this.dnsWarmupMaxFailures
+      : this.healthMaxFailures;
     this.healthFailures += 1;
-    warn(`tunnel: health probe failed (${this.healthFailures}/${this.healthMaxFailures}) for ${probeUrl}`);
-    if (this.healthFailures >= this.healthMaxFailures) {
+    warn(`tunnel: health probe failed (${this.healthFailures}/${maxFailures}) for ${probeUrl} (${reason})`);
+    if (this.healthFailures >= maxFailures) {
       this.healthFailures = 0;
       const zombie = this.proc;
       this.proc = null;
@@ -683,6 +805,8 @@ export class TunnelManager {
       this.healthTimer = null;
     }
     this.healthFailures = 0;
+    this.probeConfirmedForProc = false;
+    this.rateLimitedForProc = false;
 
     if (this.hasBeenActive) {
       this.emitState('reconnecting', this.mode === 'named' ? this.fixedUrl : null, null);
@@ -753,12 +877,16 @@ export class TunnelManager {
           return;
         }
 
+        if (!isNamed && RATE_LIMIT_PATTERN.test(text) && !this.rateLimitedForProc) {
+          this.rateLimitedForProc = true;
+          warn('tunnel: Cloudflare rate limit (429) detected; backing off');
+        }
+
         const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
         if (match && match[0]) {
           const foundUrl = match[0].toLowerCase();
           if (this.url !== foundUrl || this.status !== 'active') {
             this.hasBeenActive = true;
-            this.backoffIndex = 0;
             this.healthFailures = 0;
             info(`tunnel: Remote Tunnel active: ${foundUrl}`);
             this.emitState('active', foundUrl, null);
@@ -797,7 +925,16 @@ export class TunnelManager {
           this.healthTimer = null;
         }
         if (!this.stopped && !this.invalidTokenDetected) {
-          this.scheduleRestart(gen, `cloudflared exited (code=${code ?? '?'})`, this.hasBeenActive);
+          if (this.rateLimitedForProc) {
+            this.scheduleRestart(
+              gen,
+              `cloudflared exited after rate limit 429 (code=${code ?? '?'})`,
+              true,
+              { delayMs: this.nextRateLimitBackoffDelay(), errorCode: 'rate_limited' },
+            );
+          } else {
+            this.scheduleRestart(gen, `cloudflared exited (code=${code ?? '?'})`, this.hasBeenActive);
+          }
         }
       });
     } catch (err) {

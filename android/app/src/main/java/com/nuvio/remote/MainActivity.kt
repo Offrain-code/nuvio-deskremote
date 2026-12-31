@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.nuvio.remote.connection.AutoSyncHooks
 import com.nuvio.remote.connection.ConnState
+import com.nuvio.remote.connection.DEFAULT_WS_PORT
 import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.connection.NuvioBridgeStatus
 import com.nuvio.remote.connection.NuvioConnection
@@ -33,6 +34,7 @@ import com.nuvio.remote.connection.QrPairParser
 import com.nuvio.remote.connection.QrPairPayload
 import com.nuvio.remote.connection.ScreenProfile
 import com.nuvio.remote.connection.WifiLatencyLock
+import com.nuvio.remote.connection.isCellularOnlyTransport
 import com.nuvio.remote.data.AppPrefs
 import com.nuvio.remote.discovery.PcService
 import com.nuvio.remote.discovery.discoverUdp
@@ -196,8 +198,13 @@ class MainActivity : ComponentActivity() {
                 configProvider = { pairing.activeAutoSync },
                 onConfigUpdated = { config -> pairing.activeAutoSync = config },
             ),
+            isCellularOnlyProvider = { isActiveNetworkCellularOnly(this) },
         )
-        conn.setPreferredLanHost(appPrefs.savedLanHost)
+        val savedLanPort = pairing.activeProfile()
+            ?.takeIf { !EndpointUrlResolver.isRemoteTunnelHost(it.host) }
+            ?.port
+            ?: DEFAULT_WS_PORT
+        conn.setPreferredLanHost(appPrefs.savedLanHost, savedLanPort)
         controller = ScreenStreamController(conn)
         wifiLatencyLock = WifiLatencyLock(this)
         scope.launch {
@@ -288,7 +295,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         appPrefs.savedLanHost = found.ip
-        conn.setPreferredLanHost(found.ip)
+        conn.setPreferredLanHost(found.ip, found.port)
         if (pairing.savedHost != found.ip) {
             pairing.savedHost = found.ip
             conn.connect(found.ip, found.port)
@@ -303,7 +310,7 @@ class MainActivity : ComponentActivity() {
             if (found != null) {
                 if (shouldAutoConnectDiscovered(pairing.isPaired(), pairing.savedHost, pairing.savedServerId, found)) {
                     appPrefs.savedLanHost = found.ip
-                    conn.setPreferredLanHost(found.ip)
+                    conn.setPreferredLanHost(found.ip, found.port)
                     pairing.savedHost = found.ip
                     conn.connect(found.ip, found.port)
                 }
@@ -322,7 +329,7 @@ class MainActivity : ComponentActivity() {
         val isRemoteUrl = EndpointUrlResolver.isRemoteTunnelHost(clean)
         if (!isRemoteUrl && EndpointUrlResolver.isPrivateLanHost(clean)) {
             appPrefs.savedLanHost = EndpointUrlResolver.extractHostOnly(clean)
-            conn.setPreferredLanHost(appPrefs.savedLanHost)
+            conn.setPreferredLanHost(appPrefs.savedLanHost, port)
         }
         pairing.savedHost = clean
         conn.connect(clean, port)
@@ -497,6 +504,16 @@ class MainActivity : ComponentActivity() {
         private const val DEFAULT_PORT = 8787
         private const val REQ_POST_NOTIFICATIONS = 1001
         internal const val EXTRA_INITIAL_TAB = "initial_tab"
+
+        private fun isActiveNetworkCellularOnly(context: android.content.Context): Boolean {
+            val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
+            val activeNet = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(activeNet) ?: return false
+            val hasWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            val hasCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+            return isCellularOnlyTransport(hasWifi = hasWifi, hasCellular = hasCellular)
+        }
 
         /**
          * Routes hardware volume keys to the PC only when audio is NOT playing locally on the phone.

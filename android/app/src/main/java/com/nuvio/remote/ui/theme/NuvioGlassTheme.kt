@@ -63,14 +63,25 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Locked 6-tier corner radius scale for Liquid Glass v3.2 (DESIGN-SPEC §5.21.2). */
+/** Locked corner radius scale for Liquid Glass v3.2 / Wave 2 (DESIGN-SPEC §5.21.2). */
 object NuvioRadius {
     val xs: Dp = 8.dp
     val sm: Dp = 12.dp
     val md: Dp = 14.dp
-    val lg: Dp = 18.dp
+    val lg: Dp = 20.dp
     val xl: Dp = 24.dp
     val pill: Dp = 999.dp
+    val button: Dp = md
+    val card: Dp = lg
+}
+
+/** Shared layout margin and button height tokens across all 5 tabs and Top Bars (Wave 2 P2). */
+object NuvioLayout {
+    val screenHorizontalMargin: Dp = 16.dp
+    val chipHeight: Dp = 36.dp
+    val topIconButtonSize: Dp = 44.dp
+    val minTouchTarget: Dp = 48.dp
+    val primaryCtaHeight: Dp = 52.dp
 }
 
 /** Safe chrome insets reserved for floating top bar and bottom dock over live page backdrop. */

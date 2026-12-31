@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,8 +33,11 @@ import com.nuvio.remote.pairing.PairingManager
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,10 +85,10 @@ internal fun OfflineConnectionBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .heightIn(min = 48.dp)
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 2.dp)
+            .heightIn(min = NuvioLayout.minTouchTarget)
             .nuvioGlass(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(NuvioRadius.button),
                 variant = GlassVariant.REGULAR,
                 elevated = true,
                 accentTint = scheme.statusWarning,
@@ -135,9 +137,10 @@ internal fun OfflineConnectionBanner(
 @Composable
 private fun OfflineBannerActionChip(label: String, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     Box(
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = NuvioLayout.minTouchTarget)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
@@ -146,7 +149,7 @@ private fun OfflineBannerActionChip(label: String, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+                .background(activeBrush)
                 .border(1.dp, scheme.pillActiveBorder, CircleShape)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,

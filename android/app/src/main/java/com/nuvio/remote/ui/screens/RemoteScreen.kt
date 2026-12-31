@@ -1,5 +1,8 @@
 package com.nuvio.remote.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedContent
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,9 +60,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsControllerCompat
 import com.nuvio.remote.connection.ConnState
 import com.nuvio.remote.connection.NuvioBridgeStateHolder
 import com.nuvio.remote.connection.NuvioBridgeStatus
@@ -76,6 +82,7 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioChromeInsets
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
@@ -84,8 +91,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val HERO_POSTER_MAX_PX = 640
+private const val HERO_ARTWORK_MAX_PX = 1080
+private const val TOP_BAR_CLEARANCE_DP = 58
 private const val ACTIVE_KEYBOARD_CYAN = 0xFF38BDF8
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 internal data class RemoteCockpitMetrics(
     val horizontalPadding: Dp,
@@ -230,24 +244,31 @@ fun RemoteScreen(
 
     var activeSheet by remember { mutableStateOf(PlayerSheetType.NONE) }
     var searchOverlayOpen by rememberSaveable { mutableStateOf(false) }
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var minimizedMediaKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeMediaKey = nowPlayingMediaKey(nowPlaying)
     val isLiveTv = isLiveTvSession(nowPlaying, liveTvScreen != null)
-    val showNowPlaying = shouldAutoShowNowPlaying(nowPlaying, serverState, minimizedMediaKey)
 
     LaunchedEffect(showNowPlaying) {
         onNowPlayingVisibleChange(showNowPlaying)
     }
 
-    RemoteScreenEffects(
+    RemotePlaybackTransitionEffect(
+        bridgeStatus = bridgeStatus,
+        nowPlaying = nowPlaying,
         activeMediaKey = activeMediaKey,
+        showNowPlaying = showNowPlaying,
         minimizedMediaKey = minimizedMediaKey,
+        onShowNowPlayingChange = { showNowPlaying = it },
+        onMinimizedMediaKeyChange = { minimizedMediaKey = it },
+    )
+
+    RemoteScreenEffects(
         serverState = serverState,
         searchOverlayOpen = searchOverlayOpen,
         sources = sources,
         activeSheet = activeSheet,
-        onResetMinimized = { minimizedMediaKey = null },
         onOpenSearchOverlay = { searchOverlayOpen = true },
         onSearchOverlayVisibleChange = onSearchOverlayVisibleChange,
         onActiveSheetChange = { activeSheet = it },
@@ -257,115 +278,123 @@ fun RemoteScreen(
         activeSheet = PlayerSheetType.NONE
     }
 
-    val posterBitmap = rememberRemoteBitmap(nowPlaying?.imageUrl, maxDimensionPx = HERO_POSTER_MAX_PX)
-    val posterColor = remember(posterBitmap) { extractPosterAmbientColor(posterBitmap) }
+    val heroBitmap = rememberRemoteBitmap(nowPlaying?.heroImageUrl, maxDimensionPx = HERO_ARTWORK_MAX_PX)
+    val posterColor = remember(heroBitmap) { extractPosterAmbientColor(heroBitmap) }
+    val topHeroIsLight = remember(heroBitmap) { isTopHeroRegionLight(heroBitmap) }
+    val scheme = LocalNuvioColors.current
+
+    HeroStatusBarIconsEffect(
+        showNowPlaying = showNowPlaying,
+        hasHeroArtwork = heroBitmap != null,
+        isDarkScheme = scheme.isDark,
+        topHeroIsLight = topHeroIsLight,
+    )
+
+    val bottomChromePadding = if (searchOverlayOpen) 0.dp else chromeInsets.bottomDockHeight
+    val handleMinimize = {
+        if (hapticsEnabled) Haptics.tab(context)
+        minimizedMediaKey = activeMediaKey
+        showNowPlaying = false
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (showNowPlaying) {
-            NowPlayingAmbientGlowBackdrop(posterColor = posterColor)
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(bottom = if (searchOverlayOpen) 0.dp else chromeInsets.bottomDockHeight),
+        SharedTransitionLayout(
+            modifier = Modifier.fillMaxSize(),
         ) {
-            RemoteMinimalTopBar(
-                connState = connState,
-                activePcName = activePcName,
-                isTunnelActive = isTunnelActive,
-                showMinimize = showNowPlaying,
-                keyboardActive = searchOverlayOpen,
-                wakeInfo = wakeInfo,
-                onReconnect = onReconnect,
-                onMinimize = {
-                    if (hapticsEnabled) Haptics.tab(context)
-                    minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
-                },
-                onStatusClick = onStatusClick,
-                onToggleKeyboard = {
-                    if (hapticsEnabled) Haptics.tab(context)
-                    val next = !searchOverlayOpen
-                    searchOverlayOpen = next
-                    val canOpenSearch = !showNowPlaying && serverState != NuvioScreenState.PLAYER
-                    if (next && canOpenSearch && serverState != NuvioScreenState.SEARCH) {
-                        onNav("search")
+            val playerBoundsTransform = remember(reducedMotion) {
+                BoundsTransform { _, _ -> NuvioSemanticMotion.liquidSpringDefault(reducedMotion) }
+            }
+            AnimatedContent(
+                targetState = showNowPlaying,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        (EnterTransition.None togetherWith ExitTransition.None)
+                            .using(SizeTransform(clip = false))
+                    } else {
+                        (
+                            fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) togetherWith
+                                fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
+                            ).using(SizeTransform(clip = false))
                     }
                 },
-                onFullscreen = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onKey("F11")
-                },
-            )
-
-            SharedTransitionLayout(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
-                val playerBoundsTransform = remember(reducedMotion) {
-                    BoundsTransform { _, _ -> NuvioSemanticMotion.liquidSpringDefault(reducedMotion) }
-                }
-                AnimatedContent(
-                    targetState = showNowPlaying,
-                    transitionSpec = {
-                        if (reducedMotion) {
-                            (EnterTransition.None togetherWith ExitTransition.None)
-                                .using(SizeTransform(clip = false))
-                        } else {
-                            (
-                                fadeIn(tween(NuvioSemanticMotion.SPATIAL_CROSSFADE_DURATION_MS)) togetherWith
-                                    fadeOut(tween(NuvioSemanticMotion.PAD_RECEDE_DURATION_MS))
-                                ).using(SizeTransform(clip = false))
+                label = "remoteLivingState",
+                modifier = Modifier.fillMaxSize(),
+            ) { isNowPlayingState ->
+                RemoteBodyContent(
+                    showNowPlaying = isNowPlayingState,
+                    nowPlaying = nowPlaying,
+                    heroBitmap = heroBitmap,
+                    posterColor = posterColor,
+                    topHeroIsLight = topHeroIsLight,
+                    bottomChromePadding = bottomChromePadding,
+                    bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
+                    isLiveTv = isLiveTv,
+                    activeSheet = activeSheet,
+                    swipePadMode = swipePadMode,
+                    showGestureHint = !padHintDismissed,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@AnimatedContent,
+                    playerBoundsTransform = playerBoundsTransform,
+                    reducedMotion = reducedMotion,
+                    lateralPadSharedModifier = lateralPadSharedModifier,
+                    lateralBottomRowModifier = lateralBottomRowModifier,
+                    lateralSplitProgress = lateralSplitProgress,
+                    onSelectMode = onSwipePadModeChange,
+                    onDismissHint = onDismissPadHint,
+                    onMinimize = handleMinimize,
+                    onExpandPlayer = {
+                        if (activeMediaKey != null) {
+                            minimizedMediaKey = null
+                            showNowPlaying = true
                         }
                     },
-                    label = "remoteLivingState",
-                    modifier = Modifier.fillMaxSize(),
-                ) { isNowPlayingState ->
-                    RemoteBodyContent(
-                        showNowPlaying = isNowPlayingState,
-                        nowPlaying = nowPlaying,
-                        posterBitmap = posterBitmap,
-                        posterColor = posterColor,
-                        bridgeConnected = bridgeStatus == NuvioBridgeStatus.CONNECTED,
-                        isLiveTv = isLiveTv,
-                        activeSheet = activeSheet,
-                        swipePadMode = swipePadMode,
-                        showGestureHint = !padHintDismissed,
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = this@AnimatedContent,
-                        playerBoundsTransform = playerBoundsTransform,
-                        reducedMotion = reducedMotion,
-                        lateralPadSharedModifier = lateralPadSharedModifier,
-                        lateralBottomRowModifier = lateralBottomRowModifier,
-                        lateralSplitProgress = lateralSplitProgress,
-                        onSelectMode = onSwipePadModeChange,
-                        onDismissHint = onDismissPadHint,
-                        onMinimize = {
-                            if (hapticsEnabled) Haptics.tab(context)
-                            minimizedMediaKey = activeMediaKey ?: FALLBACK_MEDIA_KEY
-                        },
-                        onExpandPlayer = { minimizedMediaKey = null },
-                        onNav = onNav,
-                        onKey = onKey,
-                        onOpenSearch = { searchOverlayOpen = true },
-                        onOpenAppsTab = onOpenAppsTab,
-                        onOpenAppsSubTab = onOpenAppsSubTab,
-                        onSeekTo = { bridge.seekTo(it) },
-                        onControl = { action, value -> bridge.sendControl(action, value) },
-                        onOpenSheet = { target ->
-                            if (target == PlayerSheetType.SOURCES) {
-                                bridge.requestSources(force = true)
-                            } else {
-                                requestSheetData(bridge, target)
-                            }
-                            activeSheet = target
-                        },
-                        onOpenCinemaMode = onOpenCinemaMode,
-                    )
-                }
+                    onNav = onNav,
+                    onKey = onKey,
+                    onOpenSearch = { searchOverlayOpen = true },
+                    onOpenAppsTab = onOpenAppsTab,
+                    onOpenAppsSubTab = onOpenAppsSubTab,
+                    onSeekTo = { bridge.seekTo(it) },
+                    onControl = { action, value -> bridge.sendControl(action, value) },
+                    onOpenSheet = { target ->
+                        if (target == PlayerSheetType.SOURCES) {
+                            bridge.requestSources(force = true)
+                        } else {
+                            requestSheetData(bridge, target)
+                        }
+                        activeSheet = target
+                    },
+                    onOpenCinemaMode = onOpenCinemaMode,
+                )
             }
         }
+
+        RemoteMinimalTopBar(
+            connState = connState,
+            activePcName = activePcName,
+            isTunnelActive = isTunnelActive,
+            showMinimize = showNowPlaying,
+            keyboardActive = searchOverlayOpen,
+            wakeInfo = wakeInfo,
+            onReconnect = onReconnect,
+            onMinimize = handleMinimize,
+            onStatusClick = onStatusClick,
+            onToggleKeyboard = {
+                if (hapticsEnabled) Haptics.tab(context)
+                val next = !searchOverlayOpen
+                searchOverlayOpen = next
+                val canOpenSearch = !showNowPlaying && serverState != NuvioScreenState.PLAYER
+                if (next && canOpenSearch && serverState != NuvioScreenState.SEARCH) {
+                    onNav("search")
+                }
+            },
+            onFullscreen = {
+                if (hapticsEnabled) Haptics.action(context)
+                onKey("F11")
+            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding(),
+        )
 
         RemoteVolumeHud(
             event = volumeHudEvent,
@@ -415,23 +444,87 @@ fun RemoteScreen(
 }
 
 @Composable
-private fun RemoteScreenEffects(
+private fun RemotePlaybackTransitionEffect(
+    bridgeStatus: NuvioBridgeStatus,
+    nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
     activeMediaKey: String?,
+    showNowPlaying: Boolean,
     minimizedMediaKey: String?,
+    onShowNowPlayingChange: (Boolean) -> Unit,
+    onMinimizedMediaKeyChange: (String?) -> Unit,
+) {
+    var hasCapturedBridgeBaseline by remember { mutableStateOf(bridgeStatus == NuvioBridgeStatus.CONNECTED) }
+    var lastMediaKey by remember { mutableStateOf(activeMediaKey) }
+    var lastWasPlaying by remember { mutableStateOf(nowPlaying?.isPlaying == true) }
+
+    LaunchedEffect(bridgeStatus, activeMediaKey, nowPlaying?.isPlaying) {
+        val currentPlaying = nowPlaying?.isPlaying == true
+        if (activeMediaKey == null) {
+            onShowNowPlayingChange(false)
+            onMinimizedMediaKeyChange(null)
+            lastMediaKey = null
+            lastWasPlaying = false
+            if (bridgeStatus != NuvioBridgeStatus.CONNECTED) {
+                hasCapturedBridgeBaseline = false
+            }
+            return@LaunchedEffect
+        }
+        val effectiveMinimizedKey = if (minimizedMediaKey != null && minimizedMediaKey != activeMediaKey) {
+            onMinimizedMediaKeyChange(null)
+            null
+        } else {
+            minimizedMediaKey
+        }
+        if (bridgeStatus == NuvioBridgeStatus.CONNECTED && !hasCapturedBridgeBaseline) {
+            hasCapturedBridgeBaseline = true
+            lastMediaKey = activeMediaKey
+            lastWasPlaying = currentPlaying
+            return@LaunchedEffect
+        }
+        val nextShow = shouldAutoShowNowPlaying(
+            nowPlaying = nowPlaying,
+            wasPlaying = lastWasPlaying,
+            isCurrentlyShown = showNowPlaying,
+            minimizedMediaKey = effectiveMinimizedKey,
+            previousMediaKey = lastMediaKey,
+        )
+        onShowNowPlayingChange(nextShow)
+        lastMediaKey = activeMediaKey
+        lastWasPlaying = currentPlaying
+    }
+}
+
+@Composable
+private fun HeroStatusBarIconsEffect(
+    showNowPlaying: Boolean,
+    hasHeroArtwork: Boolean,
+    isDarkScheme: Boolean,
+    topHeroIsLight: Boolean,
+) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(view, showNowPlaying, isDarkScheme, hasHeroArtwork, topHeroIsLight) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowInsetsControllerCompat(it, view) }
+        if (showNowPlaying && hasHeroArtwork && controller != null) {
+            controller.isAppearanceLightStatusBars = !isDarkScheme && topHeroIsLight
+        }
+        onDispose {
+            controller?.isAppearanceLightStatusBars = !isDarkScheme
+        }
+    }
+}
+
+@Composable
+private fun RemoteScreenEffects(
     serverState: NuvioScreenState,
     searchOverlayOpen: Boolean,
     sources: com.nuvio.remote.connection.NuvioSourceList?,
     activeSheet: PlayerSheetType,
-    onResetMinimized: () -> Unit,
     onOpenSearchOverlay: () -> Unit,
     onSearchOverlayVisibleChange: (Boolean) -> Unit,
     onActiveSheetChange: (PlayerSheetType) -> Unit,
 ) {
-    LaunchedEffect(activeMediaKey) {
-        if (activeMediaKey != null && minimizedMediaKey != activeMediaKey) {
-            onResetMinimized()
-        }
-    }
     LaunchedEffect(serverState) {
         if (serverState == NuvioScreenState.SEARCH) onOpenSearchOverlay()
     }
@@ -450,8 +543,10 @@ private fun RemoteScreenEffects(
 private fun RemoteBodyContent(
     showNowPlaying: Boolean,
     nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
-    posterBitmap: android.graphics.Bitmap?,
+    heroBitmap: android.graphics.Bitmap?,
     posterColor: Color?,
+    topHeroIsLight: Boolean,
+    bottomChromePadding: Dp,
     bridgeConnected: Boolean,
     isLiveTv: Boolean,
     activeSheet: PlayerSheetType,
@@ -481,8 +576,10 @@ private fun RemoteBodyContent(
     if (showNowPlaying) {
         RemoteNowPlayingPanel(
             nowPlaying = nowPlaying,
-            posterBitmap = posterBitmap,
+            heroBitmap = heroBitmap,
             posterColor = posterColor,
+            topHeroIsLight = topHeroIsLight,
+            bottomChromePadding = bottomChromePadding,
             bridgeConnected = bridgeConnected,
             isLiveTv = isLiveTv,
             activeSheet = activeSheet,
@@ -504,6 +601,7 @@ private fun RemoteBodyContent(
             showGestureHint = showGestureHint,
             nowPlaying = nowPlaying,
             isLiveTv = isLiveTv,
+            bottomChromePadding = bottomChromePadding,
             sharedTransitionScope = sharedTransitionScope,
             animatedVisibilityScope = animatedVisibilityScope,
             playerBoundsTransform = playerBoundsTransform,
@@ -530,6 +628,7 @@ private fun RemoteNavigationState(
     showGestureHint: Boolean,
     nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
     isLiveTv: Boolean,
+    bottomChromePadding: Dp,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     playerBoundsTransform: BoundsTransform,
@@ -568,7 +667,10 @@ private fun RemoteNavigationState(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(top = TOP_BAR_CLEARANCE_DP.dp, bottom = bottomChromePadding)
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RemoteModulesStrip(
@@ -653,16 +755,17 @@ private fun RemoteMinimalTopBar(
     onStatusClick: () -> Unit,
     onToggleKeyboard: () -> Unit,
     onFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val reducedMotion = LocalReducedMotion.current
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 54.dp)
-            .padding(horizontal = 14.dp, vertical = 2.dp),
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.weight(1f),
@@ -730,7 +833,7 @@ private fun RemoteMinimalTopBar(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TopBarGlassIconButton(
                     icon = Icons.Rounded.Keyboard,
@@ -776,72 +879,78 @@ private fun RemoteDynamicIslandStatusPill(
         else -> l10n("Offline…", "Sem conexão…")
     }
 
-    Row(
+    Box(
         modifier = Modifier
-            .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
-            .defaultMinSize(minHeight = 48.dp)
-            .nuvioGlass(
-                shape = CircleShape,
-                variant = GlassVariant.REGULAR,
-                accentTint = if (isOffline) scheme.statusWarning else Color.Unspecified,
-            )
+            .defaultMinSize(minHeight = NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onStatusClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        StatusLed(connState = connState)
-        AnimatedContent(
-            targetState = statusText,
-            transitionSpec = {
-                if (reducedMotion) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    fadeIn(tween(160)) togetherWith fadeOut(tween(120))
-                }
-            },
-            label = "dynamicIslandStatusText",
-            modifier = Modifier.weight(1f, fill = false),
-        ) { animatedStatus ->
-            NuvioText(
-                text = animatedStatus,
-                style = NuvioTypography.KeyLabelCompact,
-                color = scheme.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
-            DynamicIslandActionChip(
-                label = if (waking) "…" else l10n("Wake", "Acordar PC"),
-                onClick = {
-                    if (waking) return@DynamicIslandActionChip
-                    if (hapticsEnabled) Haptics.action(context)
-                    waking = true
-                    scope.launch {
-                        val sent = withContext(Dispatchers.IO) { NuvioWakeOnLan.sendWake(wakeInfo) }
-                        waking = false
-                        wakeSent = sent
-                        if (sent) {
-                            delay(2_500L)
-                            wakeSent = false
-                        }
+        Row(
+            modifier = Modifier
+                .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
+                .defaultMinSize(minHeight = NuvioLayout.topIconButtonSize)
+                .nuvioGlass(
+                    shape = CircleShape,
+                    variant = GlassVariant.REGULAR,
+                    accentTint = if (isOffline) scheme.statusWarning else Color.Unspecified,
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            StatusLed(connState = connState)
+            AnimatedContent(
+                targetState = statusText,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(tween(160)) togetherWith fadeOut(tween(120))
                     }
                 },
-            )
-        }
-        if (isOffline) {
-            DynamicIslandActionChip(
-                label = l10n("Retry", "Reconectar"),
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onReconnect()
-                },
-            )
+                label = "dynamicIslandStatusText",
+                modifier = Modifier.weight(1f, fill = false),
+            ) { animatedStatus ->
+                NuvioText(
+                    text = animatedStatus,
+                    style = NuvioTypography.KeyLabelCompact,
+                    color = scheme.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (isOffline && wakeInfo != null && wakeInfo.macs.isNotEmpty()) {
+                DynamicIslandActionChip(
+                    label = if (waking) "…" else l10n("Wake", "Acordar PC"),
+                    onClick = {
+                        if (waking) return@DynamicIslandActionChip
+                        if (hapticsEnabled) Haptics.action(context)
+                        waking = true
+                        scope.launch {
+                            val sent = withContext(Dispatchers.IO) { NuvioWakeOnLan.sendWake(wakeInfo) }
+                            waking = false
+                            wakeSent = sent
+                            if (sent) {
+                                delay(2_500L)
+                                wakeSent = false
+                            }
+                        }
+                    },
+                )
+            }
+            if (isOffline) {
+                DynamicIslandActionChip(
+                    label = l10n("Retry", "Reconectar"),
+                    onClick = {
+                        if (hapticsEnabled) Haptics.action(context)
+                        onReconnect()
+                    },
+                )
+            }
         }
     }
 }
@@ -851,7 +960,10 @@ private fun DynamicIslandActionChip(label: String, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(
+                minWidth = NuvioLayout.minTouchTarget,
+                minHeight = NuvioLayout.minTouchTarget,
+            )
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 2.dp),
@@ -883,7 +995,7 @@ private fun TopBarGlassIconButton(icon: ImageVector, description: String, active
     val cyan = Color(ACTIVE_KEYBOARD_CYAN)
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -893,13 +1005,13 @@ private fun TopBarGlassIconButton(icon: ImageVector, description: String, active
     ) {
         val visualMod = if (active) {
             Modifier
-                .size(38.dp)
+                .size(NuvioLayout.topIconButtonSize)
                 .clip(CircleShape)
                 .background(cyan.copy(alpha = 0.22f))
                 .border(1.dp, cyan.copy(alpha = 0.6f), CircleShape)
         } else {
             Modifier
-                .size(38.dp)
+                .size(NuvioLayout.topIconButtonSize)
                 .nuvioGlass(shape = CircleShape, variant = GlassVariant.REGULAR)
         }
         Box(modifier = visualMod, contentAlignment = Alignment.Center) {
@@ -907,7 +1019,7 @@ private fun TopBarGlassIconButton(icon: ImageVector, description: String, active
                 imageVector = icon,
                 contentDescription = description,
                 tint = if (active) cyan else scheme.textPrimary,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

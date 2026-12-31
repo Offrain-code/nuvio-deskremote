@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,9 +50,11 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.NuvioColorScheme
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.rememberCtaBrush
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,19 +111,20 @@ internal fun SegmentedOptionRow(
     onSelectIndex: (Int) -> Unit,
     scheme: NuvioColorScheme,
 ) {
+    val ctaBrush = rememberCtaBrush(scheme)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(NuvioLayout.minTouchTarget),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(38.dp)
-                .clip(RoundedCornerShape(NuvioRadius.md))
+                .height(NuvioLayout.chipHeight)
+                .clip(RoundedCornerShape(NuvioRadius.button))
                 .background(scheme.contentCellSurface)
-                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md)),
+                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button)),
         )
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -144,11 +146,9 @@ internal fun SegmentedOptionRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 3.dp)
-                                .height(32.dp)
+                                .height(30.dp)
                                 .clip(RoundedCornerShape(NuvioRadius.sm))
-                                .background(
-                                    Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)),
-                                )
+                                .background(ctaBrush)
                                 .border(1.dp, scheme.ctaBorder, RoundedCornerShape(NuvioRadius.sm)),
                         )
                     }
@@ -405,15 +405,15 @@ internal fun HostInputBox(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(NuvioRadius.md)
+    val shape = RoundedCornerShape(NuvioRadius.button)
     Box(
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        modifier = modifier.defaultMinSize(minHeight = NuvioLayout.minTouchTarget),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(NuvioLayout.topIconButtonSize)
                 .clip(shape)
                 .background(scheme.contentCellSurface)
                 .border(1.dp, scheme.contentBorder, shape)
@@ -445,11 +445,13 @@ internal fun SettingsButton(
     fillWidth: Boolean = true,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(NuvioRadius.md)
+    val ctaBrush = rememberCtaBrush(scheme)
+    val shape = RoundedCornerShape(NuvioRadius.button)
     val fg = if (highlighted) scheme.ctaFg else scheme.textPrimary
+    val visualHeight = if (fillWidth) NuvioLayout.primaryCtaHeight else NuvioLayout.chipHeight
     val bgModifier = if (highlighted) {
         Modifier
-            .background(Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)))
+            .background(ctaBrush)
             .border(1.dp, scheme.ctaBorder, shape)
     } else {
         Modifier
@@ -459,7 +461,7 @@ internal fun SettingsButton(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -471,7 +473,7 @@ internal fun SettingsButton(
         Box(
             modifier = Modifier
                 .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
-                .height(38.dp)
+                .height(visualHeight)
                 .clip(shape)
                 .then(bgModifier)
                 .padding(horizontal = 14.dp),

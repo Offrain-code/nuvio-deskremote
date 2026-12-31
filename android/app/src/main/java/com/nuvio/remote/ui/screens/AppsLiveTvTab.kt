@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -54,9 +53,12 @@ import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 
 private const val LIVETV_THUMB_MAX_PX = 256
 
@@ -204,6 +206,7 @@ fun AppsLiveTvTab(
 @Composable
 private fun LiveTvStagesRow(stages: List<NuvioLiveTvStage>, activeStage: String, onSelectStage: (String) -> Unit) {
     val scheme = LocalNuvioColors.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -215,22 +218,18 @@ private fun LiveTvStagesRow(stages: List<NuvioLiveTvStage>, activeStage: String,
             val selected = st.name.equals(activeStage, ignoreCase = true)
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
                     .clickable { onSelectStage(st.name) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .height(34.dp)
+                        .height(NuvioLayout.chipHeight)
                         .clip(CircleShape)
                         .then(
                             if (selected) {
                                 Modifier
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                        ),
-                                    )
+                                    .background(activeBrush)
                                     .border(1.dp, scheme.pillActiveBorder, CircleShape)
                             } else {
                                 Modifier
@@ -294,9 +293,9 @@ private fun LiveTvEventCard(item: NuvioLiveTvItem, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -414,6 +413,7 @@ private fun LiveTvEventCard(item: NuvioLiveTvItem, onClick: () -> Unit) {
 @Composable
 private fun LiveTvActionButtonsRow(buttons: List<NuvioLiveTvButton>, onPress: (NuvioLiveTvButton) -> Unit) {
     val scheme = LocalNuvioColors.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -424,21 +424,17 @@ private fun LiveTvActionButtonsRow(buttons: List<NuvioLiveTvButton>, onPress: (N
         buttons.forEach { btn ->
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
+                    .clip(RoundedCornerShape(NuvioRadius.button))
                     .then(
                         if (btn.accent) {
                             Modifier
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                    ),
-                                )
-                                .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(14.dp))
+                                .background(activeBrush)
+                                .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(NuvioRadius.button))
                         } else {
                             Modifier
                                 .background(scheme.contentCellSurface)
-                                .border(1.dp, scheme.contentBorder, RoundedCornerShape(14.dp))
+                                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button))
                         },
                     )
                     .clickable { onPress(btn) }
@@ -463,12 +459,13 @@ private fun LiveTvActionButtonsRow(buttons: List<NuvioLiveTvButton>, onPress: (N
 @Composable
 private fun LiveTvStateCard(title: String, body: String, ctaLabel: String?, onCta: (() -> Unit)?) {
     val scheme = LocalNuvioColors.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -504,13 +501,9 @@ private fun LiveTvStateCard(title: String, body: String, ctaLabel: String?, onCt
             Box(
                 modifier = Modifier
                     .padding(top = 4.dp)
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.primaryCtaHeight)
                     .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                        ),
-                    )
+                    .background(activeBrush)
                     .border(1.dp, scheme.pillActiveBorder, CircleShape)
                     .clickable(onClick = onCta)
                     .padding(horizontal = 20.dp, vertical = 12.dp),

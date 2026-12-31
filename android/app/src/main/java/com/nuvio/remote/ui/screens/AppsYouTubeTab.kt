@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -62,9 +61,12 @@ import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlinx.coroutines.delay
 
 private data class YouTubeFeedSpec(
@@ -452,6 +454,7 @@ private fun YouTubeSearchBar(
 private fun YouTubeFeedChipsRow(selectedFeed: String, onSelectFeed: (String) -> Unit) {
     val scheme = LocalNuvioColors.current
     val lang = LocalAppLanguage.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -461,23 +464,19 @@ private fun YouTubeFeedChipsRow(selectedFeed: String, onSelectFeed: (String) -> 
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
+                    .defaultMinSize(minHeight = NuvioLayout.minTouchTarget)
                     .clickable { onSelectFeed(spec.key) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(36.dp)
+                        .height(NuvioLayout.chipHeight)
                         .clip(CircleShape)
                         .then(
                             if (selected) {
                                 Modifier
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                        ),
-                                    )
+                                    .background(activeBrush)
                                     .border(1.dp, scheme.pillActiveBorder, CircleShape)
                             } else {
                                 Modifier
@@ -553,16 +552,16 @@ private fun YouTubeVideoCard(video: NuvioYouTubeVideo, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .clip(RoundedCornerShape(topStart = NuvioRadius.card, topEnd = NuvioRadius.card))
                 .background(scheme.contentCellSurface),
         ) {
             if (bmp != null) {
@@ -660,9 +659,9 @@ private fun YouTubeSkeletonCard() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp)),
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card)),
     ) {
         Box(
             modifier = Modifier
@@ -715,9 +714,9 @@ private fun YouTubeStateCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(borderWidth, borderColor, RoundedCornerShape(16.dp))
+            .border(borderWidth, borderColor, RoundedCornerShape(NuvioRadius.card))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -738,10 +737,10 @@ private fun YouTubeStateCard(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .defaultMinSize(minHeight = NuvioLayout.primaryCtaHeight)
+                    .clip(RoundedCornerShape(NuvioRadius.button))
                     .background(scheme.contentCellSurface)
-                    .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(12.dp))
+                    .border(1.dp, scheme.pillActiveBorder, RoundedCornerShape(NuvioRadius.button))
                     .clickable(onClick = onPrimary)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
@@ -769,10 +768,10 @@ private fun YouTubeStateCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .defaultMinSize(minHeight = NuvioLayout.primaryCtaHeight)
+                        .clip(RoundedCornerShape(NuvioRadius.button))
                         .background(scheme.contentCellSurface)
-                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(12.dp))
+                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button))
                         .clickable(onClick = onSecondary)
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,

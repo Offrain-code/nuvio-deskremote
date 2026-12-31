@@ -56,6 +56,7 @@ class ScreenStreamController(private val conn: NuvioConnection) {
     private var activeMonitor: Int = 1
     private var activeRestartTick: Int = -1
     private var activeIsTunnel: Boolean = false
+    private var activeUsedFallbackIce: Boolean = false
     private val initializedRenderers = java.util.Collections.newSetFromMap(
         java.util.WeakHashMap<SurfaceViewRenderer, Boolean>(),
     )
@@ -145,6 +146,29 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         runCatching { audioTrack?.setVolume(vol) }
     }
 
+    /**
+     * Rebuilds the PeerConnection if it fell back to STUN-only before handshake `ice_servers` arrived
+     * and the first video frame has not rendered yet.
+     */
+    fun onIceServersUpdated(
+        context: Context,
+        profile: ScreenProfile,
+        surface: SurfaceViewRenderer,
+        monitorIndex: Int,
+        incomingIceServers: List<NuvioConnection.IceServerConfig>,
+    ) {
+        val shouldRebuild = shouldRebuildForEarlyIceServers(
+            isTunnel = activeIsTunnel && conn.isTunnelActive.value,
+            usedFallbackIce = activeUsedFallbackIce,
+            hasFirstFrame = hasFirstFrame.value,
+            currentStatus = status.value,
+            incomingIceServers = incomingIceServers,
+        )
+        if (shouldRebuild) {
+            start(context, profile, surface, monitorIndex, resetRestartAttempts = false)
+        }
+    }
+
     /** Called when entering the Screen tab or switching streaming quality profile. */
     fun start(
         context: Context,
@@ -187,11 +211,13 @@ class ScreenStreamController(private val conn: NuvioConnection) {
 
         val isTunnel = conn.isTunnelActive.value
         activeIsTunnel = isTunnel
-        val rtcIceServers = if (isTunnel) {
-            buildRtcIceServers(conn.iceServers.value, DEFAULT_TUNNEL_ICE_SERVERS)
+        val (effectiveIce, usedFallback) = if (isTunnel) {
+            resolveEffectiveIceServers(conn.iceServers.value, DEFAULT_TUNNEL_ICE_SERVERS)
         } else {
-            emptyList()
+            emptyList<NuvioConnection.IceServerConfig>() to false
         }
+        activeUsedFallbackIce = usedFallback
+        val rtcIceServers = if (isTunnel) buildRtcIceServers(effectiveIce) else emptyList()
         val rtcConfig = PeerConnection.RTCConfiguration(rtcIceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             if (isTunnel) {
@@ -278,6 +304,7 @@ class ScreenStreamController(private val conn: NuvioConnection) {
         hasFirstFrame.value = false
         activeProfile = null
         activeRestartTick = -1
+        activeUsedFallbackIce = false
         videoTrack?.let { t -> runCatching { t.removeSink(frameForwardingSink) } }
         videoTrack = null
         audioTrack = null
@@ -524,19 +551,33 @@ private fun disposePeerConnection(target: PeerConnection?) {
     runCatching { target.dispose() }
 }
 
-private fun buildRtcIceServers(
+internal fun resolveEffectiveIceServers(
     configured: List<NuvioConnection.IceServerConfig>,
     fallback: List<NuvioConnection.IceServerConfig>,
-): List<PeerConnection.IceServer> {
-    val source = configured.ifEmpty { fallback }
-    return source.mapNotNull { entry ->
+): Pair<List<NuvioConnection.IceServerConfig>, Boolean> =
+    if (configured.isNotEmpty()) configured to false else fallback to true
+
+internal fun shouldRebuildForEarlyIceServers(
+    isTunnel: Boolean,
+    usedFallbackIce: Boolean,
+    hasFirstFrame: Boolean,
+    currentStatus: String,
+    incomingIceServers: List<NuvioConnection.IceServerConfig>,
+): Boolean = isTunnel &&
+    usedFallbackIce &&
+    !hasFirstFrame &&
+    incomingIceServers.isNotEmpty() &&
+    currentStatus != "idle" &&
+    currentStatus != "closed"
+
+private fun buildRtcIceServers(source: List<NuvioConnection.IceServerConfig>): List<PeerConnection.IceServer> =
+    source.mapNotNull { entry ->
         if (entry.urls.isEmpty()) return@mapNotNull null
         val builder = PeerConnection.IceServer.builder(entry.urls)
         if (entry.username.isNotEmpty()) builder.setUsername(entry.username)
         if (entry.credential.isNotEmpty()) builder.setPassword(entry.credential)
         builder.createIceServer()
     }
-}
 
 private fun buildMediaAudioDeviceModule(appContext: Context): JavaAudioDeviceModule {
     val mediaAttrs = AudioAttributes.Builder()

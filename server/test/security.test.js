@@ -298,13 +298,29 @@ test('CompanionServer enforces IPC token, LAN_ONLY, 413 body cap, auth broadcast
     });
     await new Promise((r) => authedSock.once('open', r));
 
-    const welcomePromise = new Promise((resolve) => {
-      authedSock.once('message', (data) => resolve(JSON.parse(data.toString('utf8'))));
+    const welcomeAndIcePromise = new Promise((resolve, reject) => {
+      const msgs = [];
+      const timer = setTimeout(() => reject(new Error('hello handshake timeout')), 3000);
+      const onMsg = (data) => {
+        const parsed = JSON.parse(data.toString('utf8'));
+        msgs.push(parsed);
+        if (msgs.some((m) => m.type === 'welcome') && msgs.some((m) => m.type === 'ice_servers')) {
+          clearTimeout(timer);
+          authedSock.off('message', onMsg);
+          resolve(msgs);
+        }
+      };
+      authedSock.on('message', onMsg);
     });
     authedSock.send(JSON.stringify({ type: 'hello', name: 'Test Phone A' }));
-    const welcome = await welcomePromise;
+    const handshakeMsgs = await welcomeAndIcePromise;
+    const welcome = handshakeMsgs[0];
     assert.equal(welcome.type, 'welcome');
     assert.equal(welcome.pairedToken, undefined);
+    assert.ok(Array.isArray(welcome.iceServers) && welcome.iceServers.length > 0);
+    const iceMsg = handshakeMsgs.find((m) => m.type === 'ice_servers');
+    assert.ok(iceMsg);
+    assert.deepEqual(iceMsg.iceServers, welcome.iceServers);
 
     // Trigger state broadcast -> unauthed socket must NOT receive it
     state.forceState('detail');

@@ -59,7 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,6 +90,7 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
@@ -162,18 +163,22 @@ internal fun RemoteModulesStrip(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithContent {
-                drawContent()
+            .drawWithCache {
                 val fadePx = 24.dp.toPx()
-                if (size.width > fadePx) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Black, Color.Transparent),
-                            startX = size.width - fadePx,
-                            endX = size.width,
-                        ),
-                        blendMode = BlendMode.DstIn,
+                val fadeBrush = if (size.width > fadePx) {
+                    Brush.horizontalGradient(
+                        colors = listOf(Color.Black, Color.Transparent),
+                        startX = size.width - fadePx,
+                        endX = size.width,
                     )
+                } else {
+                    null
+                }
+                onDrawWithContent {
+                    drawContent()
+                    if (fadeBrush != null) {
+                        drawRect(brush = fadeBrush, blendMode = BlendMode.DstIn)
+                    }
                 }
             }
             .horizontalScroll(rememberScrollState()),
@@ -215,7 +220,7 @@ private fun RemoteModuleChip(label: String, icon: ImageVector, onClick: () -> Un
     ) {
         Row(
             modifier = Modifier
-                .height(38.dp)
+                .height(NuvioLayout.chipHeight)
                 .clip(pillShape)
                 .nuvioGlassPress(state = pressState, inflate = false)
                 .nuvioGlass(
@@ -614,7 +619,7 @@ internal fun RemoteBackHomeRow(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .nuvioGlassPress(state = backPress, inflate = false)
                 .nuvioGlass(shape = RoundedCornerShape(NuvioRadius.pill), variant = GlassVariant.REGULAR)
                 .clickable(
@@ -648,7 +653,7 @@ internal fun RemoteBackHomeRow(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .nuvioGlassPress(state = homePress, inflate = false)
                 .nuvioGlass(shape = RoundedCornerShape(NuvioRadius.pill), variant = GlassVariant.REGULAR)
                 .combinedClickable(

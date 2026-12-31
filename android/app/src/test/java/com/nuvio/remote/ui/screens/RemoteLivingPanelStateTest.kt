@@ -3,7 +3,6 @@ package com.nuvio.remote.ui.screens
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.nuvio.remote.connection.NuvioNowPlaying
-import com.nuvio.remote.connection.NuvioScreenState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,6 +14,9 @@ class RemoteLivingPanelStateTest {
         isPlaying: Boolean = true,
         title: String = "Fundação",
         subtitle: String? = "S03E08",
+        genre: String? = null,
+        rating: String? = null,
+        badge: String? = null,
     ) = NuvioNowPlaying(
         kind = kind,
         isPlaying = isPlaying,
@@ -27,20 +29,148 @@ class RemoteLivingPanelStateTest {
         subtitle = subtitle,
         imageUrl = null,
         receivedAtMs = 1_000L,
+        genre = genre,
+        rating = rating,
+        badge = badge,
     )
 
     @Test
-    fun `shouldAutoShowNowPlaying opens on active playback and respects manual minimize`() {
-        val np = sampleNowPlaying()
-        val key = nowPlayingMediaKey(np)
-        assertTrue(shouldAutoShowNowPlaying(np, NuvioScreenState.HOME, minimizedMediaKey = null))
-        assertFalse(shouldAutoShowNowPlaying(np, NuvioScreenState.PLAYER, minimizedMediaKey = key))
+    fun `shouldAutoShowNowPlaying stays closed when null or paused on open`() {
+        assertFalse(
+            shouldAutoShowNowPlaying(
+                nowPlaying = null,
+                wasPlaying = false,
+                isCurrentlyShown = false,
+                minimizedMediaKey = null,
+            ),
+        )
+        assertFalse(
+            shouldAutoShowNowPlaying(
+                nowPlaying = null,
+                wasPlaying = true,
+                isCurrentlyShown = true,
+                minimizedMediaKey = null,
+            ),
+        )
+        assertFalse(
+            shouldAutoShowNowPlaying(
+                nowPlaying = sampleNowPlaying(isPlaying = false),
+                wasPlaying = false,
+                isCurrentlyShown = false,
+                minimizedMediaKey = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldAutoShowNowPlaying opens on false to true transition and stays open if already shown`() {
+        val paused = sampleNowPlaying(isPlaying = false)
+        val playing = paused.copy(isPlaying = true)
+        val key = nowPlayingMediaKey(playing)
+
         assertTrue(
             shouldAutoShowNowPlaying(
-                sampleNowPlaying(title = "Silo", subtitle = "S02E01"),
-                NuvioScreenState.PLAYER,
-                minimizedMediaKey = key,
+                nowPlaying = playing,
+                wasPlaying = false,
+                isCurrentlyShown = false,
+                minimizedMediaKey = null,
+                previousMediaKey = key,
             ),
+        )
+        assertFalse(
+            shouldAutoShowNowPlaying(
+                nowPlaying = playing,
+                wasPlaying = true,
+                isCurrentlyShown = false,
+                minimizedMediaKey = null,
+                previousMediaKey = key,
+            ),
+        )
+        assertTrue(
+            shouldAutoShowNowPlaying(
+                nowPlaying = paused,
+                wasPlaying = true,
+                isCurrentlyShown = true,
+                minimizedMediaKey = null,
+                previousMediaKey = key,
+            ),
+        )
+    }
+
+    @Test
+    fun `shouldAutoShowNowPlaying respects manual minimize, manual expand, and new title`() {
+        val np = sampleNowPlaying(isPlaying = true)
+        val key = nowPlayingMediaKey(np)
+
+        assertFalse(
+            shouldAutoShowNowPlaying(
+                nowPlaying = np,
+                wasPlaying = false,
+                isCurrentlyShown = false,
+                minimizedMediaKey = key,
+                previousMediaKey = key,
+            ),
+        )
+        assertTrue(
+            shouldAutoShowNowPlaying(
+                nowPlaying = sampleNowPlaying(isPlaying = false),
+                wasPlaying = false,
+                isCurrentlyShown = false,
+                minimizedMediaKey = key,
+                manuallyExpanded = true,
+            ),
+        )
+        assertTrue(
+            shouldAutoShowNowPlaying(
+                nowPlaying = sampleNowPlaying(title = "Silo", subtitle = "S02E01", isPlaying = true),
+                wasPlaying = true,
+                isCurrentlyShown = false,
+                minimizedMediaKey = key,
+                previousMediaKey = key,
+            ),
+        )
+    }
+
+    @Test
+    fun `formatMediaBadgesLine joins available metadata cleanly`() {
+        assertEquals("", formatMediaBadgesLine(null))
+        assertEquals("", formatMediaBadgesLine(sampleNowPlaying()))
+        assertEquals(
+            "Fantasia • ★ 76 • #1 Hoje",
+            formatMediaBadgesLine(sampleNowPlaying(genre = "Fantasia", rating = "76", badge = "#1 Hoje")),
+        )
+        assertEquals(
+            "Drama • ★ 8.4",
+            formatMediaBadgesLine(sampleNowPlaying(genre = "Drama", rating = "★ 8.4")),
+        )
+    }
+
+    @Test
+    fun `resolveNowPlayingSurfaceColor keeps high contrast bounds in Light and Dark themes`() {
+        val darkFallback = Color(0xFF090A0D)
+        val lightFallback = Color(0xFFEEF2F7)
+        val vividGold = Color(0xFFFFD54F)
+        val deepNavy = Color(0xFF1E3A8A)
+
+        val darkSurface = resolveNowPlayingSurfaceColor(vividGold, darkTheme = true, fallbackSurface = darkFallback)
+        assertTrue(
+            "Dark tinted surface luminance (${darkSurface.luminance()}) must stay <= 0.035",
+            darkSurface.luminance() <= 0.035f,
+        )
+
+        val lightSurface = resolveNowPlayingSurfaceColor(deepNavy, darkTheme = false, fallbackSurface = lightFallback)
+        assertTrue(
+            "Light tinted surface luminance (${lightSurface.luminance()}) must stay >= 0.78",
+            lightSurface.luminance() >= 0.78f,
+        )
+
+        assertEquals(
+            darkFallback,
+            resolveNowPlayingSurfaceColor(null, darkTheme = true, fallbackSurface = darkFallback),
+        )
+        assertEquals(
+            lightFallback,
+            resolveNowPlayingSurfaceColor(null, darkTheme = false, fallbackSurface = lightFallback),
         )
     }
 

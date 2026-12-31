@@ -89,10 +89,13 @@ import com.nuvio.remote.ui.theme.LiquidSplitSdfBridge
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
+import com.nuvio.remote.ui.theme.rememberCtaBrush
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -148,7 +151,7 @@ fun TrackpadScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 6.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -456,10 +459,11 @@ private fun TrackpadActionChip(
     )
 
     val fg = if (active) scheme.ctaFg else scheme.textPrimary
-    val chipShape = RoundedCornerShape(NuvioRadius.md)
+    val ctaBrush = rememberCtaBrush(scheme)
+    val chipShape = RoundedCornerShape(NuvioRadius.button)
     val bgModifier = if (active) {
         Modifier
-            .background(Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)), chipShape)
+            .background(ctaBrush, chipShape)
             .border(1.dp, scheme.ctaBorder, chipShape)
     } else {
         Modifier
@@ -478,7 +482,7 @@ private fun TrackpadActionChip(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -491,7 +495,7 @@ private fun TrackpadActionChip(
         if (mode == TrackpadQuickActionsMode.ACCESSIBLE_GRID_2X2) {
             Row(
                 modifier = chipModifier
-                    .height(38.dp)
+                    .height(NuvioLayout.chipHeight)
                     .padding(horizontal = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
@@ -566,16 +570,18 @@ private fun TrackpadTouchSurface(
     val threeFingerThresholdPx = remember(density) { with(density) { THREE_FINGER_THRESHOLD_DP.toPx() } }
     val twoFingerMoveSlopPx = remember(density) { with(density) { TWO_FINGER_MOVE_SLOP_DP.toPx() } }
 
+    val surfaceBrush = remember(scheme.trackpadSurfaceTop, scheme.trackpadSurfaceBottom) {
+        Brush.verticalGradient(listOf(scheme.trackpadSurfaceTop, scheme.trackpadSurfaceBottom))
+    }
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(listOf(scheme.trackpadSurfaceTop, scheme.trackpadSurfaceBottom)),
-            )
+            .clip(RoundedCornerShape(NuvioRadius.card))
+            .background(surfaceBrush)
             .border(
                 width = 1.dp,
                 color = if (dragLocked) scheme.statusWarning else scheme.contentBorder,
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(NuvioRadius.card),
             )
             .trackpadGestures(
                 sensitivity = sensitivity,
@@ -671,9 +677,9 @@ private fun TrackpadScrollRail(onScroll: (Int) -> Unit, modifier: Modifier = Mod
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .pointerInput(onScroll) {
                 detectDragGestures(
                     onDragEnd = { scrollAccum = 0f },
@@ -756,18 +762,20 @@ private fun MouseButtonTile(label: String, highlighted: Boolean, onClick: () -> 
         label = "mouseBtnScale",
     )
 
+    val activeBrush = rememberPillActiveBrush(scheme)
     val fg = if (highlighted) scheme.pillActiveFg else scheme.textPrimary
+    val btnShape = RoundedCornerShape(NuvioRadius.button)
     val bgModifier = if (highlighted) {
-        Modifier.background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+        Modifier.background(activeBrush)
     } else {
         Modifier
             .background(if (pressed) scheme.contentCellPressed else scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, btnShape)
     }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = NuvioLayout.primaryCtaHeight)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -778,12 +786,12 @@ private fun MouseButtonTile(label: String, highlighted: Boolean, onClick: () -> 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(38.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(16.dp))
+                .clip(btnShape)
                 .then(bgModifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -819,7 +827,7 @@ private fun TrackpadToolsDrawer(
     val scheme = LocalNuvioColors.current
     val reducedMotion = LocalReducedMotion.current
     val lang = LocalAppLanguage.current
-    val headerShape = RoundedCornerShape(18.dp)
+    val headerShape = RoundedCornerShape(NuvioRadius.card)
     val stateDesc = if (expanded) l10n("Expanded", "Expandido") else l10n("Collapsed", "Recolhido")
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -945,17 +953,18 @@ private fun TrackpadToolsDrawer(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(NuvioLayout.minTouchTarget),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .height(NuvioLayout.chipHeight)
+                            .clip(RoundedCornerShape(NuvioRadius.button))
                             .background(scheme.contentCellSurface)
-                            .border(1.dp, scheme.contentBorder, RoundedCornerShape(14.dp)),
+                            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button)),
                     )
+                    val presetActiveBrush = rememberPillActiveBrush(scheme)
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -980,13 +989,9 @@ private fun TrackpadToolsDrawer(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = 3.dp)
-                                            .height(28.dp)
-                                            .clip(RoundedCornerShape(11.dp))
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                                ),
-                                            ),
+                                            .height(30.dp)
+                                            .clip(RoundedCornerShape(NuvioRadius.sm))
+                                            .background(presetActiveBrush),
                                     )
                                 }
                                 val presetText = "%.1fx".format(preset).let {

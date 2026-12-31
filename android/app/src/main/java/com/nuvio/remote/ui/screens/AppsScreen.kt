@@ -50,7 +50,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -71,10 +70,13 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioChromeInsets
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlinx.coroutines.delay
 
 private data class AppModuleItem(
@@ -496,9 +498,9 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(22.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -534,18 +536,20 @@ private fun AppActionTile(
         label = "appTileScale",
     )
 
+    val activeBrush = rememberPillActiveBrush(scheme)
+    val tileShape = RoundedCornerShape(NuvioRadius.button)
     val fgColor = if (highlighted) scheme.pillActiveFg else scheme.textPrimary
     val bgModifier = if (highlighted) {
-        Modifier.background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+        Modifier.background(activeBrush)
     } else {
         Modifier
             .background(if (pressed) scheme.contentCellPressed else scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, tileShape)
     }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = NuvioLayout.primaryCtaHeight)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -558,12 +562,12 @@ private fun AppActionTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(RoundedCornerShape(14.dp))
+                .clip(tileShape)
                 .then(bgModifier)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

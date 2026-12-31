@@ -45,9 +45,18 @@ data class NuvioNowPlaying(
     val shuffle: Boolean? = null,
     val repeat: Int? = null,
     val liked: Boolean? = null,
+    val backdropUrl: String? = null,
+    val posterUrl: String? = null,
+    val genre: String? = null,
+    val rating: String? = null,
+    val badge: String? = null,
 ) {
     val isMusic: Boolean get() = kind == "music"
     val hasTimeline: Boolean get() = durationMs > 0L
+    val heroImageUrl: String?
+        get() = backdropUrl?.takeIf { it.isNotBlank() }
+            ?: posterUrl?.takeIf { it.isNotBlank() }
+            ?: imageUrl?.takeIf { it.isNotBlank() }
 
     fun positionAt(nowMs: Long): Long {
         val elapsed = if (isPlaying) (nowMs - receivedAtMs).coerceAtLeast(0L) else 0L
@@ -217,9 +226,22 @@ object NuvioBridgeParser {
         return optString(key, "").trim().takeIf { it.isNotEmpty() && it != "null" }
     }
 
+    private fun JSONObject.optCleanGenre(): String? {
+        optCleanString("genre")?.let { return it }
+        val arr = optJSONArray("genres") ?: return null
+        return if (arr.length() == 0) {
+            null
+        } else {
+            arr.optString(0, "").trim().takeIf { it.isNotEmpty() && it != "null" }
+        }
+    }
+
     fun parseNowPlaying(obj: JSONObject?, nowMs: Long = System.currentTimeMillis()): NuvioNowPlaying? {
         if (obj == null) return null
         val title = obj.optCleanString("title") ?: return null
+        val rawImageUrl = obj.optCleanString("imageUrl")
+        val rawPosterUrl = obj.optCleanString("posterUrl")
+        val rawBackdropUrl = obj.optCleanString("backdropUrl") ?: obj.optCleanString("fanartUrl")
         return NuvioNowPlaying(
             kind = obj.optString("kind", "film"),
             isPlaying = obj.optBoolean("isPlaying", false),
@@ -230,7 +252,7 @@ object NuvioBridgeParser {
             canSkip = obj.optBoolean("canSkip", false),
             title = title,
             subtitle = obj.optCleanString("subtitle"),
-            imageUrl = obj.optCleanString("imageUrl"),
+            imageUrl = rawImageUrl ?: rawPosterUrl,
             receivedAtMs = nowMs,
             subtitleTrack = obj.optCleanString("subtitleTrack"),
             audioTrack = obj.optCleanString("audioTrack"),
@@ -241,6 +263,11 @@ object NuvioBridgeParser {
             shuffle = if (obj.isNull("shuffle")) null else obj.optBoolean("shuffle"),
             repeat = if (obj.isNull("repeat")) null else obj.optInt("repeat"),
             liked = if (obj.isNull("liked")) null else obj.optBoolean("liked"),
+            backdropUrl = rawBackdropUrl,
+            posterUrl = rawPosterUrl ?: rawImageUrl,
+            genre = obj.optCleanGenre(),
+            rating = obj.optCleanString("rating")?.takeIf { it != "0" },
+            badge = obj.optCleanString("badge") ?: obj.optCleanString("rankLabel"),
         )
     }
 

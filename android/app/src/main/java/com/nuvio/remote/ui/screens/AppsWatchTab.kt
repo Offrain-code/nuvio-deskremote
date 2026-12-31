@@ -46,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -69,11 +68,13 @@ import com.nuvio.remote.ui.i18n.LocalAppLanguage
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import java.util.Locale
 
 private data class WatchFilterSpec(
@@ -365,10 +366,10 @@ private fun WatchSearchBar(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .height(NuvioLayout.minTouchTarget)
+                .clip(RoundedCornerShape(NuvioRadius.button))
                 .background(scheme.contentCellSurface)
-                .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button))
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -442,9 +443,9 @@ private fun ContinueWatchingCard(item: NuvioContinueItem, onClick: () -> Unit, o
     Column(
         modifier = Modifier
             .width(196.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .combinedClickable(
                 onClick = {
                     if (hapticsEnabled) Haptics.action(context)
@@ -665,9 +666,9 @@ private fun SearchResultRow(item: NuvioVideoTitle, onClick: () -> Unit, onOpenMe
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -730,8 +731,9 @@ private fun SearchResultRow(item: NuvioVideoTitle, onClick: () -> Unit, onOpenMe
 @Composable
 internal fun CatalogFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     val bg = if (selected) {
-        Modifier.background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+        Modifier.background(activeBrush)
     } else {
         Modifier
             .background(scheme.contentCellSurface)
@@ -739,7 +741,7 @@ internal fun CatalogFilterPill(label: String, selected: Boolean, onClick: () -> 
     }
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -749,7 +751,7 @@ internal fun CatalogFilterPill(label: String, selected: Boolean, onClick: () -> 
     ) {
         Box(
             modifier = Modifier
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .clip(CircleShape)
                 .then(bg)
                 .padding(horizontal = 14.dp),
@@ -775,10 +777,10 @@ private fun CatalogSquareIconButton(
     val scheme = LocalNuvioColors.current
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .size(NuvioLayout.minTouchTarget)
+            .clip(RoundedCornerShape(NuvioRadius.button))
             .background(scheme.contentCellSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -797,9 +799,9 @@ internal fun CatalogInfoBox(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .padding(14.dp),
     ) {
         NuvioText(text = text, style = NuvioTypography.KeyShortcutBadge, color = scheme.textSecondary)

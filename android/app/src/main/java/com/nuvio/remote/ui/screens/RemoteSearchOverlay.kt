@@ -78,6 +78,7 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
@@ -202,7 +203,7 @@ internal fun RemoteSearchOverlay(
                         },
                     )
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 10.dp)
                     .nuvioGlass(
                         shape = RoundedCornerShape(NuvioRadius.xl),
                         variant = GlassVariant.REGULAR,
@@ -301,7 +302,7 @@ private fun RecentSearchChip(label: String, onClick: () -> Unit) {
     ) {
         Row(
             modifier = Modifier
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .clip(RoundedCornerShape(NuvioRadius.pill))
                 .background(scheme.contentCellSurface)
                 .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.pill))
@@ -502,7 +503,7 @@ internal fun RemoteVolumeHud(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = NuvioLayout.screenHorizontalMargin)
                 .height(50.dp)
                 .nuvioGlass(
                     shape = RoundedCornerShape(NuvioRadius.pill),

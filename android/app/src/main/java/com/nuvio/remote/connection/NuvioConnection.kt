@@ -45,8 +45,90 @@ internal const val HEARTBEAT_IDLE_LAN_MS = 2_500L
 internal const val HEARTBEAT_TUNNEL_MS = 5_000L
 internal const val FOREGROUND_PROBE_TIMEOUT_MS = 1_500L
 internal const val LAN_RETURN_PROBE_TIMEOUT_MS = 1_200L
+internal const val DEFAULT_WS_PORT = 8787
+internal const val DEFAULT_TUNNEL_PORT = 443
 internal const val AUTO_SYNC_COOLDOWN_MS = 15_000L
 internal const val AUTO_SYNC_MANUAL_DEBOUNCE_MS = 2_000L
+
+internal fun isCellularOnlyTransport(hasWifi: Boolean, hasCellular: Boolean): Boolean = hasCellular && !hasWifi
+
+internal fun resolveLanPort(targetHostIsTunnel: Boolean, targetPort: Int, preferredLanPort: Int): Int = when {
+    !targetHostIsTunnel && targetPort in 1..65535 -> targetPort
+    preferredLanPort in 1..65535 -> preferredLanPort
+    else -> DEFAULT_WS_PORT
+}
+
+internal fun computeReconnectDelayMs(
+    attempt: Int,
+    hostToUse: String,
+    savedTun: String?,
+    cellularOnly: Boolean = false,
+): Long {
+    val isLan = hostToUse.isNotBlank() && !EndpointUrlResolver.isRemoteTunnelHost(hostToUse)
+    if (cellularOnly && savedTun != null) {
+        val delays = longArrayOf(300L, 800L, 1500L, 3000L, 5000L)
+        return delays[attempt.coerceAtMost(delays.lastIndex)]
+    }
+    if (attempt == 0 && isLan) return 300L
+    if (attempt == 1 && savedTun != null && isLan) return 800L
+    val delays = longArrayOf(300L, 800L, 1500L, 3000L, 5000L)
+    return delays[attempt.coerceAtMost(delays.lastIndex)]
+}
+
+@Suppress("LongParameterList")
+internal fun resolveReconnectTarget(
+    attempt: Int,
+    hostToUse: String,
+    lanHost: String,
+    lanPort: Int,
+    targetPort: Int,
+    savedTun: String?,
+    cellularOnly: Boolean = false,
+): Pair<String, Int>? {
+    if (cellularOnly && savedTun != null) {
+        return savedTun to DEFAULT_TUNNEL_PORT
+    }
+    val isTunnel = EndpointUrlResolver.isRemoteTunnelHost(hostToUse)
+    val isLan = hostToUse.isNotBlank() && !isTunnel
+    val alternateToOtherRoute = savedTun != null && attempt % 2 == 1
+    return when {
+        alternateToOtherRoute && isTunnel && lanHost.isNotBlank() -> lanHost to lanPort
+        alternateToOtherRoute -> savedTun?.let { it to DEFAULT_TUNNEL_PORT }
+        lanHost.isNotBlank() && isLan -> lanHost to lanPort
+        hostToUse.isNotBlank() -> hostToUse to targetPort
+        else -> savedTun?.let { it to DEFAULT_TUNNEL_PORT }
+    }
+}
+
+internal fun parseIceServersJson(arr: JSONArray?): List<NuvioConnection.IceServerConfig> {
+    if (arr == null) return emptyList()
+    val out = ArrayList<NuvioConnection.IceServerConfig>(arr.length())
+    for (i in 0 until arr.length()) {
+        val item = arr.optJSONObject(i) ?: continue
+        val urlsArr = item.optJSONArray("urls")
+        val urls = buildList {
+            if (urlsArr != null) {
+                for (j in 0 until urlsArr.length()) {
+                    val u = urlsArr.optString(j, "").trim()
+                    if (u.isNotEmpty()) add(u)
+                }
+            } else {
+                val single = item.optString("urls", "").trim()
+                if (single.isNotEmpty()) add(single)
+            }
+        }
+        if (urls.isNotEmpty()) {
+            out.add(
+                NuvioConnection.IceServerConfig(
+                    urls = urls,
+                    username = item.optString("username", "").trim(),
+                    credential = item.optString("credential", "").trim(),
+                ),
+            )
+        }
+    }
+    return out
+}
 
 internal fun shouldSampleFrameLuma(prevElapsedMs: Long, nowElapsedMs: Long): Boolean =
     prevElapsedMs <= 0L || nowElapsedMs - prevElapsedMs >= FRAME_LUMA_SAMPLE_INTERVAL_MS
@@ -102,6 +184,7 @@ class NuvioConnection(
     private val onServerHostnameDiscovered: (String) -> Unit = {},
     private val onSwitchedToLan: (String) -> Unit = {},
     private val autoSyncHooks: AutoSyncHooks = AutoSyncHooks(),
+    private val isCellularOnlyProvider: () -> Boolean = { false },
 ) {
     private val client = OkHttpClient.Builder()
         .socketFactory(TcpNoDelaySocketFactory())
@@ -126,10 +209,13 @@ class NuvioConnection(
     private var targetHost = ""
 
     @Volatile
-    private var targetPort = 8787
+    private var targetPort = DEFAULT_WS_PORT
 
     @Volatile
     private var preferredLanHost = ""
+
+    @Volatile
+    private var preferredLanPort = DEFAULT_WS_PORT
 
     @Volatile
     private var autoReconnect = false
@@ -322,10 +408,13 @@ class NuvioConnection(
     /** Native bridge to Nuvio HTPC (Now Playing, subtitles, audio, sources, queue, catalog). */
     val bridge: NuvioBridgeStateHolder = NuvioBridgeStateHolder(::send)
 
-    fun setPreferredLanHost(host: String) {
+    fun setPreferredLanHost(host: String, port: Int = DEFAULT_WS_PORT) {
         val clean = host.trim()
         if (clean.isNotEmpty() && !isRemoteTunnelHost(clean)) {
             preferredLanHost = clean
+            if (port in 1..65535) {
+                preferredLanPort = port
+            }
         }
     }
 
@@ -477,11 +566,17 @@ class NuvioConnection(
         }
     }
 
-    fun connect(host: String, port: Int = 8787) {
+    fun connect(host: String, port: Int = DEFAULT_WS_PORT) {
         val cleanHost = host.trim()
         if (cleanHost.isEmpty()) return
+        if (!cleanHost.equals(targetHost, ignoreCase = true)) {
+            _iceServers.value = emptyList()
+        }
         if (!isRemoteTunnelHost(cleanHost)) {
             preferredLanHost = cleanHost
+            if (port in 1..65535) {
+                preferredLanPort = port
+            }
         }
         targetHost = cleanHost
         targetPort = port
@@ -549,8 +644,14 @@ class NuvioConnection(
      */
     fun probeAndSwitchToLanIfAvailable() {
         if (!canReturnToLan()) return
+        if (runCatching { isCellularOnlyProvider() }.getOrDefault(false)) return
         val lanHost = preferredLanHost.trim()
-        val healthUrl = EndpointUrlResolver.buildLanHttpUrl(lanHost, 8787, "/health") ?: return
+        val lanPort = resolveLanPort(
+            targetHostIsTunnel = isRemoteTunnelHost(targetHost),
+            targetPort = targetPort,
+            preferredLanPort = preferredLanPort,
+        )
+        val healthUrl = EndpointUrlResolver.buildLanHttpUrl(lanHost, lanPort, "/health") ?: return
         lanReturnProbeJob?.cancel()
         lanReturnProbeJob = scope.launch {
             val probeClient = client.newBuilder()
@@ -569,7 +670,7 @@ class NuvioConnection(
                 }
             }.getOrDefault(false)
             if (matchesSavedPc && canReturnToLan()) {
-                connect(lanHost, 8787)
+                connect(lanHost, lanPort)
                 onSwitchedToLan(lanHost)
             }
         }
@@ -871,41 +972,29 @@ class NuvioConnection(
             val lanHost = preferredLanHost.trim()
             val hostToUse = targetHost.ifBlank { lanHost }
             if (hostToUse.isBlank() && savedTun == null) return@launch
+            val cellularOnly = runCatching { isCellularOnlyProvider() }.getOrDefault(false)
+            val lanPort = resolveLanPort(
+                targetHostIsTunnel = isRemoteTunnelHost(targetHost),
+                targetPort = targetPort,
+                preferredLanPort = preferredLanPort,
+            )
             val nextAttempt = reconnectAttempt++
-            delay(computeReconnectDelayMs(nextAttempt, hostToUse, savedTun))
+            delay(computeReconnectDelayMs(nextAttempt, hostToUse, savedTun, cellularOnly))
             if (!autoReconnect || !appInForeground) return@launch
             val st = _connState.value
             if (st is ConnState.Connected || st is ConnState.Connecting) return@launch
-            val (nextHost, nextPort) = resolveReconnectTarget(nextAttempt, hostToUse, lanHost, savedTun)
-                ?: return@launch
+            val (nextHost, nextPort) = resolveReconnectTarget(
+                attempt = nextAttempt,
+                hostToUse = hostToUse,
+                lanHost = lanHost,
+                lanPort = lanPort,
+                targetPort = targetPort,
+                savedTun = savedTun,
+                cellularOnly = cellularOnly,
+            ) ?: return@launch
             openSocket(nextHost, nextPort)
         }
     }
-
-    private fun computeReconnectDelayMs(attempt: Int, hostToUse: String, savedTun: String?): Long {
-        if (attempt == 0 && isLanHost(hostToUse)) return 300L
-        if (attempt == 1 && savedTun != null && isLanHost(hostToUse)) return 800L
-        val delays = longArrayOf(300L, 800L, 1500L, 3000L, 5000L)
-        return delays[attempt.coerceAtMost(delays.lastIndex)]
-    }
-
-    private fun resolveReconnectTarget(
-        attempt: Int,
-        hostToUse: String,
-        lanHost: String,
-        savedTun: String?,
-    ): Pair<String, Int>? {
-        val alternateToOtherRoute = savedTun != null && attempt % 2 == 1
-        return when {
-            alternateToOtherRoute && isRemoteTunnelHost(hostToUse) && lanHost.isNotBlank() -> lanHost to 8787
-            alternateToOtherRoute -> savedTun?.let { it to 443 }
-            lanHost.isNotBlank() && isLanHost(hostToUse) -> lanHost to targetPort
-            hostToUse.isNotBlank() -> hostToUse to targetPort
-            else -> savedTun?.let { it to 443 }
-        }
-    }
-
-    private fun isLanHost(host: String): Boolean = host.isNotBlank() && !isRemoteTunnelHost(host)
 
     fun disconnect() {
         autoReconnect = false
@@ -1432,10 +1521,8 @@ class NuvioConnection(
 
     private fun handleWelcomeMessage(host: String, obj: JSONObject) {
         _lastError.value = null
-        _connState.value = ConnState.Connected(host, obj.optString("version", "?"))
-        if (_autoSyncState.value is AutoSyncUiState.Failed) {
-            _autoSyncState.value = AutoSyncUiState.Idle
-        }
+        // Populate handshake metadata (ICE/TURN, tunnel, monitors) BEFORE emitting Connected
+        // so ScreenStreamController sees server iceServers immediately upon connection.
         obj.optString("hostname", "").trim().takeIf { it.isNotEmpty() }?.let {
             onServerHostnameDiscovered(it)
         }
@@ -1447,7 +1534,7 @@ class NuvioConnection(
         )
         handleAutoSyncUpdate(obj.optJSONObject("autoSync"))
         obj.optJSONArray("iceServers")?.let { arr ->
-            _iceServers.value = parseIceServers(arr)
+            _iceServers.value = parseIceServersJson(arr)
         }
         obj.optJSONArray("monitors")?.let { arr ->
             for (i in 0 until arr.length()) {
@@ -1466,6 +1553,10 @@ class NuvioConnection(
         obj.optJSONObject("state")?.let { st ->
             applyScreen(st.optString("screen", "home"), st.optBoolean("confirmed", false))
         }
+        if (_autoSyncState.value is AutoSyncUiState.Failed) {
+            _autoSyncState.value = AutoSyncUiState.Idle
+        }
+        _connState.value = ConnState.Connected(host, obj.optString("version", "?"))
     }
 
     private fun handleServerMessage(host: String, text: String) {
@@ -1523,7 +1614,7 @@ class NuvioConnection(
             }
             "webrtc_answer" -> parseWebRtcAnswer(obj)?.let { _answerSdp.value = it }
             "webrtc_candidate" -> handleWebRtcCandidate(obj)
-            "ice_servers" -> obj.optJSONArray("iceServers")?.let { _iceServers.value = parseIceServers(it) }
+            "ice_servers" -> obj.optJSONArray("iceServers")?.let { _iceServers.value = parseIceServersJson(it) }
             "error" -> handleErrorMessage(obj)
         }
     }
@@ -1680,35 +1771,6 @@ class NuvioConnection(
         if (cand.isNotBlank()) {
             remoteIceCandidateListener.get()?.invoke(cand, mid)
         }
-    }
-
-    private fun parseIceServers(arr: JSONArray): List<IceServerConfig> {
-        val out = ArrayList<IceServerConfig>(arr.length())
-        for (i in 0 until arr.length()) {
-            val item = arr.optJSONObject(i) ?: continue
-            val urlsArr = item.optJSONArray("urls")
-            val urls = buildList {
-                if (urlsArr != null) {
-                    for (j in 0 until urlsArr.length()) {
-                        val u = urlsArr.optString(j, "").trim()
-                        if (u.isNotEmpty()) add(u)
-                    }
-                } else {
-                    val single = item.optString("urls", "").trim()
-                    if (single.isNotEmpty()) add(single)
-                }
-            }
-            if (urls.isNotEmpty()) {
-                out.add(
-                    IceServerConfig(
-                        urls = urls,
-                        username = item.optString("username", "").trim(),
-                        credential = item.optString("credential", "").trim(),
-                    ),
-                )
-            }
-        }
-        return out
     }
 }
 

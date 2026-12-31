@@ -457,7 +457,7 @@ const els = {
   btnUpdateRetry: document.getElementById('btnUpdateRetry'),
 };
 
-let installedVersion = '1.3.2';
+let installedVersion = '1.4.0';
 let updateState = 'hidden'; // 'hidden' | 'available' | 'downloading' | 'ready' | 'error'
 let updateInfo = null;
 let dismissedVersionThisSession = null;

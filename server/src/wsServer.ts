@@ -1896,6 +1896,7 @@ export class CompanionServer {
           iceServers,
         };
         this.reply(socket, msgOut);
+        this.reply(socket, { type: 'ice_servers', iceServers });
         if (this.bridge) {
           this.reply(socket, buildBridgeStatusPayload(this.bridge.snapshot()));
         }

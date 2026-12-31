@@ -72,6 +72,7 @@ import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -515,6 +516,7 @@ fun LiquidSegmentedControl(
         }
         Box(modifier = trackModifier)
         if (animWidthPx > 0f) {
+            val activeBrush = rememberPillActiveBrush(scheme)
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
@@ -526,7 +528,7 @@ fun LiquidSegmentedControl(
                     .width(pillWidthDp)
                     .height(pillHeight)
                     .clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+                    .background(activeBrush)
                     .border(1.dp, scheme.pillActiveBorder, CircleShape),
             )
         }

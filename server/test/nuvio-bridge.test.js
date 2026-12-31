@@ -63,6 +63,48 @@ test('parseStateLine parses full film and music STATE lines', () => {
   assert.equal(film.canNextEpisode, true);
   assert.equal(film.sleepMinutes, 30);
   assert.equal(film.shuffle, null);
+  assert.equal(film.imageUrl, 'https://img.example/poster.jpg');
+  assert.equal(film.backdropUrl, 'https://img.example/poster.jpg');
+
+  const filmWithBackdropLine = [
+    'STATE', 'film', '1', '125000', '3600000', '80', '100', '1',
+    encodeWire('Duna: Parte Dois'),
+    encodeWire('4K HDR'),
+    encodeWire('https://img.example/poster.jpg'),
+    encodeWire('Português (BR)'),
+    encodeWire('English 5.1'),
+    '125',
+    encodeWire('Skip intro'),
+    '1',
+    '30',
+    '-', '-', '-',
+    encodeWire('https://img.example/backdrop-clean.jpg'),
+  ].join(' ');
+  const filmWithBackdrop = parseStateLine(filmWithBackdropLine, 9999);
+  assert.ok(filmWithBackdrop);
+  assert.equal(filmWithBackdrop.imageUrl, 'https://img.example/poster.jpg');
+  assert.equal(filmWithBackdrop.backdropUrl, 'https://img.example/backdrop-clean.jpg');
+
+  const invalidBackdropLine = [
+    'STATE', 'film', '1', '125000', '3600000', '80', '100', '1',
+    encodeWire('Duna: Parte Dois'),
+    '-',
+    encodeWire('https://img.example/poster.jpg'),
+    '-', '-', '-', '-', '0', '0', '-', '-', '-',
+    encodeWire('javascript:alert(1)'),
+  ].join(' ');
+  const invalidBackdrop = parseStateLine(invalidBackdropLine, 9999);
+  assert.ok(invalidBackdrop);
+  assert.equal(invalidBackdrop.backdropUrl, 'https://img.example/poster.jpg');
+
+  const legacyLine = [
+    'STATE', 'film', '1', '1000', '2000', '-', '100', '0',
+    encodeWire('Legacy'), '-', '-',
+  ].join(' ');
+  const legacy = parseStateLine(legacyLine, 100);
+  assert.ok(legacy);
+  assert.equal(legacy.imageUrl, null);
+  assert.equal(legacy.backdropUrl, null);
 
   const musicLine = [
     'STATE', 'music', '0', '42000', '210000', '65', '100', '1',

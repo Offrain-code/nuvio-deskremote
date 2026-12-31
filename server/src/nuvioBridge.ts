@@ -86,6 +86,19 @@ function optionalField(raw: string | undefined): string | null {
   return decodeWire(raw);
 }
 
+function sanitizeMediaUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /[\s\u0000-\u001F]/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
 function parseOptionalInt(raw: string | undefined): number | null {
   if (!raw || raw === '-') return null;
   const n = Number.parseInt(raw, 10);
@@ -110,6 +123,8 @@ export function parseStateLine(line: string, nowMs = Date.now()): NuvioNowPlayin
   const volume = parseOptionalInt(parts[5]);
   const volumeMaxRaw = parseOptionalInt(parts[6]);
   const volumeMax = volumeMaxRaw !== null && volumeMaxRaw >= 1 ? volumeMaxRaw : 100;
+  const imageUrl = optionalField(parts[10]);
+  const backdropUrl = sanitizeMediaUrl(optionalField(parts[20])) ?? imageUrl;
 
   return {
     kind: parts[1] === 'music' ? 'music' : 'film',
@@ -121,7 +136,8 @@ export function parseStateLine(line: string, nowMs = Date.now()): NuvioNowPlayin
     canSkip: parts[7] === '1',
     title,
     subtitle: optionalField(parts[9]),
-    imageUrl: optionalField(parts[10]),
+    imageUrl,
+    backdropUrl,
     receivedAtMs: nowMs,
     subtitleTrack: optionalField(parts[11]),
     audioTrack: optionalField(parts[12]),

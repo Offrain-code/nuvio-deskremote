@@ -1,10 +1,12 @@
 {
   "en": [
-    "Remote Tunnel /health Fix: GET /health over an active tunnel now returns a minimal 200 OK ({ status, server_id }) without exposing LAN data, stopping the 403 LAN_ONLY loop that restarted live Quick Tunnels every ~55 seconds while keeping /apk and PIN pairing strictly LAN-only.",
-    "Auto-Sync Accuracy & Error Feedback: Quick Tunnel URLs are now published to the Worker only after the first verified /health 200 OK, Auto-Sync no longer shows as synced before publishing, and Sync now clearly reports when the Quick Tunnel is not active yet."
+    "Liquid Glass Wave 2 & Living Now Playing: Remote now displays rich backdrop/poster artwork, genre, rating, and badges with refined Liquid Glass surfaces across Remote, Apps, Trackpad, Screen Share, Cast, and Settings.",
+    "Faster Cellular & Tunnel Recovery: When on mobile data only, the app reconnects directly to your saved remote tunnel while preserving custom LAN ports on Wi-Fi.",
+    "WebRTC & Bridge Hardening: Companion now sanitizes backdrop media URLs and sends explicit ICE/TURN server updates on connect for more reliable remote screen sharing."
   ],
   "pt-BR": [
-    "Correção do /health no Túnel Remoto: GET /health via túnel ativo agora responde 200 OK mínimo ({ status, server_id }) sem expor dados locais, eliminando o loop de 403 LAN_ONLY que reiniciava o Quick Tunnel a cada ~55 segundos enquanto mantém /apk e pareamento por PIN estritamente em LAN.",
-    "Precisão e Feedback do Auto-Sync: a URL do Quick Tunnel agora só é publicada no Worker após o primeiro /health 200 OK confirmado, o Auto-Sync não inicia mais como sincronizado antes de publicar e o botão Sincronizar agora informa claramente quando o túnel ainda não está ativo."
+    "Liquid Glass Wave 2 e Painel Vivo Now Playing: a aba Remote agora exibe artes de fundo/pôster, gênero, nota e selos com superfícies Liquid Glass refinadas em Remote, Apps, Trackpad, Tela, Cast e Ajustes.",
+    "Reconexão Mais Rápida no Celular e Túnel: em dados móveis, o app reconecta direto pelo túnel remoto salvo e preserva portas LAN customizadas no Wi-Fi.",
+    "Robustez em WebRTC e Bridge: o Companion agora sanitiza URLs de backdrop e envia eventos explícitos de servidores ICE/TURN ao conectar para maior estabilidade no compartilhamento de tela remoto."
   ]
 }

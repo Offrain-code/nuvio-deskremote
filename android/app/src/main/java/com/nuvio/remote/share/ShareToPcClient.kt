@@ -59,6 +59,14 @@ internal object ShareToPcClient {
             successFallback = l10n(lang, "Copied to PC clipboard.", "Copiado para a área de transferência do PC."),
         )
 
+    fun isFileUploadAllowed(host: String): Boolean = host.isNotBlank() && !EndpointUrlResolver.isRemoteTunnelHost(host)
+
+    fun lanOnlyUploadMessage(lang: ResolvedLanguage): String = l10n(
+        lang,
+        "File upload is only available on home Wi-Fi.",
+        "Envio de arquivos disponível apenas no Wi-Fi de casa.",
+    )
+
     fun uploadFileToPc(
         contentResolver: ContentResolver,
         host: String,
@@ -69,14 +77,8 @@ internal object ShareToPcClient {
         lang: ResolvedLanguage,
         onProgress: (sentBytes: Long, totalBytes: Long) -> Unit,
     ): ShareToPcOutcome {
-        if (EndpointUrlResolver.isRemoteTunnelHost(host)) {
-            return ShareToPcOutcome.Error(
-                l10n(
-                    lang,
-                    "File upload is allowed only on home Wi-Fi (LAN_ONLY).",
-                    "Envio de arquivos disponível apenas no Wi-Fi de casa (LAN_ONLY).",
-                ),
-            )
+        if (!isFileUploadAllowed(host)) {
+            return ShareToPcOutcome.Error(lanOnlyUploadMessage(lang))
         }
         if (fileSize > MAX_SHARE_FILE_BYTES) {
             return ShareToPcOutcome.Error(
@@ -119,8 +121,8 @@ internal object ShareToPcClient {
                     403 -> ShareToPcOutcome.Error(
                         l10n(
                             lang,
-                            "Blocked outside home Wi-Fi (LAN_ONLY).",
-                            "Bloqueado fora do Wi-Fi de casa (LAN_ONLY).",
+                            "File upload is blocked outside home Wi-Fi.",
+                            "Envio de arquivos bloqueado fora do Wi-Fi de casa.",
                         ),
                     )
                     413 -> ShareToPcOutcome.Error(

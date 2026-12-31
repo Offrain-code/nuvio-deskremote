@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Mouse
 import androidx.compose.material.icons.rounded.OpenWith
@@ -47,7 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -69,16 +69,19 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioMotion
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.rememberClearActiveBrush
 
 internal data class MorePcMenuState(
     val curtainActive: Boolean,
     val dragHoldActive: Boolean,
     val screenAudioEnabled: Boolean,
     val castStatus: CastStreamStatus = CastStreamStatus.IDLE,
+    val isTunnelActive: Boolean = false,
 )
 
 internal data class MorePcMenuCallbacks(
@@ -102,6 +105,7 @@ private data class PcGridAction(
     val label: String,
     val icon: ImageVector,
     val highlighted: Boolean = false,
+    val warning: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -139,7 +143,7 @@ internal fun DiscreetRotateOrientationButton(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(NuvioLayout.topIconButtonSize)
                 .nuvioGlass(
                     shape = CircleShape,
                     variant = GlassVariant.CLEAR,
@@ -153,7 +157,7 @@ internal fun DiscreetRotateOrientationButton(
                 imageVector = Icons.Rounded.ScreenRotation,
                 contentDescription = rotateLabel,
                 tint = scheme.clearOverlayText,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -189,7 +193,7 @@ internal fun DiscreetExitFullscreenButton(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(NuvioLayout.topIconButtonSize)
                 .nuvioGlass(
                     shape = CircleShape,
                     variant = GlassVariant.CLEAR,
@@ -203,7 +207,7 @@ internal fun DiscreetExitFullscreenButton(
                 imageVector = Icons.Rounded.FullscreenExit,
                 contentDescription = exitLabel,
                 tint = scheme.clearOverlayText,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -240,9 +244,9 @@ internal fun RestoreFullscreenBarButton(
             modifier = Modifier
                 .padding(bottom = 2.dp)
                 .defaultMinSize(minWidth = 86.dp)
-                .height(28.dp)
+                .height(NuvioLayout.chipHeight)
                 .nuvioGlass(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(NuvioRadius.pill),
                     variant = GlassVariant.CLEAR,
                     isBackdropLight = isBackdropLight,
                     captureStageBackdrop = false,
@@ -416,22 +420,21 @@ private fun LandscapeCapsuleItem(
         label = "capsuleItemScale",
     )
 
+    val clearActiveBrush = rememberClearActiveBrush(scheme)
     val itemFg = if (selected) scheme.clearPillActiveFg else fgColor
     val bgModifier = if (selected) {
-        Modifier.background(
-            Brush.verticalGradient(listOf(scheme.clearPillActiveBgTop, scheme.clearPillActiveBgBottom)),
-        )
+        Modifier.background(clearActiveBrush)
     } else if (pressed) {
         Modifier.background(Color.White.copy(alpha = 0.22f))
     } else {
         Modifier
             .background(Color.Black.copy(alpha = 0.20f))
-            .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
+            .border(0.75.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(NuvioRadius.pill))
     }
 
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -451,8 +454,14 @@ private fun LandscapeCapsuleItem(
                     scaleX = scale
                     scaleY = scale
                 }
-                .then(if (iconOnly) Modifier.size(32.dp) else Modifier.height(32.dp))
-                .clip(RoundedCornerShape(999.dp))
+                .then(
+                    if (iconOnly) {
+                        Modifier.size(NuvioLayout.chipHeight)
+                    } else {
+                        Modifier.height(NuvioLayout.chipHeight)
+                    },
+                )
+                .clip(RoundedCornerShape(NuvioRadius.pill))
                 .then(bgModifier)
                 .padding(horizontal = if (iconOnly) 0.dp else 10.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
@@ -514,7 +523,7 @@ internal fun QualityAndMonitorPopover(
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
                 .nuvioGlass(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(NuvioRadius.card),
                     variant = GlassVariant.CLEAR,
                     isBackdropLight = isBackdropLight,
                     captureStageBackdrop = false,
@@ -637,13 +646,18 @@ internal fun MorePcPopoverMenu(
             onDismiss()
         },
         PcGridAction(
-            l10n("TV Cast", "TV Cast"),
-            if (state.castStatus == CastStreamStatus.RUNNING) {
-                Icons.Rounded.CastConnected
+            label = if (state.isTunnelActive && state.castStatus != CastStreamStatus.RUNNING) {
+                l10n("Cast (Wi-Fi)", "Cast (Wi-Fi)")
             } else {
-                Icons.Rounded.Cast
+                l10n("TV Cast", "TV Cast")
             },
-            state.castStatus == CastStreamStatus.RUNNING,
+            icon = when {
+                state.isTunnelActive && state.castStatus != CastStreamStatus.RUNNING -> Icons.Rounded.Lock
+                state.castStatus == CastStreamStatus.RUNNING -> Icons.Rounded.CastConnected
+                else -> Icons.Rounded.Cast
+            },
+            highlighted = state.castStatus == CastStreamStatus.RUNNING,
+            warning = state.isTunnelActive && state.castStatus != CastStreamStatus.RUNNING,
         ) {
             callbacks.onOpenCastSheet()
             onDismiss()
@@ -661,7 +675,7 @@ internal fun MorePcPopoverMenu(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .nuvioGlass(
-                    shape = RoundedCornerShape(NuvioRadius.xl),
+                    shape = RoundedCornerShape(NuvioRadius.card),
                     variant = GlassVariant.CLEAR,
                     isBackdropLight = isBackdropLight,
                     captureStageBackdrop = false,
@@ -729,20 +743,19 @@ internal fun MorePcPopoverMenu(
 @Composable
 private fun PopoverSelectPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = LocalNuvioColors.current
+    val clearActiveBrush = rememberClearActiveBrush(scheme)
     val fg = if (selected) scheme.clearPillActiveFg else scheme.clearOverlayText
     val bgModifier = if (selected) {
-        Modifier.background(
-            Brush.verticalGradient(listOf(scheme.clearPillActiveBgTop, scheme.clearPillActiveBgBottom)),
-        )
+        Modifier.background(clearActiveBrush)
     } else {
         Modifier
             .background(Color.Black.copy(alpha = 0.28f))
-            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(NuvioRadius.button))
     }
 
     Box(
         modifier = modifier
-            .height(48.dp)
+            .height(NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -753,8 +766,8 @@ private fun PopoverSelectPill(label: String, selected: Boolean, onClick: () -> U
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .height(NuvioLayout.chipHeight)
+                .clip(RoundedCornerShape(NuvioRadius.button))
                 .then(bgModifier)
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
@@ -777,20 +790,24 @@ private fun MorePcGridTile(action: PcGridAction, modifier: Modifier = Modifier) 
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
-    val fg = if (action.highlighted) scheme.clearPillActiveFg else scheme.clearOverlayText
+    val clearActiveBrush = rememberClearActiveBrush(scheme)
+    val fg = when {
+        action.highlighted -> scheme.clearPillActiveFg
+        action.warning -> scheme.statusWarning
+        else -> scheme.clearOverlayText
+    }
+    val borderColor = if (action.warning) scheme.statusWarning.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.20f)
     val bgModifier = if (action.highlighted) {
-        Modifier.background(
-            Brush.verticalGradient(listOf(scheme.clearPillActiveBgTop, scheme.clearPillActiveBgBottom)),
-        )
+        Modifier.background(clearActiveBrush)
     } else {
         Modifier
             .background(Color.Black.copy(alpha = 0.28f))
-            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(NuvioRadius.button))
     }
 
     Box(
         modifier = modifier
-            .height(48.dp)
+            .height(NuvioLayout.minTouchTarget)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -803,8 +820,8 @@ private fun MorePcGridTile(action: PcGridAction, modifier: Modifier = Modifier) 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .height(NuvioLayout.chipHeight)
+                .clip(RoundedCornerShape(NuvioRadius.button))
                 .then(bgModifier)
                 .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),

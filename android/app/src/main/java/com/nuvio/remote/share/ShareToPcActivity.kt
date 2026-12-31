@@ -38,13 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nuvio.remote.connection.EndpointUrlResolver
 import com.nuvio.remote.data.AppPrefs
 import com.nuvio.remote.pairing.PairingManager
 import com.nuvio.remote.ui.components.NuvioIcon
@@ -56,9 +54,12 @@ import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.NuvioGlassTheme
+import com.nuvio.remote.ui.theme.NuvioLayout
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.rememberGlassBackdropState
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,7 +164,7 @@ private fun ShareToPcSheetContent(
     var progress by remember { mutableFloatStateOf(0f) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
-    val isLanHost = host.isNotBlank() && !EndpointUrlResolver.isRemoteTunnelHost(host)
+    val isLanHost = ShareToPcClient.isFileUploadAllowed(host)
     val pairedReady = host.isNotBlank() && token.isNotBlank()
 
     Box(
@@ -388,9 +389,9 @@ private fun ShareTextUrlCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -442,12 +443,12 @@ private fun ShareFileCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
             .border(
                 1.dp,
                 if (blocked) scheme.statusWarning.copy(alpha = 0.65f) else scheme.contentBorder,
-                RoundedCornerShape(16.dp),
+                RoundedCornerShape(NuvioRadius.card),
             )
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -455,7 +456,7 @@ private fun ShareFileCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NuvioText(
                 text = file.name,
@@ -465,6 +466,22 @@ private fun ShareFileCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (!isLanHost) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(NuvioRadius.pill))
+                        .background(scheme.contentCellSurface)
+                        .border(1.dp, scheme.statusWarning.copy(alpha = 0.6f), RoundedCornerShape(NuvioRadius.pill))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                ) {
+                    NuvioText(
+                        text = l10n(lang, "Wi-Fi only", "Só Wi-Fi"),
+                        style = NuvioTypography.KeyShortcutBadge.copy(fontWeight = FontWeight.SemiBold),
+                        color = scheme.statusWarning,
+                        maxLines = 1,
+                    )
+                }
+            }
             NuvioText(
                 text = if (file.sizeBytes > 0L) "${ShareToPcClient.formatBytes(file.sizeBytes)} / 50 MB" else "≤ 50 MB",
                 style = NuvioTypography.KeyLabelCompact,
@@ -506,11 +523,7 @@ private fun ShareFileCard(
                     text = if (overLimit) {
                         l10n(lang, "File exceeds 50 MB limit.", "Arquivo excede o limite de 50 MB.")
                     } else {
-                        l10n(
-                            lang,
-                            "File transfer is allowed only on home Wi-Fi (LAN_ONLY).",
-                            "Envio de arquivos só no Wi-Fi de casa (LAN_ONLY).",
-                        )
+                        ShareToPcClient.lanOnlyUploadMessage(lang)
                     },
                     style = NuvioTypography.KeyLabelCompact,
                     color = scheme.statusWarning,
@@ -551,12 +564,10 @@ private fun ShareActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(13.dp)
+    val shape = RoundedCornerShape(NuvioRadius.button)
+    val activeBrush = rememberPillActiveBrush(scheme)
     val bg = when {
-        primary && enabled -> Modifier.background(
-            Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)),
-            shape,
-        )
+        primary && enabled -> Modifier.background(activeBrush, shape)
         else ->
             Modifier
                 .background(scheme.contentCellSurface, shape)
@@ -570,7 +581,7 @@ private fun ShareActionButton(
 
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minHeight = NuvioLayout.primaryCtaHeight)
             .clip(shape)
             .then(bg)
             .clickable(enabled = enabled, onClick = onClick)
@@ -602,9 +613,9 @@ private fun ShareToPcOpaqueNotice(text: String, accent: Color) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(NuvioRadius.button))
             .background(scheme.contentCardSurface)
-            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(NuvioRadius.button))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         NuvioText(

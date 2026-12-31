@@ -2,6 +2,7 @@ package com.nuvio.remote.ui.theme
 
 import android.os.Build
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -133,5 +134,17 @@ class NuvioGlassThemeTest {
         assertTrue(legacyRestLight.effectiveBottomAlpha in 0.56f..0.62f)
         assertTrue(legacyActiveDark.effectiveBottomAlpha in 0.66f..0.72f)
         assertTrue(legacyActiveLight.effectiveBottomAlpha in 0.76f..0.82f)
+    }
+
+    @Test
+    fun `wave 2 layout height margin and radius tokens match locked spec`() {
+        assertEquals(16.dp, NuvioLayout.screenHorizontalMargin)
+        assertEquals(36.dp, NuvioLayout.chipHeight)
+        assertEquals(44.dp, NuvioLayout.topIconButtonSize)
+        assertEquals(48.dp, NuvioLayout.minTouchTarget)
+        assertEquals(52.dp, NuvioLayout.primaryCtaHeight)
+        assertEquals(14.dp, NuvioRadius.button)
+        assertEquals(20.dp, NuvioRadius.card)
+        assertEquals(999.dp, NuvioRadius.pill)
     }
 }

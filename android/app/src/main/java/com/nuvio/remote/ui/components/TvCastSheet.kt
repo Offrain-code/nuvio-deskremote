@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
@@ -38,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -61,8 +61,11 @@ import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import kotlinx.coroutines.delay
 
 /**
@@ -78,6 +81,7 @@ fun TvCastSheetDialog(
     onStartCast: (deviceId: String, profile: CastProfile, monitor: Int, audio: Boolean) -> Unit,
     onStopCast: () -> Unit,
     onDismiss: () -> Unit,
+    isTunnelActive: Boolean = false,
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
@@ -89,7 +93,7 @@ fun TvCastSheetDialog(
     var audioEnabled by remember(castState.audioEnabled) { mutableStateOf(castState.audioEnabled) }
     var copiedFeedback by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { onRefresh() }
+    LaunchedEffect(isTunnelActive) { if (!isTunnelActive) onRefresh() }
     LaunchedEffect(copiedFeedback) {
         if (copiedFeedback) {
             delay(2000)
@@ -101,6 +105,16 @@ fun TvCastSheetDialog(
         discovery.devices.filter { it.protocol != CastDeviceProtocol.WEB }
     }
     val webReceiverUrl = discovery.webReceiverUrl.ifEmpty { castState.webReceiverUrl }
+
+    val handleStartDevice: (String) -> Unit = { deviceId ->
+        if (!isTunnelActive) onStartCast(deviceId, selectedProfile, selectedMonitor, audioEnabled)
+    }
+    val handleRefresh: () -> Unit = {
+        if (!isTunnelActive) {
+            if (hapticsEnabled) Haptics.action(context)
+            onRefresh()
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -114,85 +128,146 @@ fun TvCastSheetDialog(
                 .nuvioGlass(shape = RoundedCornerShape(24.dp), variant = GlassVariant.REGULAR, elevated = true)
                 .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 14.dp),
         ) {
-            TvCastSheetHeader(
-                onRefresh = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onRefresh()
+            TvCastSheetHeader(onRefresh = handleRefresh, onDismiss = onDismiss)
+            TvCastSheetBody(
+                castState = castState,
+                discovery = discovery,
+                nonWebDevices = nonWebDevices,
+                webReceiverUrl = webReceiverUrl,
+                isTunnelActive = isTunnelActive,
+                selectedMonitor = selectedMonitor,
+                selectedProfile = selectedProfile,
+                audioEnabled = audioEnabled,
+                copiedFeedback = copiedFeedback,
+                onSelectMonitor = { selectedMonitor = it },
+                onSelectProfile = { selectedProfile = it },
+                onToggleAudio = { audioEnabled = it },
+                onRefresh = onRefresh,
+                onStartDevice = handleStartDevice,
+                onStopCast = onStopCast,
+                onCopyUrl = {
+                    if (webReceiverUrl.isNotBlank()) {
+                        copyTextToClipboard(context, webReceiverUrl)
+                        if (hapticsEnabled) Haptics.action(context)
+                        copiedFeedback = true
+                    }
                 },
-                onDismiss = onDismiss,
             )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TvCastOptionsCard(
-                    selectedMonitor = selectedMonitor,
-                    selectedProfile = selectedProfile,
-                    audioEnabled = audioEnabled,
-                    onSelectMonitor = { selectedMonitor = it },
-                    onSelectProfile = { selectedProfile = it },
-                    onToggleAudio = { audioEnabled = it },
-                )
-
-                if (castState.status == CastStreamStatus.ERROR) {
-                    TvCastErrorCard(
-                        detail = castState.detail,
-                        onRetry = {
-                            if (hapticsEnabled) Haptics.action(context)
-                            val targetId = castState.device?.id
-                            if (targetId != null) {
-                                onStartCast(targetId, selectedProfile, selectedMonitor, audioEnabled)
-                            } else {
-                                onRefresh()
-                            }
-                        },
-                        onUseWebReceiver = {
-                            if (hapticsEnabled) Haptics.action(context)
-                            onStartCast("web:lan", selectedProfile, selectedMonitor, audioEnabled)
-                        },
-                    )
-                }
-
-                TvCastDevicesHeader(foundCount = nonWebDevices.size)
-
-                TvCastDeviceListSection(
-                    discovery = discovery,
-                    nonWebDevices = nonWebDevices,
-                    castState = castState,
-                    onRefresh = onRefresh,
-                    onSelectDevice = { deviceId ->
-                        onStartCast(deviceId, selectedProfile, selectedMonitor, audioEnabled)
-                    },
-                    onStopCast = onStopCast,
-                )
-
-                TvCastWebReceiverCard(
-                    url = webReceiverUrl,
-                    isActive = castState.device?.protocol == CastDeviceProtocol.WEB &&
-                        castState.status.isCastingOrStarting(),
-                    copied = copiedFeedback,
-                    onCopyUrl = {
-                        if (webReceiverUrl.isNotBlank()) {
-                            copyTextToClipboard(context, webReceiverUrl)
-                            if (hapticsEnabled) Haptics.action(context)
-                            copiedFeedback = true
-                        }
-                    },
-                    onStartWeb = {
-                        if (hapticsEnabled) Haptics.action(context)
-                        onStartCast("web:lan", selectedProfile, selectedMonitor, audioEnabled)
-                    },
-                    onStopWeb = {
-                        if (hapticsEnabled) Haptics.action(context)
-                        onStopCast()
-                    },
-                )
-            }
         }
+    }
+}
+
+@Composable
+private fun TvCastSheetBody(
+    castState: CastState,
+    discovery: CastDiscoveryState,
+    nonWebDevices: List<CastDevice>,
+    webReceiverUrl: String,
+    isTunnelActive: Boolean,
+    selectedMonitor: Int,
+    selectedProfile: CastProfile,
+    audioEnabled: Boolean,
+    copiedFeedback: Boolean,
+    onSelectMonitor: (Int) -> Unit,
+    onSelectProfile: (CastProfile) -> Unit,
+    onToggleAudio: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+    onStartDevice: (String) -> Unit,
+    onStopCast: () -> Unit,
+    onCopyUrl: () -> Unit,
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalHapticsEnabled.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 480.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (isTunnelActive) {
+            TvCastLanOnlyNoticeCard()
+        }
+        TvCastOptionsCard(
+            selectedMonitor = selectedMonitor,
+            selectedProfile = selectedProfile,
+            audioEnabled = audioEnabled,
+            onSelectMonitor = onSelectMonitor,
+            onSelectProfile = onSelectProfile,
+            onToggleAudio = onToggleAudio,
+        )
+
+        if (castState.status == CastStreamStatus.ERROR) {
+            TvCastErrorCard(
+                detail = castState.detail,
+                onRetry = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    val targetId = castState.device?.id
+                    if (targetId != null) onStartDevice(targetId) else onRefresh()
+                },
+                onUseWebReceiver = {
+                    if (hapticsEnabled) Haptics.action(context)
+                    onStartDevice("web:lan")
+                },
+            )
+        }
+
+        TvCastDevicesHeader(foundCount = nonWebDevices.size)
+
+        TvCastDeviceListSection(
+            discovery = discovery,
+            nonWebDevices = nonWebDevices,
+            castState = castState,
+            onRefresh = onRefresh,
+            onSelectDevice = onStartDevice,
+            onStopCast = onStopCast,
+        )
+
+        TvCastWebReceiverCard(
+            url = webReceiverUrl,
+            isActive = castState.device?.protocol == CastDeviceProtocol.WEB &&
+                castState.status.isCastingOrStarting(),
+            copied = copiedFeedback,
+            onCopyUrl = onCopyUrl,
+            onStartWeb = {
+                if (hapticsEnabled) Haptics.action(context)
+                onStartDevice("web:lan")
+            },
+            onStopWeb = {
+                if (hapticsEnabled) Haptics.action(context)
+                onStopCast()
+            },
+        )
+    }
+}
+
+@Composable
+private fun TvCastLanOnlyNoticeCard() {
+    val scheme = LocalNuvioColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(NuvioRadius.button))
+            .background(scheme.contentCardSurface)
+            .border(1.dp, scheme.statusWarning.copy(alpha = 0.65f), RoundedCornerShape(NuvioRadius.button))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NuvioIcon(
+            imageVector = Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = scheme.statusWarning,
+            modifier = Modifier.size(16.dp),
+        )
+        NuvioText(
+            text = l10n(
+                "TV Cast requires home Wi-Fi. Reconnect on local Wi-Fi to cast to a TV.",
+                "TV Cast exige o Wi-Fi de casa. Reconecte no Wi-Fi local para transmitir para a TV.",
+            ),
+            style = NuvioTypography.KeyLabelCompact,
+            color = scheme.statusWarning,
+        )
     }
 }
 
@@ -429,10 +504,11 @@ private fun TvCastOptionsCard(
 @Composable
 internal fun CastOptionChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(10.dp)
+    val activeBrush = rememberPillActiveBrush(scheme)
+    val shape = RoundedCornerShape(NuvioRadius.button)
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -447,13 +523,13 @@ internal fun CastOptionChip(label: String, selected: Boolean, onClick: () -> Uni
         val pillMod = if (selected) {
             Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+                .background(activeBrush)
         } else {
             Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .clip(shape)
                 .background(scheme.contentCellSurface)
                 .border(1.dp, scheme.contentBorder, shape)
@@ -818,12 +894,13 @@ internal fun CastCompactActionPill(
     destructive: Boolean = false,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(10.dp)
+    val activeBrush = rememberPillActiveBrush(scheme)
+    val shape = RoundedCornerShape(NuvioRadius.button)
     val errorFg = scheme.statusErrorOnCell
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -839,20 +916,20 @@ internal fun CastCompactActionPill(
             destructive ->
                 Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
+                    .height(NuvioLayout.chipHeight)
                     .clip(shape)
                     .background(scheme.statusError.copy(alpha = if (scheme.isDark) 0.14f else 0.09f))
                     .border(1.5.dp, scheme.statusError, shape)
             highlighted ->
                 Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
+                    .height(NuvioLayout.chipHeight)
                     .clip(shape)
-                    .background(Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom)))
+                    .background(activeBrush)
             else ->
                 Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
+                    .height(NuvioLayout.chipHeight)
                     .clip(shape)
                     .background(scheme.contentCellSurface)
                     .border(1.dp, scheme.contentBorder, shape)

@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -90,11 +89,13 @@ import com.nuvio.remote.ui.theme.AppThemeMode
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
 import com.nuvio.remote.ui.theme.nuvioScrollableContentPadding
+import com.nuvio.remote.ui.theme.rememberCtaBrush
 import com.nuvio.remote.update.ManualUpdateCheckStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -709,8 +710,16 @@ private fun ConnectionsOverviewCard(
     SettingsSectionCard(title = l10n("CONNECTIONS", "CONEXÕES")) {
         ConnectionSummaryRow(
             title = "Nuvio Player",
-            subtitle = l10n("Posters, subtitles, and playback", "Pôster, legendas e controle"),
-            badgeText = if (bridgeLinked) l10n("Synced", "Sincronizado") else l10n("Link", "Vincular"),
+            subtitle = if (isTunnelActive && !bridgeLinked) {
+                l10n("Linking requires home Wi-Fi", "Vinculação exige Wi-Fi de casa")
+            } else {
+                l10n("Posters, subtitles, and playback", "Pôster, legendas e controle")
+            },
+            badgeText = when {
+                bridgeLinked -> l10n("Synced", "Sincronizado")
+                isTunnelActive -> l10n("Wi-Fi only", "Só Wi-Fi")
+                else -> l10n("Link", "Vincular")
+            },
             badgeColor = if (bridgeLinked) scheme.statusOnlineOnCell else scheme.statusWarning,
             onClick = if (bridgeLinked) onOpenAdvanced else onLinkNuvio,
         )
@@ -1051,17 +1060,18 @@ private fun SystemAndUpdatesCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(NuvioLayout.minTouchTarget),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(38.dp)
-                    .clip(RoundedCornerShape(NuvioRadius.md))
+                    .height(NuvioLayout.chipHeight)
+                    .clip(RoundedCornerShape(NuvioRadius.button))
                     .background(scheme.contentCellSurface)
-                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md)),
+                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button)),
             )
+            val ctaBrush = rememberCtaBrush(scheme)
             Row(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1086,13 +1096,9 @@ private fun SystemAndUpdatesCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 3.dp)
-                                    .height(32.dp)
+                                    .height(30.dp)
                                     .clip(RoundedCornerShape(NuvioRadius.sm))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(scheme.ctaBgTop, scheme.ctaBgBottom),
-                                        ),
-                                    )
+                                    .background(ctaBrush)
                                     .border(1.dp, scheme.ctaBorder, RoundedCornerShape(NuvioRadius.sm)),
                             )
                         }
@@ -1270,7 +1276,7 @@ private fun AdvancedConnectionDrawer(
                         )
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(NuvioLayout.minTouchTarget)
                                 .clickable {
                                     if (hostInput.isNotBlank()) {
                                         val mgr = context.getSystemService(Context.CLIPBOARD_SERVICE)
@@ -1283,10 +1289,10 @@ private fun AdvancedConnectionDrawer(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(NuvioRadius.md))
+                                    .size(NuvioLayout.topIconButtonSize)
+                                    .clip(RoundedCornerShape(NuvioRadius.button))
                                     .background(scheme.contentCellSurface)
-                                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md)),
+                                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 NuvioIcon(
@@ -1332,11 +1338,38 @@ private fun AdvancedConnectionDrawer(
 
                 // Block 3: Manual Pairing (QR / PIN + Nuvio Bridge)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NuvioText(
-                        text = l10n("MANUAL PAIRING (QR OR PIN)", "PAREAMENTO MANUAL (QR OU PIN)"),
-                        style = NuvioTypography.SectionMicroTitle,
-                        color = scheme.textMuted,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NuvioText(
+                            text = l10n("MANUAL PAIRING (QR OR PIN)", "PAREAMENTO MANUAL (QR OU PIN)"),
+                            style = NuvioTypography.SectionMicroTitle,
+                            color = scheme.textMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (isTunnelActive) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(NuvioRadius.pill))
+                                    .background(scheme.contentCellSurface)
+                                    .border(
+                                        1.dp,
+                                        scheme.statusWarning.copy(alpha = 0.6f),
+                                        RoundedCornerShape(NuvioRadius.pill),
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                            ) {
+                                NuvioText(
+                                    text = l10n("Wi-Fi only", "Só Wi-Fi"),
+                                    style = NuvioTypography.KeyShortcutBadge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = scheme.statusWarning,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1344,12 +1377,14 @@ private fun AdvancedConnectionDrawer(
                         SettingsButton(
                             label = l10n("Scan QR", "Escanear QR"),
                             highlighted = false,
+                            enabled = !isTunnelActive,
                             onClick = onOpenQrScanner,
                             modifier = Modifier.weight(1f),
                         )
                         SettingsButton(
                             label = l10n("Enter 6-digit PIN", "Digitar código PIN"),
                             highlighted = false,
+                            enabled = !isTunnelActive,
                             onClick = onOpenPinDialog,
                             modifier = Modifier.weight(1.2f),
                         )
@@ -1357,6 +1392,7 @@ private fun AdvancedConnectionDrawer(
                     NuvioBridgePairingBody(
                         bridge = bridge,
                         externalPin = externalBridgePin,
+                        isTunnelActive = isTunnelActive,
                         onConsumeExternalPin = onConsumeExternalBridgePin,
                         onOpenQrScanner = onOpenBridgeQrScanner,
                     )
@@ -1410,7 +1446,7 @@ private fun DangerSettingsButton(label: String, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .clip(shape)
                 .background(scheme.statusError.copy(alpha = 0.12f))
                 .border(1.dp, scheme.statusError.copy(alpha = 0.45f), shape)
@@ -1502,6 +1538,7 @@ private fun NuvioBridgePairingBody(
     externalPin: String?,
     onConsumeExternalPin: () -> Unit,
     onOpenQrScanner: () -> Unit,
+    isTunnelActive: Boolean = false,
 ) {
     val scheme = LocalNuvioColors.current
     val bridgeStatus by bridge.status.collectAsState()
@@ -1517,6 +1554,33 @@ private fun NuvioBridgePairingBody(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (isTunnelActive && (!linked || showPinBox)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(NuvioRadius.button))
+                    .background(scheme.contentCellSurface)
+                    .border(1.dp, scheme.statusWarning.copy(alpha = 0.6f), RoundedCornerShape(NuvioRadius.button))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                NuvioIcon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = scheme.statusWarning,
+                    modifier = Modifier.size(16.dp),
+                )
+                NuvioText(
+                    text = l10n(
+                        "Nuvio Player linking requires home Wi-Fi.",
+                        "A vinculação do Nuvio Player exige o Wi-Fi de casa.",
+                    ),
+                    style = NuvioTypography.KeyShortcutBadge,
+                    color = scheme.statusWarning,
+                )
+            }
+        }
         if (!linked || showPinBox) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1526,16 +1590,16 @@ private fun NuvioBridgePairingBody(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp),
+                        .defaultMinSize(minHeight = NuvioLayout.minTouchTarget),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(NuvioRadius.md))
+                            .height(NuvioLayout.topIconButtonSize)
+                            .clip(RoundedCornerShape(NuvioRadius.button))
                             .background(scheme.contentCellSurface)
-                            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md))
+                            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button))
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1549,11 +1613,12 @@ private fun NuvioBridgePairingBody(
                         BasicTextField(
                             value = pinInput,
                             onValueChange = { raw -> pinInput = raw.filter(Char::isDigit).take(6) },
+                            enabled = !isTunnelActive,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             cursorBrush = SolidColor(scheme.textPrimary),
                             textStyle = NuvioTypography.KeyLabelPrimary.copy(
-                                color = scheme.textPrimary,
+                                color = if (isTunnelActive) scheme.textMuted else scheme.textPrimary,
                                 textAlign = TextAlign.Center,
                                 letterSpacing = 2.sp,
                                 fontFeatureSettings = "tnum",
@@ -1565,13 +1630,14 @@ private fun NuvioBridgePairingBody(
                 SettingsButton(
                     label = "QR",
                     highlighted = false,
+                    enabled = !isTunnelActive,
                     fillWidth = false,
                     onClick = onOpenQrScanner,
                 )
                 SettingsButton(
                     label = l10n("Link", "Vincular"),
                     highlighted = true,
-                    enabled = pinInput.length == 6,
+                    enabled = !isTunnelActive && pinInput.length == 6,
                     fillWidth = false,
                     onClick = {
                         bridge.pairWithPin(pinInput)

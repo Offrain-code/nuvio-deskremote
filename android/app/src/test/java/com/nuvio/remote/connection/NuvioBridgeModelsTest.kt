@@ -1,5 +1,7 @@
 package com.nuvio.remote.connection
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -80,5 +82,37 @@ class NuvioBridgeModelsTest {
         assertNull(formatFileSizeBr(0L))
         assertNotNull(formatFileSizeBr(18_400_000_000L))
         assertTrue(formatFileSizeBr(524_288_000L)?.endsWith("MB") == true)
+    }
+
+    @Test
+    fun `parseNowPlaying prioritizes backdropUrl over posterUrl and reads metadata badges`() {
+        val json = JSONObject().apply {
+            put("kind", "film")
+            put("isPlaying", true)
+            put("title", "Andor")
+            put("subtitle", "S02E01")
+            put("backdropUrl", "https://example.com/backdrop.jpg")
+            put("posterUrl", "https://example.com/poster.jpg")
+            put("genres", JSONArray().put("Fantasia"))
+            put("rating", 76)
+            put("badge", "#1 Hoje")
+        }
+        val parsed = NuvioBridgeParser.parseNowPlaying(json, nowMs = 1_000L)
+        assertNotNull(parsed)
+        assertEquals("https://example.com/backdrop.jpg", parsed?.backdropUrl)
+        assertEquals("https://example.com/poster.jpg", parsed?.posterUrl)
+        assertEquals("https://example.com/poster.jpg", parsed?.imageUrl)
+        assertEquals("https://example.com/backdrop.jpg", parsed?.heroImageUrl)
+        assertEquals("Fantasia", parsed?.genre)
+        assertEquals("76", parsed?.rating)
+        assertEquals("#1 Hoje", parsed?.badge)
+
+        val fallbackJson = JSONObject().apply {
+            put("kind", "film")
+            put("title", "Silo")
+            put("posterUrl", "https://example.com/silo-poster.jpg")
+        }
+        val fallbackParsed = NuvioBridgeParser.parseNowPlaying(fallbackJson, nowMs = 1_000L)
+        assertEquals("https://example.com/silo-poster.jpg", fallbackParsed?.heroImageUrl)
     }
 }

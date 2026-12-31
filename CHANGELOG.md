@@ -2,6 +2,21 @@
 
 All notable changes to **Nuvio DeskRemote** (Android app + Windows/Linux Companion) are documented in this file.
 
+## [1.4.0] - 2026-12-31
+
+### Added
+- **Liquid Glass Wave 2 & Living Now Playing Panel (`RemoteScreen.kt`, `RemoteNowPlayingPanel.kt`, `RemoteLivingPanelState.kt`, `NuvioColors.kt`, `NuvioGlassTheme.kt`):**
+  - Added rich media metadata support (`backdropUrl`, `posterUrl`, `genre`, `rating`, `badge`, and `heroImageUrl`) in `NuvioNowPlaying` and `NuvioBridgeParser` to power the living Now Playing panel on the Remote tab.
+  - Added memoized Liquid Glass gradient brushes (`rememberPillActiveBrush`, `rememberCtaBrush`, `rememberClearActiveBrush`) and updated Wave 2 corner radius tokens across `Remote`, `Apps`, `Trackpad`, `ScreenShare`, `TvCastSheet`, and `Settings`.
+- **Companion Bridge `backdropUrl` & Explicit `ice_servers` Event (`server/src/nuvioBridge.ts`, `server/src/protocol.ts`, `server/src/wsServer.ts`):**
+  - Added strict `http:`/`https:` URL sanitization (`sanitizeMediaUrl`) for `backdropUrl` in `parseStateLine` with fallback to `imageUrl`.
+  - Emitted an explicit `ice_servers` WebSocket message alongside `welcome` so Android WebRTC sessions receive TURN/STUN configuration immediately on connect.
+
+### Fixed
+- **Cellular-Only Tunnel Reconnect, Custom LAN Port & WebRTC ICE Hardening (`NuvioConnection.kt`, `ScreenStreamController.kt`, `ShareToPcActivity.kt`, `ShareToPcClient.kt`, `Wave2HardeningTest.kt`):**
+  - Detected cellular-only transport (`isCellularOnlyTransport`) to reconnect directly to the saved remote tunnel instead of cycling through unreachable LAN attempts.
+  - Preserved custom saved LAN ports during LAN/tunnel fallback alternation and hardened `ShareToPc` and early `iceServers` WebRTC peer rebuilds.
+
 ## [1.3.2] - 2026-12-28
 
 ### Fixed

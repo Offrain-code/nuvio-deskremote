@@ -69,6 +69,7 @@ export interface NuvioNowPlaying {
   title: string;
   subtitle: string | null;
   imageUrl: string | null;
+  backdropUrl?: string | null;
   receivedAtMs: number;
   subtitleTrack: string | null;
   audioTrack: string | null;

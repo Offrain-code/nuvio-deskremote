@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -243,6 +244,27 @@ val LightNuvioColors = NuvioColorScheme(
 )
 
 val LocalNuvioColors = staticCompositionLocalOf { DarkNuvioColors }
+
+/** Memoized vertical gradient for active pills, chips, and segmented tabs. */
+@Composable
+fun rememberPillActiveBrush(scheme: NuvioColorScheme = LocalNuvioColors.current): Brush =
+    remember(scheme.pillActiveBgTop, scheme.pillActiveBgBottom) {
+        Brush.verticalGradient(listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom))
+    }
+
+/** Memoized vertical gradient for primary translucent CTA buttons. */
+@Composable
+fun rememberCtaBrush(scheme: NuvioColorScheme = LocalNuvioColors.current): Brush =
+    remember(scheme.ctaBgTop, scheme.ctaBgBottom) {
+        Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom))
+    }
+
+/** Memoized vertical gradient for active CLEAR-glass overlay pills over video. */
+@Composable
+fun rememberClearActiveBrush(scheme: NuvioColorScheme = LocalNuvioColors.current): Brush =
+    remember(scheme.clearPillActiveBgTop, scheme.clearPillActiveBgBottom) {
+        Brush.verticalGradient(listOf(scheme.clearPillActiveBgTop, scheme.clearPillActiveBgBottom))
+    }
 
 @Immutable
 data class StateAccent(

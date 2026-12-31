@@ -13,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,15 +20,15 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -82,6 +81,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.remote.connection.NuvioNowPlaying
@@ -98,6 +98,7 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
@@ -113,6 +114,10 @@ import java.util.Locale
 private const val SWIPE_MINIMIZE_DP = 54
 internal const val NOW_PLAYING_MAX_DRAG_DOWN_DP = 36
 private const val LIVE_BADGE_RED = 0xFFDC2626
+private const val HERO_HEIGHT_FRACTION_COMPACT = 0.48f
+private const val HERO_HEIGHT_FRACTION_STANDARD = 0.50f
+private const val HERO_TOP_SCRIM_HEIGHT_DP = 112
+private const val COMPACT_SCREEN_HEIGHT_DP = 780
 
 internal fun dampedNowPlayingDragDownPx(
     accumulatedDragY: Float,
@@ -186,47 +191,18 @@ private fun Modifier.nowPlayingSwipeDown(
         }
 }
 
-@Composable
-internal fun NowPlayingAmbientGlowBackdrop(posterColor: Color?, modifier: Modifier = Modifier) {
-    val scheme = LocalNuvioColors.current
-    val reducedMotion = LocalReducedMotion.current
-    val fallback = accentForScreen(NuvioScreenState.PLAYER).primary
-    val targetBase = posterColor ?: fallback
-    val animatedBase by animateColorAsState(
-        targetValue = targetBase,
-        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 360),
-        label = "ambientGlowColor",
-    )
-    val peakAlpha = if (scheme.isDark) 0.34f else 0.14f
-    val midAlpha = if (scheme.isDark) 0.14f else 0.05f
-
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val center = Offset(size.width * 0.5f, size.height * if (scheme.isDark) 0.32f else 0.24f)
-        val radius = size.width * if (scheme.isDark) 1.05f else 0.72f
-        drawRect(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.0f to animatedBase.copy(alpha = peakAlpha),
-                    0.52f to animatedBase.copy(alpha = midAlpha),
-                    1.0f to Color.Transparent,
-                ),
-                center = center,
-                radius = radius,
-            ),
-        )
-    }
-}
-
 /**
- * State 2 — Living Now Playing panel (DESIGN-SPEC §5.22).
+ * State 2 — Living Now Playing panel with full-bleed hero artwork & multi-stop palette dissolve (v1.4.0).
  * Adapts automatically for Movies/Shows, Music (`isMusic`), Live TV, and disconnected bridge fallback.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun RemoteNowPlayingPanel(
     nowPlaying: NuvioNowPlaying?,
-    posterBitmap: Bitmap?,
+    heroBitmap: Bitmap?,
     posterColor: Color?,
+    topHeroIsLight: Boolean,
+    bottomChromePadding: Dp,
     bridgeConnected: Boolean,
     isLiveTv: Boolean,
     activeSheet: PlayerSheetType,
@@ -252,17 +228,17 @@ internal fun RemoteNowPlayingPanel(
     val progressAccent = remember(posterColor, scheme.isDark, accentFallback) {
         clampAmbientProgressColor(posterColor, scheme.isDark, accentFallback)
     }
+    val targetSurface = remember(posterColor, scheme.isDark, scheme.canvasBackground) {
+        resolveNowPlayingSurfaceColor(posterColor, scheme.isDark, scheme.canvasBackground)
+    }
+    val animatedSurface by animateColorAsState(
+        targetValue = targetSurface,
+        animationSpec = if (reducedMotion) snap() else tween(durationMillis = 360),
+        label = "nowPlayingPaletteSurface",
+    )
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { SWIPE_MINIMIZE_DP.dp.toPx() }
     val maxDragDownPx = with(density) { NOW_PLAYING_MAX_DRAG_DOWN_DP.dp.toPx() }
-
-    var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(nowPlaying?.isPlaying, nowPlaying?.receivedAtMs) {
-        while (nowPlaying != null) {
-            clockTick = System.currentTimeMillis()
-            delay(if (nowPlaying.isPlaying) 1_000L else 15_000L)
-        }
-    }
 
     val (heroContainerMod, heroArtMod) = if (
         sharedTransitionScope != null &&
@@ -287,48 +263,62 @@ internal fun RemoteNowPlayingPanel(
         Modifier to Modifier
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .then(heroContainerMod)
             .fillMaxSize()
+            .background(animatedSurface)
             .nowPlayingSwipeDown(
                 swipeThresholdPx = swipeThresholdPx,
                 maxDragDownPx = maxDragDownPx,
                 reducedMotion = reducedMotion,
                 hapticsEnabled = hapticsEnabled,
                 onMinimize = onMinimize,
-            )
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
+            ),
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            NowPlayingHeroArt(
-                bitmap = posterBitmap,
-                isMusic = isMusic,
-                isLiveTv = isLiveTv,
-                modifier = heroArtMod,
-                onClick = {
-                    if (hapticsEnabled) Haptics.action(context)
-                    onInfo()
-                },
+        val isCompactHeight = maxHeight < COMPACT_SCREEN_HEIGHT_DP.dp
+        val heroFraction = if (isCompactHeight) HERO_HEIGHT_FRACTION_COMPACT else HERO_HEIGHT_FRACTION_STANDARD
+        val heroHeight = maxHeight * heroFraction
+        val controlsGap = if (isCompactHeight) 8.dp else 12.dp
+        val bottomControlsBackdropBrush = remember(animatedSurface) {
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.Transparent,
+                    0.12f to animatedSurface,
+                    1.0f to animatedSurface,
+                ),
             )
         }
 
+        NowPlayingFullBleedHero(
+            bitmap = heroBitmap,
+            isMusic = isMusic,
+            isLiveTv = isLiveTv,
+            tintedSurface = animatedSurface,
+            topHeroIsLight = topHeroIsLight,
+            onClick = {
+                if (hapticsEnabled) Haptics.action(context)
+                onInfo()
+            },
+            modifier = heroArtMod
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(heroHeight),
+        )
+
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(bottomControlsBackdropBrush)
+                .navigationBarsPadding()
+                .padding(top = if (isCompactHeight) 48.dp else 16.dp, bottom = bottomChromePadding)
+                .padding(horizontal = NuvioLayout.screenHorizontalMargin),
+            verticalArrangement = Arrangement.spacedBy(controlsGap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             NowPlayingMetadataHeader(
                 nowPlaying = nowPlaying,
-                nowMs = clockTick,
                 isMusic = isMusic,
                 onOpenSpeedTimer = { onOpenSheet(PlayerSheetType.SPEED_TIMER) },
             )
@@ -338,7 +328,6 @@ internal fun RemoteNowPlayingPanel(
             } else {
                 NowPlayingScrubber(
                     nowPlaying = nowPlaying,
-                    nowMs = clockTick,
                     accentColor = progressAccent,
                     onSeekTo = onSeekTo,
                 )
@@ -349,7 +338,7 @@ internal fun RemoteNowPlayingPanel(
                 isLiveTv = isLiveTv,
                 isPlaying = nowPlaying?.isPlaying == true,
                 bridgeConnected = bridgeConnected,
-                currentPosMs = nowPlaying?.positionAt(clockTick) ?: 0L,
+                currentPosMsProvider = { nowPlaying?.positionAt(System.currentTimeMillis()) ?: 0L },
                 durationMs = nowPlaying?.durationMs ?: 0L,
                 onKey = onKey,
                 onSeekTo = onSeekTo,
@@ -386,25 +375,45 @@ internal fun RemoteNowPlayingPanel(
 }
 
 @Composable
-private fun NowPlayingHeroArt(
+private fun NowPlayingFullBleedHero(
     bitmap: Bitmap?,
     isMusic: Boolean,
     isLiveTv: Boolean,
+    tintedSurface: Color,
+    topHeroIsLight: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(NuvioRadius.lg)
-    val aspect = if (isMusic) 1f else 2f / 3f
-    val maxH = if (isMusic) 250.dp else 290.dp
+    val useLightTopScrim = !scheme.isDark && topHeroIsLight
+    val reinforceDarkTopScrim = scheme.isDark && topHeroIsLight
+    val bottomFadeBrush = remember(tintedSurface) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.42f to tintedSurface.copy(alpha = 0f),
+                0.62f to tintedSurface.copy(alpha = 0.22f),
+                0.80f to tintedSurface.copy(alpha = 0.68f),
+                0.94f to tintedSurface.copy(alpha = 0.94f),
+                1.0f to tintedSurface,
+            ),
+        )
+    }
+    val topMicroScrimBrush = remember(useLightTopScrim, reinforceDarkTopScrim) {
+        val scrimBase = if (useLightTopScrim) Color.White else Color.Black
+        val topAlpha = if (reinforceDarkTopScrim) 0.58f else 0.24f
+        val midAlpha = if (reinforceDarkTopScrim) 0.28f else 0.10f
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to scrimBase.copy(alpha = topAlpha),
+                0.55f to scrimBase.copy(alpha = midAlpha),
+                1.0f to Color.Transparent,
+            ),
+        )
+    }
 
     Box(
         modifier = modifier
-            .heightIn(max = maxH)
-            .aspectRatio(aspect, matchHeightConstraintsFirst = true)
-            .clip(shape)
-            .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder.copy(alpha = 0.5f), shape)
+            .background(tintedSurface)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -417,7 +426,20 @@ private fun NowPlayingHeroArt(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = l10n("Show media details", "Mostrar detalhes da mídia"),
                 contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
                 modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(HERO_TOP_SCRIM_HEIGHT_DP.dp)
+                    .align(Alignment.TopCenter)
+                    .background(topMicroScrimBrush),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bottomFadeBrush),
             )
         } else {
             val icon = when {
@@ -429,32 +451,34 @@ private fun NowPlayingHeroArt(
                 imageVector = icon,
                 contentDescription = l10n("Show media details", "Mostrar detalhes da mídia"),
                 tint = scheme.textMuted,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(56.dp),
             )
         }
     }
 }
 
 @Composable
-private fun NowPlayingMetadataHeader(
-    nowPlaying: NuvioNowPlaying?,
-    nowMs: Long,
-    isMusic: Boolean,
-    onOpenSpeedTimer: () -> Unit,
-) {
+private fun NowPlayingMetadataHeader(nowPlaying: NuvioNowPlaying?, isMusic: Boolean, onOpenSpeedTimer: () -> Unit) {
     val context = LocalContext.current
     val hapticsEnabled = LocalHapticsEnabled.current
     val scheme = LocalNuvioColors.current
     val lang = LocalAppLanguage.current
+    var headerClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(nowPlaying?.isPlaying, nowPlaying?.receivedAtMs, nowPlaying?.durationMs, nowPlaying?.speedPercent) {
+        while (nowPlaying != null && !isMusic && nowPlaying.durationMs > 0L) {
+            headerClockMs = System.currentTimeMillis()
+            delay(30_000L)
+        }
+    }
 
     val title = nowPlaying?.title?.takeIf { it.isNotBlank() } ?: l10n("Nuvio Player", "Player Nuvio")
-    val livePos = nowPlaying?.positionAt(nowMs) ?: 0L
+    val livePos = nowPlaying?.positionAt(headerClockMs) ?: 0L
     val duration = nowPlaying?.durationMs ?: 0L
-    val endsAt = remember(isMusic, livePos, duration, nowPlaying?.speedPercent, nowMs, lang) {
+    val endsAt = remember(isMusic, livePos, duration, nowPlaying?.speedPercent, headerClockMs, lang) {
         if (isMusic || duration <= 0L) {
             null
         } else {
-            computeFilmEndsAtEpochMs(livePos, duration, nowPlaying?.speedPercent, nowMs)?.let { epoch ->
+            computeFilmEndsAtEpochMs(livePos, duration, nowPlaying?.speedPercent, headerClockMs)?.let { epoch ->
                 val fmt = DateFormat.getTimeFormat(context).format(Date(epoch))
                 l10n(lang, "Ends at $fmt", "Termina às $fmt")
             }
@@ -462,6 +486,9 @@ private fun NowPlayingMetadataHeader(
     }
     val subtitleLine = listOfNotNull(nowPlaying?.subtitle?.takeIf { it.isNotBlank() }, endsAt)
         .joinToString(" • ")
+    val badgesLine = remember(nowPlaying?.genre, nowPlaying?.rating, nowPlaying?.badge) {
+        formatMediaBadgesLine(nowPlaying)
+    }
 
     val speedPercent = nowPlaying?.speedPercent ?: 100
     val sleepMinutes = nowPlaying?.sleepMinutes ?: 0
@@ -503,6 +530,15 @@ private fun NowPlayingMetadataHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (badgesLine.isNotEmpty()) {
+            NuvioText(
+                text = badgesLine,
+                style = NuvioTypography.TabularMeta,
+                color = scheme.textSecondary.copy(alpha = 0.88f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -537,7 +573,7 @@ private fun TimerGlassPill(label: String, active: Boolean, onClick: () -> Unit) 
     ) {
         Row(
             modifier = Modifier
-                .height(30.dp)
+                .height(NuvioLayout.chipHeight)
                 .nuvioGlass(shape = RoundedCornerShape(NuvioRadius.pill), variant = GlassVariant.REGULAR)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -584,15 +620,17 @@ private fun LiveTvStatusBadge() {
 }
 
 @Composable
-private fun NowPlayingScrubber(
-    nowPlaying: NuvioNowPlaying?,
-    nowMs: Long,
-    accentColor: Color,
-    onSeekTo: (Long) -> Unit,
-) {
+private fun NowPlayingScrubber(nowPlaying: NuvioNowPlaying?, accentColor: Color, onSeekTo: (Long) -> Unit) {
     val scheme = LocalNuvioColors.current
+    var clockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(nowPlaying?.isPlaying, nowPlaying?.receivedAtMs) {
+        while (nowPlaying != null) {
+            clockTick = System.currentTimeMillis()
+            delay(if (nowPlaying.isPlaying) 1_000L else 15_000L)
+        }
+    }
     val duration = nowPlaying?.durationMs ?: 0L
-    val livePos = nowPlaying?.positionAt(nowMs) ?: 0L
+    val livePos = nowPlaying?.positionAt(clockTick) ?: 0L
     var scrubbingFrac by remember(nowPlaying?.title) { mutableStateOf<Float?>(null) }
 
     val currentScrub = scrubbingFrac
@@ -692,7 +730,7 @@ private fun NowPlayingTransportRow(
     isLiveTv: Boolean,
     isPlaying: Boolean,
     bridgeConnected: Boolean,
-    currentPosMs: Long,
+    currentPosMsProvider: () -> Long,
     durationMs: Long,
     onKey: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -712,7 +750,7 @@ private fun NowPlayingTransportRow(
             isMusic = isMusic,
             isLiveTv = isLiveTv,
             bridgeConnected = bridgeConnected,
-            currentPosMs = currentPosMs,
+            currentPosMsProvider = currentPosMsProvider,
             durationMs = durationMs,
             onKey = onKey,
             onSeekTo = onSeekTo,
@@ -745,7 +783,7 @@ private fun NowPlayingTransportRow(
             isMusic = isMusic,
             isLiveTv = isLiveTv,
             bridgeConnected = bridgeConnected,
-            currentPosMs = currentPosMs,
+            currentPosMsProvider = currentPosMsProvider,
             durationMs = durationMs,
             onKey = onKey,
             onSeekTo = onSeekTo,
@@ -759,7 +797,7 @@ private fun TransportStepControl(
     isMusic: Boolean,
     isLiveTv: Boolean,
     bridgeConnected: Boolean,
-    currentPosMs: Long,
+    currentPosMsProvider: () -> Long,
     durationMs: Long,
     onKey: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -793,7 +831,15 @@ private fun TransportStepControl(
         description = desc,
         onClick = {
             if (hapticsEnabled) Haptics.action(context)
-            dispatchTransportStep(forward, isMusic, bridgeConnected, currentPosMs, durationMs, onKey, onSeekTo)
+            dispatchTransportStep(
+                forward = forward,
+                isMusic = isMusic,
+                bridgeConnected = bridgeConnected,
+                currentPosMs = currentPosMsProvider(),
+                durationMs = durationMs,
+                onKey = onKey,
+                onSeekTo = onSeekTo,
+            )
         },
     )
 }
@@ -967,7 +1013,7 @@ private fun ContextGlassPill(label: String, icon: ImageVector, onClick: () -> Un
     ) {
         Row(
             modifier = Modifier
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .nuvioGlass(shape = RoundedCornerShape(NuvioRadius.pill), variant = GlassVariant.REGULAR)
                 .padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,

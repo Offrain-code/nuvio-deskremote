@@ -54,6 +54,7 @@ import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
 import com.nuvio.remote.ui.theme.NuvioColorScheme
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import kotlinx.coroutines.delay
@@ -276,16 +277,16 @@ private fun RemoteUrlInputRow(value: String, hasError: Boolean, onValueChange: (
         }
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(NuvioLayout.minTouchTarget)
                 .clickable(onClick = onPaste),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(NuvioRadius.md))
+                    .size(NuvioLayout.topIconButtonSize)
+                    .clip(RoundedCornerShape(NuvioRadius.button))
                     .background(scheme.contentCellSurface)
-                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.md)),
+                    .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button)),
                 contentAlignment = Alignment.Center,
             ) {
                 NuvioIcon(
@@ -330,7 +331,7 @@ private fun RemoteAccessHeaderRow(autoSyncEnabled: Boolean, scheme: NuvioColorSc
 
 @Composable
 private fun AutoSyncProvisionedChip(scheme: NuvioColorScheme) {
-    val shape = RoundedCornerShape(NuvioRadius.sm)
+    val shape = RoundedCornerShape(NuvioRadius.pill)
     Box(
         modifier = Modifier
             .clip(shape)

@@ -46,6 +46,8 @@ import com.nuvio.remote.ui.components.rememberRemoteBitmap
 import com.nuvio.remote.ui.i18n.l10n
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
 import com.nuvio.remote.ui.theme.nuvioScrollFreeze
@@ -184,9 +186,9 @@ private fun MusicAlbumCard(album: NuvioMusicAlbum, onClick: () -> Unit, modifier
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(18.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .clickable {
                 if (hapticsEnabled) Haptics.action(context)
                 onClick()
@@ -276,9 +278,9 @@ private fun MusicArtistRow(artist: NuvioMusicArtist, onMix: () -> Unit, onRadio:
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 62.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(NuvioRadius.card))
             .background(scheme.contentCardSurface)
-            .border(1.dp, scheme.contentBorder, RoundedCornerShape(16.dp))
+            .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.card))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -334,10 +336,10 @@ private fun ArtistActionPill(label: String, icon: ImageVector, onClick: () -> Un
     ) {
         Row(
             modifier = Modifier
-                .height(34.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .height(NuvioLayout.chipHeight)
+                .clip(RoundedCornerShape(NuvioRadius.button))
                 .background(scheme.contentCellSurface)
-                .border(1.dp, scheme.contentBorder, RoundedCornerShape(12.dp))
+                .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button))
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),

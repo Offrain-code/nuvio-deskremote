@@ -87,7 +87,9 @@ import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
 import com.nuvio.remote.ui.theme.LocalReducedMotion
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
 import com.nuvio.remote.ui.theme.resolveClearBackdropLight
@@ -131,6 +133,7 @@ fun ScreenShareScreen(
     val hasScreenFrame by conn.hasScreenFrame.collectAsState()
     val isFrameBottomLight by conn.isFrameBottomLight.collectAsState()
     val answerSdp by conn.answerSdp.collectAsState()
+    val iceServers by conn.iceServers.collectAsState()
     val videoAspect by conn.videoAspect.collectAsState()
     val needFallbackCursor by conn.needFallbackCursor.collectAsState()
     val screenAudioEnabled by conn.screenAudioEnabled.collectAsState()
@@ -168,6 +171,7 @@ fun ScreenShareScreen(
         controller = controller,
         surface = surfaceRef.value,
         answerSdp = answerSdp,
+        iceServers = iceServers,
         defaultProfile = defaultProfile,
         activeMonitor = activeMonitor,
         isStreamEligible = connState is ConnState.Connected && appInForeground && !privateListeningActive,
@@ -250,6 +254,7 @@ fun ScreenShareScreen(
                 dragHoldActive = uiState.dragHoldActive,
                 screenAudioEnabled = screenAudioEnabled,
                 castStatus = castState.status,
+                isTunnelActive = isTunnelActive,
             ),
             moreCallbacks = moreCallbacks,
             feedbackMessage = uiState.feedbackMessage,
@@ -372,6 +377,7 @@ fun ScreenShareScreen(
             castState = castState,
             discovery = castDiscovery,
             activeMonitor = activeMonitor,
+            isTunnelActive = isTunnelActive,
             onRefresh = { conn.discoverCastDevices() },
             onStartCast = { deviceId, profile, monitor, audio ->
                 conn.startCast(deviceId = deviceId, profile = profile, monitor = monitor, audio = audio)
@@ -449,8 +455,8 @@ private fun FullscreenScreenShareContent(
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(top = 12.dp, end = if (isLandscape) 40.dp else 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(top = 12.dp, end = if (isLandscape) 40.dp else NuvioLayout.screenHorizontalMargin),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             DiscreetRotateOrientationButton(
@@ -497,7 +503,7 @@ private fun FullscreenScreenShareContent(
             Box(
                 modifier = Modifier
                     .nuvioGlass(
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RoundedCornerShape(NuvioRadius.pill),
                         variant = GlassVariant.CLEAR,
                         isBackdropLight = isBackdropLight,
                         captureStageBackdrop = false,
@@ -519,7 +525,7 @@ private fun FullscreenScreenShareContent(
                 .align(Alignment.BottomCenter)
                 .displayCutoutPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1346,6 +1352,7 @@ private fun ScreenShareStreamSyncEffects(
     controller: ScreenStreamController,
     surface: SurfaceViewRenderer?,
     answerSdp: NuvioConnection.WebRtcAnswer?,
+    iceServers: List<NuvioConnection.IceServerConfig>,
     defaultProfile: ScreenProfile,
     activeMonitor: Int,
     isStreamEligible: Boolean,
@@ -1358,6 +1365,12 @@ private fun ScreenShareStreamSyncEffects(
 ) {
     LaunchedEffect(answerSdp) {
         answerSdp?.let { controller.applyAnswer(it.sdp, it.reqId) }
+    }
+    LaunchedEffect(iceServers, isTunnelActive, isStreamEligible, surface) {
+        val canRefreshIce = surface != null && isStreamEligible && isTunnelActive
+        if (canRefreshIce && iceServers.isNotEmpty()) {
+            controller.onIceServersUpdated(context, defaultProfile, surface, activeMonitor, iceServers)
+        }
     }
     LaunchedEffect(screenAudioEnabled, isTunnelActive) {
         controller.setAudioEnabled(screenAudioEnabled)

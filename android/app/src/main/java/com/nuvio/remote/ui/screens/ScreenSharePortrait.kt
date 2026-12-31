@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
@@ -41,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -69,9 +69,11 @@ import com.nuvio.remote.ui.theme.ClearContentShadow
 import com.nuvio.remote.ui.theme.GlassVariant
 import com.nuvio.remote.ui.theme.LocalHapticsEnabled
 import com.nuvio.remote.ui.theme.LocalNuvioColors
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.nuvioGlass
+import com.nuvio.remote.ui.theme.rememberCtaBrush
 import org.webrtc.SurfaceViewRenderer
 
 @Composable
@@ -109,7 +111,12 @@ internal fun PortraitScreenShareContent(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(
+            start = NuvioLayout.screenHorizontalMargin,
+            end = NuvioLayout.screenHorizontalMargin,
+            top = 8.dp,
+            bottom = 24.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -147,6 +154,7 @@ internal fun PortraitScreenShareContent(
             PortraitPrimaryActionsCard(
                 screenAudioEnabled = screenAudioEnabled,
                 castStatus = castState.status,
+                isTunnelActive = isTunnelActive,
                 onEnterFullscreen = onEnterFullscreen,
                 onToggleAudio = moreCallbacks.onToggleAudio,
                 onOpenCastSheet = onOpenCastSheet,
@@ -270,7 +278,7 @@ private fun PortraitPreviewCard(
             val reconnectDesc = l10n("Reconnect screen", "Reconectar tela")
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(NuvioLayout.minTouchTarget)
                     .semantics {
                         role = Role.Button
                         contentDescription = reconnectDesc
@@ -286,10 +294,10 @@ private fun PortraitPreviewCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(NuvioRadius.sm))
+                        .size(NuvioLayout.chipHeight)
+                        .clip(RoundedCornerShape(NuvioRadius.button))
                         .background(scheme.contentCellSurface)
-                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.sm)),
+                        .border(1.dp, scheme.contentBorder, RoundedCornerShape(NuvioRadius.button)),
                     contentAlignment = Alignment.Center,
                 ) {
                     NuvioIcon(
@@ -338,6 +346,7 @@ private fun PortraitPreviewCard(
 private fun PortraitPrimaryActionsCard(
     screenAudioEnabled: Boolean,
     castStatus: CastStreamStatus,
+    isTunnelActive: Boolean,
     onEnterFullscreen: () -> Unit,
     onToggleAudio: () -> Unit,
     onOpenCastSheet: () -> Unit,
@@ -402,6 +411,7 @@ private fun PortraitPrimaryActionsCard(
         ) {
             PortraitCastTile(
                 castStatus = castStatus,
+                isTunnelActive = isTunnelActive,
                 onClick = {
                     if (hapticsEnabled) Haptics.action(context)
                     onOpenCastSheet()
@@ -431,11 +441,12 @@ private fun PortraitActionTile(
     modifier: Modifier = Modifier,
 ) {
     val scheme = LocalNuvioColors.current
-    val shape = RoundedCornerShape(NuvioRadius.md)
+    val ctaBrush = rememberCtaBrush(scheme)
+    val shape = RoundedCornerShape(NuvioRadius.button)
     val fg = if (highlighted) scheme.ctaFg else scheme.textPrimary
     val bgModifier = if (highlighted) {
         Modifier
-            .background(Brush.verticalGradient(listOf(scheme.ctaBgTop, scheme.ctaBgBottom)), shape)
+            .background(ctaBrush, shape)
             .border(1.dp, scheme.ctaBorder, shape)
     } else {
         Modifier
@@ -445,7 +456,7 @@ private fun PortraitActionTile(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.primaryCtaHeight)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -460,7 +471,7 @@ private fun PortraitActionTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .clip(shape)
                 .then(bgModifier)
                 .padding(horizontal = 12.dp),
@@ -485,36 +496,84 @@ private fun PortraitActionTile(
     }
 }
 
+private data class CastTileVisual(
+    val label: String,
+    val contentDescription: String,
+    val icon: ImageVector,
+    val borderColor: Color,
+    val fgColor: Color,
+    val emphasizedBorder: Boolean,
+)
+
 @Composable
-private fun PortraitCastTile(castStatus: CastStreamStatus, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun resolveCastTileVisual(castStatus: CastStreamStatus, isTunnelActive: Boolean): CastTileVisual {
     val scheme = LocalNuvioColors.current
-    val label = when (castStatus) {
-        CastStreamStatus.IDLE -> l10n("TV Cast", "TV Cast")
-        CastStreamStatus.STARTING -> l10n("Starting…", "Conectando…")
-        CastStreamStatus.RUNNING -> l10n("Casting", "TV Ativa")
-        CastStreamStatus.ERROR -> l10n("Cast Error", "Erro Cast")
+    if (isTunnelActive && castStatus == CastStreamStatus.IDLE) {
+        return CastTileVisual(
+            label = l10n("TV Cast • Wi-Fi", "TV Cast • Wi-Fi"),
+            contentDescription = l10n(
+                "TV Cast — available only on home Wi-Fi",
+                "TV Cast — disponível apenas no Wi-Fi de casa",
+            ),
+            icon = Icons.Rounded.Lock,
+            borderColor = scheme.statusWarning.copy(alpha = 0.65f),
+            fgColor = scheme.statusWarning,
+            emphasizedBorder = true,
+        )
     }
-    val icon = if (castStatus == CastStreamStatus.RUNNING) Icons.Rounded.CastConnected else Icons.Rounded.Cast
-    val borderColor = when (castStatus) {
-        CastStreamStatus.RUNNING -> scheme.statusOnlineOnCell
-        CastStreamStatus.STARTING -> scheme.statusWarning
-        CastStreamStatus.ERROR -> scheme.statusError
-        CastStreamStatus.IDLE -> scheme.contentBorder
+    return when (castStatus) {
+        CastStreamStatus.IDLE -> CastTileVisual(
+            label = l10n("TV Cast", "TV Cast"),
+            contentDescription = l10n("TV Cast", "TV Cast"),
+            icon = Icons.Rounded.Cast,
+            borderColor = scheme.contentBorder,
+            fgColor = scheme.textPrimary,
+            emphasizedBorder = false,
+        )
+        CastStreamStatus.STARTING -> CastTileVisual(
+            label = l10n("Starting…", "Conectando…"),
+            contentDescription = l10n("Starting…", "Conectando…"),
+            icon = Icons.Rounded.Cast,
+            borderColor = scheme.statusWarning,
+            fgColor = scheme.statusWarning,
+            emphasizedBorder = true,
+        )
+        CastStreamStatus.RUNNING -> CastTileVisual(
+            label = l10n("Casting", "TV Ativa"),
+            contentDescription = l10n("Casting", "TV Ativa"),
+            icon = Icons.Rounded.CastConnected,
+            borderColor = scheme.statusOnlineOnCell,
+            fgColor = scheme.statusOnlineOnCell,
+            emphasizedBorder = true,
+        )
+        CastStreamStatus.ERROR -> CastTileVisual(
+            label = l10n("Cast Error", "Erro Cast"),
+            contentDescription = l10n("Cast Error", "Erro Cast"),
+            icon = Icons.Rounded.Cast,
+            borderColor = scheme.statusError,
+            fgColor = scheme.statusErrorOnCell,
+            emphasizedBorder = true,
+        )
     }
-    val fgColor = when (castStatus) {
-        CastStreamStatus.RUNNING -> scheme.statusOnlineOnCell
-        CastStreamStatus.STARTING -> scheme.statusWarning
-        CastStreamStatus.ERROR -> scheme.statusErrorOnCell
-        CastStreamStatus.IDLE -> scheme.textPrimary
-    }
-    val shape = RoundedCornerShape(NuvioRadius.md)
+}
+
+@Composable
+private fun PortraitCastTile(
+    castStatus: CastStreamStatus,
+    isTunnelActive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = LocalNuvioColors.current
+    val visual = resolveCastTileVisual(castStatus, isTunnelActive)
+    val shape = RoundedCornerShape(NuvioRadius.button)
 
     Box(
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.primaryCtaHeight)
             .semantics {
                 role = Role.Button
-                contentDescription = label
+                contentDescription = visual.contentDescription
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -526,24 +585,24 @@ private fun PortraitCastTile(castStatus: CastStreamStatus, onClick: () -> Unit, 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(NuvioLayout.primaryCtaHeight)
                 .clip(shape)
                 .background(scheme.contentCellSurface)
-                .border(if (castStatus == CastStreamStatus.IDLE) 1.dp else 1.5.dp, borderColor, shape)
+                .border(if (visual.emphasizedBorder) 1.5.dp else 1.dp, visual.borderColor, shape)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             NuvioIcon(
-                imageVector = icon,
+                imageVector = visual.icon,
                 contentDescription = null,
-                tint = fgColor,
+                tint = visual.fgColor,
                 modifier = Modifier.size(18.dp),
             )
             NuvioText(
-                text = label,
+                text = visual.label,
                 style = NuvioTypography.KeyLabelPrimary.copy(fontWeight = FontWeight.SemiBold),
-                color = fgColor,
+                color = visual.fgColor,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -661,7 +720,7 @@ private fun PortraitCornerGlassPill(
     ) {
         Row(
             modifier = Modifier
-                .height(32.dp)
+                .height(NuvioLayout.chipHeight)
                 .nuvioGlass(
                     shape = CircleShape,
                     variant = GlassVariant.CLEAR,

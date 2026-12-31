@@ -60,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -141,7 +140,9 @@ import com.nuvio.remote.ui.theme.NuvioAmbientBackdropStage
 import com.nuvio.remote.ui.theme.NuvioChromeInsets
 import com.nuvio.remote.ui.theme.NuvioGlassInteractionSpec
 import com.nuvio.remote.ui.theme.NuvioGlassTheme
+import com.nuvio.remote.ui.theme.NuvioLayout
 import com.nuvio.remote.ui.theme.NuvioMotion
+import com.nuvio.remote.ui.theme.NuvioRadius
 import com.nuvio.remote.ui.theme.NuvioSemanticMotion
 import com.nuvio.remote.ui.theme.NuvioTypography
 import com.nuvio.remote.ui.theme.accentForScreen
@@ -151,9 +152,13 @@ import com.nuvio.remote.ui.theme.recordNuvioBackdrop
 import com.nuvio.remote.ui.theme.rememberDampedDockDragState
 import com.nuvio.remote.ui.theme.rememberGlassBackdropState
 import com.nuvio.remote.ui.theme.rememberNuvioGlassPressState
+import com.nuvio.remote.ui.theme.rememberPillActiveBrush
 import com.nuvio.remote.update.AppUpdateController
 import com.nuvio.remote.update.ManualUpdateCheckStatus
 import com.nuvio.remote.webrtc.ScreenStreamController
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Visual root using the single Liquid Glass theme, shared atmospheric backdrop stage,
@@ -203,10 +208,8 @@ fun NuvioRemoteRoot(
     val serverState by conn.serverState.collectAsState()
     val lastError by conn.lastError.collectAsState()
     val textInputFocusTick by conn.textInputFocusTick.collectAsState()
-    val pingMs by conn.pingMs.collectAsState()
     val isTunnelActive by conn.isTunnelActive.collectAsState()
     val liveWakeInfo by conn.bridge.wakeInfo.collectAsState()
-    val nowPlaying by conn.bridge.nowPlaying.collectAsState()
     val privateListeningState by conn.privateListeningState.collectAsState()
 
     val backStack = remember { mutableStateListOf(NuvioRoute.fromTab(tab)) }
@@ -249,7 +252,7 @@ fun NuvioRemoteRoot(
         conn = conn,
         privateListeningState = privateListeningState,
         activePcName = activePcName,
-        pingMs = pingMs,
+        pingMsProvider = { conn.pingMs.value },
         onHideSheet = { showPrivateListeningSheet = false },
     )
 
@@ -257,7 +260,6 @@ fun NuvioRemoteRoot(
         context = context,
         appPrefs = appPrefs,
         conn = conn,
-        nowPlaying = nowPlaying,
     )
 
     LaunchedEffect(liveWakeInfo) {
@@ -329,8 +331,9 @@ fun NuvioRemoteRoot(
         )
 
         if (isCinemaMode) {
+            val cinemaNowPlaying by conn.bridge.nowPlaying.collectAsState()
             CinemaDarkScreen(
-                nowPlaying = nowPlaying,
+                nowPlaying = cinemaNowPlaying,
                 onKey = { conn.sendKey(it) },
                 onSeekTo = { conn.bridge.seekTo(it) },
                 onSetVolume = { conn.bridge.setVolume(it) },
@@ -552,7 +555,7 @@ fun NuvioRemoteRoot(
                                 serverState = serverState,
                                 appsSubTab = activeAppsSubTab,
                                 visibleAppsSubTabs = visibleAppsSubTabs,
-                                pingMs = pingMs,
+                                pingMsFlow = conn.pingMs,
                                 isTunnelActive = isTunnelActive,
                                 curtainActive = curtainActive,
                                 activeMonitor = activeMonitor,
@@ -646,7 +649,7 @@ fun NuvioRemoteRoot(
                             activePcName = activePcName,
                             conn = conn,
                             connState = connState,
-                            pingMs = pingMs,
+                            pingMsFlow = conn.pingMs,
                             privateListeningState = privateListeningState,
                             pairing = pairing,
                             appPrefs = appPrefs,
@@ -670,7 +673,7 @@ private fun NuvioTopChromeSection(
     serverState: NuvioScreenState,
     appsSubTab: AppsSubTab,
     visibleAppsSubTabs: List<AppsSubTab>,
-    pingMs: Int,
+    pingMsFlow: StateFlow<Int>,
     isTunnelActive: Boolean,
     curtainActive: Boolean,
     activeMonitor: Int,
@@ -698,7 +701,7 @@ private fun NuvioTopChromeSection(
             serverState = serverState,
             appsSubTab = appsSubTab,
             visibleAppsSubTabs = visibleAppsSubTabs,
-            pingMs = pingMs,
+            pingMsFlow = pingMsFlow,
             isTunnelActive = isTunnelActive,
             curtainActive = curtainActive,
             activeMonitor = activeMonitor,
@@ -726,7 +729,11 @@ private fun NuvioTopChromeSection(
             onClearError()
         },
     )
-    if (currentRoute is NuvioRoute.Trackpad || currentRoute is NuvioRoute.Screen) {
+    if (
+        (currentRoute is NuvioRoute.Trackpad || currentRoute is NuvioRoute.Screen) &&
+        privateListeningState != PrivateListeningState.IDLE
+    ) {
+        val pingMs by pingMsFlow.collectAsState()
         PrivateListeningBanner(
             state = privateListeningState,
             pcName = activePcName,
@@ -743,7 +750,7 @@ private fun PrivateListeningServiceEffects(
     conn: NuvioConnection,
     privateListeningState: PrivateListeningState,
     activePcName: String,
-    pingMs: Int,
+    pingMsProvider: () -> Int,
     onHideSheet: () -> Unit,
 ) {
     DisposableEffect(conn) {
@@ -760,7 +767,7 @@ private fun PrivateListeningServiceEffects(
 
     LaunchedEffect(privateListeningState, activePcName) {
         if (privateListeningState != PrivateListeningState.IDLE) {
-            PrivateListeningService.start(context, activePcName, pingMs)
+            PrivateListeningService.start(context, activePcName, pingMsProvider())
         } else {
             PrivateListeningService.stop(context)
         }
@@ -768,17 +775,11 @@ private fun PrivateListeningServiceEffects(
 }
 
 @Composable
-private fun CallAutoPauseAndSleepEffects(
-    context: android.content.Context,
-    appPrefs: AppPrefs,
-    conn: NuvioConnection,
-    nowPlaying: com.nuvio.remote.connection.NuvioNowPlaying?,
-) {
-    val latestNowPlaying = androidx.compose.runtime.rememberUpdatedState(nowPlaying)
+private fun CallAutoPauseAndSleepEffects(context: android.content.Context, appPrefs: AppPrefs, conn: NuvioConnection) {
     DisposableEffect(context, conn) {
         val observer = com.nuvio.remote.media.CallPauseObserver(
             context = context,
-            isPlayingProvider = { latestNowPlaying.value?.isPlaying == true },
+            isPlayingProvider = { conn.bridge.nowPlaying.value?.isPlaying == true },
             resumeAfterCallProvider = { appPrefs.resumeAfterCall },
             onPause = { conn.sendKey("Space") },
             onResume = { conn.sendKey("Space") },
@@ -787,9 +788,12 @@ private fun CallAutoPauseAndSleepEffects(
         onDispose { observer.stop() }
     }
 
-    val sleepMins = nowPlaying?.sleepMinutes ?: 0
-    val startVol = nowPlaying?.volume ?: -1
+    val sleepMinutesFlow = remember(conn) {
+        conn.bridge.nowPlaying.map { it?.sleepMinutes ?: 0 }.distinctUntilChanged()
+    }
+    val sleepMins by sleepMinutesFlow.collectAsState(initial = 0)
     LaunchedEffect(sleepMins == 1, appPrefs.sleepFadeOutEnabled) {
+        val startVol = conn.bridge.nowPlaying.value?.volume ?: -1
         if (sleepMins == 1 && appPrefs.sleepFadeOutEnabled && startVol > 10) {
             val steps = 6
             for (step in 1..steps) {
@@ -810,7 +814,7 @@ private fun Phase3EcosystemDialogsHost(
     activePcName: String,
     conn: NuvioConnection,
     connState: ConnState,
-    pingMs: Int,
+    pingMsFlow: StateFlow<Int>,
     privateListeningState: PrivateListeningState,
     pairing: PairingManager,
     appPrefs: AppPrefs,
@@ -821,6 +825,7 @@ private fun Phase3EcosystemDialogsHost(
     onDismissPrivateListening: () -> Unit,
 ) {
     if (showMultiPcSheet) {
+        val pingMs by pingMsFlow.collectAsState()
         MultiPcSheetDialog(
             profiles = profiles,
             activeProfileId = activeProfileId,
@@ -848,6 +853,7 @@ private fun Phase3EcosystemDialogsHost(
 
     if (showPrivateListeningSheet) {
         val context = LocalContext.current
+        val pingMs by pingMsFlow.collectAsState()
         PrivateListeningSheetDialog(
             state = privateListeningState,
             pcName = activePcName,
@@ -1132,7 +1138,7 @@ private fun NuvioGlassTopBar(
     serverState: NuvioScreenState,
     appsSubTab: AppsSubTab,
     visibleAppsSubTabs: List<AppsSubTab>,
-    pingMs: Int,
+    pingMsFlow: StateFlow<Int>,
     isTunnelActive: Boolean,
     curtainActive: Boolean,
     activeMonitor: Int,
@@ -1147,7 +1153,6 @@ private fun NuvioGlassTopBar(
     val hapticsEnabled = LocalHapticsEnabled.current
     val reducedMotion = LocalReducedMotion.current
     val scheme = LocalNuvioColors.current
-    val lang = LocalAppLanguage.current
     val accent = accentForScreen(serverState)
     val barTint = when {
         connState is ConnState.Failed -> scheme.statusError
@@ -1159,8 +1164,8 @@ private fun NuvioGlassTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .height(48.dp)
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 4.dp)
+            .height(NuvioLayout.minTouchTarget)
             .nuvioGlass(
                 shape = CircleShape,
                 variant = GlassVariant.REGULAR,
@@ -1176,7 +1181,7 @@ private fun NuvioGlassTopBar(
             modifier = Modifier
                 .weight(1f)
                 .animateContentSize(animationSpec = NuvioSemanticMotion.liquidSpringDefault(reducedMotion))
-                .defaultMinSize(minHeight = 48.dp)
+                .defaultMinSize(minHeight = NuvioLayout.minTouchTarget)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1187,12 +1192,10 @@ private fun NuvioGlassTopBar(
         ) {
             StatusLed(connState = connState)
             Spacer(Modifier.width(7.dp))
-            NuvioText(
-                text = formatConnectionStatus(connState, isTunnelActive, pingMs, lang),
-                style = NuvioTypography.TabularMeta,
-                color = scheme.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            TopBarConnectionStatusText(
+                connState = connState,
+                isTunnelActive = isTunnelActive,
+                pingMsFlow = pingMsFlow,
             )
         }
 
@@ -1212,6 +1215,37 @@ private fun NuvioGlassTopBar(
             onSelectMonitor = onSelectMonitor,
         )
     }
+}
+
+@Composable
+private fun TopBarConnectionStatusText(connState: ConnState, isTunnelActive: Boolean, pingMsFlow: StateFlow<Int>) {
+    val scheme = LocalNuvioColors.current
+    val lang = LocalAppLanguage.current
+    val pingMs by pingMsFlow.collectAsState()
+    val statusText = when (connState) {
+        is ConnState.Connected -> {
+            val routeLabel = if (isTunnelActive) {
+                l10n(lang, "Remote", "Remoto")
+            } else {
+                l10n(lang, "Home (Wi-Fi)", "Casa (Wi-Fi)")
+            }
+            if (pingMs > 0) {
+                "$routeLabel • $pingMs ms"
+            } else {
+                l10n(lang, "Connected ($routeLabel)", "Conectado ($routeLabel)")
+            }
+        }
+        is ConnState.Connecting -> l10n(lang, "Connecting…", "Conectando…")
+        is ConnState.Failed -> l10n(lang, "Offline", "Sem conexão")
+        is ConnState.Disconnected -> l10n(lang, "Pair PC", "Parear PC")
+    }
+    NuvioText(
+        text = statusText,
+        style = NuvioTypography.TabularMeta,
+        color = scheme.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -1291,7 +1325,7 @@ private fun TopBarContextSlot(
         }
         NuvioRoute.Settings -> Box(
             modifier = Modifier
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .clip(CircleShape)
                 .background(scheme.contentCellSurface)
                 .border(1.dp, scheme.contentBorder, CircleShape)
@@ -1399,11 +1433,12 @@ private fun AppsSubTabSegmentedControl(
 @Composable
 private fun TopActionPill(label: String, icon: ImageVector?, active: Boolean, onClick: () -> Unit) {
     val scheme = LocalNuvioColors.current
+    val activeBrush = rememberPillActiveBrush(scheme)
     val fgColor = if (active) scheme.pillActiveFg else scheme.textPrimary
     val pressState = rememberNuvioGlassPressState(growthDp = 14.dp)
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .defaultMinSize(minWidth = NuvioLayout.minTouchTarget, minHeight = NuvioLayout.minTouchTarget)
             .nuvioGlassPress(state = pressState, inflate = true)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1414,16 +1449,12 @@ private fun TopActionPill(label: String, icon: ImageVector?, active: Boolean, on
     ) {
         Row(
             modifier = Modifier
-                .height(34.dp)
+                .height(NuvioLayout.chipHeight)
                 .then(
                     if (active) {
                         Modifier
                             .clip(CircleShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                                ),
-                            )
+                            .background(activeBrush)
                             .border(1.dp, scheme.pillActiveBorder, CircleShape)
                     } else {
                         Modifier.nuvioGlass(
@@ -1466,10 +1497,10 @@ private fun ConnectionErrorBanner(error: String?, onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .heightIn(min = 48.dp)
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 2.dp)
+            .heightIn(min = NuvioLayout.minTouchTarget)
             .nuvioGlass(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(NuvioRadius.button),
                 variant = GlassVariant.REGULAR,
                 elevated = true,
                 accentTint = scheme.statusError,
@@ -1507,11 +1538,12 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
         dragState.syncSelectedIndex(selectedIndex, reducedMotion)
     }
 
+    val activeBrush = rememberPillActiveBrush(scheme)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { clip = false }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = NuvioLayout.screenHorizontalMargin, vertical = 6.dp),
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -1543,13 +1575,9 @@ private fun NuvioGlassDock(selectedTab: NuvioTab, onSelectTab: (NuvioTab) -> Uni
                         alpha = if (reducedMotion) 1f else dragState.restingPillAlpha
                     }
                     .width(slotWidth)
-                    .height(44.dp)
+                    .height(NuvioLayout.topIconButtonSize)
                     .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(scheme.pillActiveBgTop, scheme.pillActiveBgBottom),
-                        ),
-                    )
+                    .background(activeBrush)
                     .border(1.dp, scheme.pillActiveBorder, CircleShape),
             )
 
@@ -1693,29 +1721,6 @@ private fun DockTabButton(
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-private fun formatConnectionStatus(
-    connState: ConnState,
-    isTunnelActive: Boolean,
-    pingMs: Int,
-    lang: ResolvedLanguage,
-): String = when (connState) {
-    is ConnState.Connected -> {
-        val routeLabel = if (isTunnelActive) {
-            l10n(lang, "Remote", "Remoto")
-        } else {
-            l10n(lang, "Home (Wi-Fi)", "Casa (Wi-Fi)")
-        }
-        if (pingMs > 0) {
-            "$routeLabel • $pingMs ms"
-        } else {
-            l10n(lang, "Connected ($routeLabel)", "Conectado ($routeLabel)")
-        }
-    }
-    is ConnState.Connecting -> l10n(lang, "Connecting…", "Conectando…")
-    is ConnState.Failed -> l10n(lang, "Offline", "Sem conexão")
-    is ConnState.Disconnected -> l10n(lang, "Pair PC", "Parear PC")
 }
 
 @Composable
